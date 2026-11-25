@@ -18,26 +18,15 @@ class StatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.prilaColors;
+    final text = Theme.of(context).textTheme;
     return PrilaCard(
       onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
-                ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            value,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: accent ?? colors.primary,
-                ),
-          ),
+          Text(label, style: text.labelSmall),
+          const SizedBox(height: PrilaSpace.sm),
+          Text(value, style: text.headlineSmall?.copyWith(color: accent)),
         ],
       ),
     );

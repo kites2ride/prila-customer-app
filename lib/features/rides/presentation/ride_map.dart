@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:customer/core/maps/geo.dart';
@@ -10,8 +11,18 @@ import 'package:customer/l10n/app_localizations.dart';
 /// Live ride map. Uses only data already in the ride (route from the estimate,
 /// pilot position from our servers) — zero Google API calls while riding.
 class RideMap extends ConsumerStatefulWidget {
-  const RideMap({super.key, required this.ride});
+  const RideMap({
+    super.key,
+    required this.ride,
+    this.topInset = 0,
+    this.bottomInset = 0,
+  });
   final Map<String, dynamic> ride;
+
+  /// Space covered by UI floating over the map (top buttons / bottom sheet), so the route and
+  /// pins are framed in the visible part and the Google logo stays readable.
+  final double topInset;
+  final double bottomInset;
 
   @override
   ConsumerState<RideMap> createState() => _RideMapState();
@@ -25,13 +36,16 @@ LatLng? _point(Object? geo) {
   return null;
 }
 
-class _RideMapState extends ConsumerState<RideMap> with SingleTickerProviderStateMixin {
+class _RideMapState extends ConsumerState<RideMap>
+    with SingleTickerProviderStateMixin {
   /// Slightly shorter than the 2 s refresh so the marker never lags behind.
   static const _glide = Duration(milliseconds: 1800);
 
   GoogleMapController? _map;
-  late final AnimationController _anim = AnimationController(vsync: this, duration: _glide)
-    ..addListener(_onTick);
+  late final AnimationController _anim = AnimationController(
+    vsync: this,
+    duration: _glide,
+  )..addListener(_onTick);
 
   LatLng? _from;
   LatLng? _to;
@@ -53,7 +67,9 @@ class _RideMapState extends ConsumerState<RideMap> with SingleTickerProviderStat
 
   List<LatLng> get _route {
     final enc = _ride['routePolyline'] as String?;
-    final pts = enc != null && enc.isNotEmpty ? Geo.decodePolyline(enc) : const <LatLng>[];
+    final pts = enc != null && enc.isNotEmpty
+        ? Geo.decodePolyline(enc)
+        : const <LatLng>[];
     if (pts.length >= 2) return pts;
     return [?_pickup, ?_drop];
   }
@@ -76,15 +92,21 @@ class _RideMapState extends ConsumerState<RideMap> with SingleTickerProviderStat
       _shown = null;
       _to = null;
       _from = null;
-    } else if (next != null && (_to == null || Geo.distanceM(_to!, next) > 0.5)) {
+    } else if (next != null &&
+        (_to == null || Geo.distanceM(_to!, next) > 0.5)) {
       _from = _shown ?? next;
       _to = next;
       _headingFrom = _heading;
       // Only turn when the pilot actually moved (GPS jitter would spin the arrow).
-      if (Geo.distanceM(_from!, next) > 3) _headingTo = Geo.bearing(_from!, next);
+      if (Geo.distanceM(_from!, next) > 3)
+        _headingTo = Geo.bearing(_from!, next);
       _anim.forward(from: 0);
     }
-    if (_status != oldWidget.ride['status']) _fit(force: true);
+    if (_status != oldWidget.ride['status'] ||
+        (widget.bottomInset - oldWidget.bottomInset).abs() > 40 ||
+        widget.topInset != oldWidget.topInset) {
+      _fit(force: true);
+    }
   }
 
   void _onTick() {
@@ -111,7 +133,8 @@ class _RideMapState extends ConsumerState<RideMap> with SingleTickerProviderStat
     final s = _status;
     final pilot = _shown;
     if (s == 'in_progress') return [?pilot, ?_drop];
-    if (s == 'pilot_assigned' || s == 'pilot_arriving' || s == 'pilot_arrived') return [?pilot, ?_pickup];
+    if (s == 'pilot_assigned' || s == 'pilot_arriving' || s == 'pilot_arrived')
+      return [?pilot, ?_pickup];
     return _route;
   }
 
@@ -123,7 +146,9 @@ class _RideMapState extends ConsumerState<RideMap> with SingleTickerProviderStat
     _programmaticMove = true;
     try {
       await _map!.animateCamera(
-        pts.length == 1 ? CameraUpdate.newLatLngZoom(pts.first, 16) : CameraUpdate.newLatLngBounds(Geo.bounds(pts), 64),
+        pts.length == 1
+            ? CameraUpdate.newLatLngZoom(pts.first, 16)
+            : CameraUpdate.newLatLngBounds(Geo.bounds(pts), 64),
       );
     } catch (_) {
       // not laid out yet
@@ -138,23 +163,42 @@ class _RideMapState extends ConsumerState<RideMap> with SingleTickerProviderStat
     final l10n = AppLocalizations.of(context);
     final colors = context.prilaColors;
     final icons = ref
-        .watch(mapMarkerIconsProvider(MarkerPalette(
-          dpr: MediaQuery.devicePixelRatioOf(context),
-          pickup: colors.pickup,
-          drop: colors.drop,
-          pilot: colors.primary,
-        )))
+        .watch(
+          mapMarkerIconsProvider(
+            MarkerPalette(
+              dpr: MediaQuery.devicePixelRatioOf(context),
+              pickup: colors.pickupGreen,
+              drop: colors.dropRed,
+              pilot: colors.brandAccent,
+            ),
+          ),
+        )
         .valueOrNull;
     final s = _status;
-    final showPilot = _shown != null && !_searching(s) && s != 'completed' && s != 'paid' && !(s?.startsWith('cancelled') ?? false);
+    final showPilot =
+        _shown != null &&
+        !_searching(s) &&
+        s != 'completed' &&
+        s != 'paid' &&
+        !(s?.startsWith('cancelled') ?? false);
     final route = _route;
     final googleRoute = (_ride['routePolyline'] as String?)?.isNotEmpty == true;
 
     final markers = <Marker>{
       if (icons != null && _pickup != null && s != 'in_progress')
-        Marker(markerId: const MarkerId('pickup'), position: _pickup!, icon: icons.pickup, anchor: const Offset(0.5, 0.95)),
+        Marker(
+          markerId: const MarkerId('pickup'),
+          position: _pickup!,
+          icon: icons.pickup,
+          anchor: const Offset(0.5, 0.95),
+        ),
       if (icons != null && _drop != null)
-        Marker(markerId: const MarkerId('drop'), position: _drop!, icon: icons.drop, anchor: const Offset(0.5, 0.95)),
+        Marker(
+          markerId: const MarkerId('drop'),
+          position: _drop!,
+          icon: icons.drop,
+          anchor: const Offset(0.5, 0.95),
+        ),
       if (icons != null && showPilot)
         Marker(
           markerId: const MarkerId('pilot'),
@@ -180,36 +224,47 @@ class _RideMapState extends ConsumerState<RideMap> with SingleTickerProviderStat
                   polylineId: const PolylineId('route'),
                   points: route,
                   width: 5,
-                  color: colors.primary.withValues(alpha: s == 'in_progress' ? 1 : 0.55),
-                  patterns: googleRoute ? const [] : [PatternItem.dash(18), PatternItem.gap(10)],
+                  color: colors.brandAccent.withValues(
+                    alpha: s == 'in_progress' ? 1 : 0.55,
+                  ),
+                  patterns: googleRoute
+                      ? const []
+                      : [PatternItem.dash(18), PatternItem.gap(10)],
                   jointType: JointType.round,
                   startCap: Cap.roundCap,
                   endCap: Cap.roundCap,
                 ),
             },
-            padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+            padding: EdgeInsets.fromLTRB(
+              24,
+              24 + widget.topInset,
+              24,
+              24 + widget.bottomInset,
+            ),
             onMapCreated: (c) {
               _map = c;
               _fit(force: true);
             },
             onCameraMoveStarted: () {
-              if (!_programmaticMove && !_userMoved) setState(() => _userMoved = true);
+              if (!_programmaticMove && !_userMoved)
+                setState(() => _userMoved = true);
             },
           ),
         ),
         if (_userMoved)
           Positioned(
             right: 12,
-            bottom: 12,
-            child: Material(
-              color: colors.surface,
-              shape: const CircleBorder(),
-              elevation: 4,
-              shadowColor: Colors.black26,
+            bottom: 12 + widget.bottomInset,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: colors.bgPrimary,
+                shape: BoxShape.circle,
+                boxShadow: colors.floatingShadow,
+              ),
               child: IconButton(
                 tooltip: l10n.recenter,
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                icon: const Icon(Icons.center_focus_strong_rounded),
+                icon: Icon(LucideIcons.locateFixed, color: colors.textPrimary),
                 onPressed: () => _fit(force: true),
               ),
             ),

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 230 72" fill="none">
+  <rect x="0" y="68" width="230" height="4" fill="#0F172A" opacity="0.08"/>
+  <!-- bike -->
+  <circle cx="14" cy="56" r="9" fill="#1E293B"/><circle cx="14" cy="56" r="4.5" fill="#E2E8F0"/>
+  <circle cx="58" cy="56" r="9" fill="#1E293B"/><circle cx="58" cy="56" r="4.5" fill="#E2E8F0"/>
+  <path d="M56 56 L51 32" stroke="#64748B" stroke-width="3.5" stroke-linecap="round"/>
+  <path d="M4 49 Q4 40 15 39 L33 39 Q38 39 40 45 L44 49 L44 53 L12 53 Q4 53 4 49 Z" fill="#0284C7"/>
+  <path d="M8 37 Q9 32 17 32 L35 32 L33 39 L10 39 Z" fill="#1E293B"/>
+  <path d="M40 45 L47 29 Q49 25 53 26 L55 30 L50 51 L44 53 Z" fill="#0284C7"/>
+  <path d="M48 25 L57 22" stroke="#0F172A" stroke-width="3.5" stroke-linecap="round"/>
+  <circle cx="57" cy="32" r="3.4" fill="#FACC15"/>
+  <!-- auto -->
+  <path d="M84 44 Q84 40 88 40 L128 40 L140 44 Q144 45 144 49 L144 57 L84 57 Z" fill="#16A34A"/>
+  <path d="M85 39 L85 24 Q86 11 102 11 L120 11 Q128 11 133 25 L136 40 Z" fill="#FACC15"/>
+  <rect x="90" y="22" width="30" height="17" rx="4" fill="#1E293B"/>
+  <path d="M123 17 L130 26 L132 39 L123 39 Z" fill="#BAE6FD"/>
+  <circle cx="142" cy="49" r="3" fill="#FEF08A"/>
+  <circle cx="98" cy="58" r="9" fill="#1E293B"/><circle cx="98" cy="58" r="4.4" fill="#E2E8F0"/>
+  <path d="M120 57 Q120 47 130 47 Q140 47 140 57 Z" fill="#15803D"/>
+  <circle cx="130" cy="58" r="8" fill="#1E293B"/><circle cx="130" cy="58" r="3.8" fill="#E2E8F0"/>
+  <!-- parcel -->
+  <path d="M168 34 L190 45 L190 67 L168 56 Z" fill="#F59E0B"/>
+  <path d="M190 45 L212 34 L212 56 L190 67 Z" fill="#D97706"/>
+  <path d="M190 23 L212 34 L190 45 L168 34 Z" fill="#FCD34D"/>
+  <path d="M196.600 26.300 L205.400 30.700 L183.400 41.700 L174.600 37.300 Z" fill="#FFF7ED"/>
+</svg>

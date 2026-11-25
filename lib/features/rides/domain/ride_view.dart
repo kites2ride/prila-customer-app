@@ -10,10 +10,10 @@ enum PayAt {
   static const parcelDefault = PayAt.pickup;
 
   static PayAt? fromJson(Object? v) => switch (v) {
-        'pickup' => PayAt.pickup,
-        'drop' => PayAt.drop,
-        _ => null,
-      };
+    'pickup' => PayAt.pickup,
+    'drop' => PayAt.drop,
+    _ => null,
+  };
 
   String get json => name;
 }
@@ -22,7 +22,8 @@ enum PayAt {
 bool isReassignedSearch(Map<String, dynamic>? ride) {
   if (ride == null) return false;
   final status = ride['status'];
-  return ride['reassigned'] == true && (status == 'searching' || status == 'requested');
+  return ride['reassigned'] == true &&
+      (status == 'searching' || status == 'requested');
 }
 
 /// "TS03AB1234" → "TS 03 AB 1234" (easy to match against the number plate).

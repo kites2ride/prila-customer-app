@@ -56,10 +56,17 @@ final dioProvider = Provider<Dio>((ref) {
           if (!refreshing) {
             refreshing = true;
             refreshCompleter = Completer<void>();
+            refreshCompleter!.future.ignore(); // no waiter is not an error
             try {
               final refresh = await store.read(SecureStore.refreshTokenKey);
               if (refresh == null) throw const UnauthorizedFailure();
-              final refreshDio = Dio(BaseOptions(baseUrl: AppEnv.apiBaseUrl));
+              final refreshDio = Dio(
+                BaseOptions(
+                  baseUrl: AppEnv.apiBaseUrl,
+                  connectTimeout: const Duration(seconds: 20),
+                  receiveTimeout: const Duration(seconds: 20),
+                ),
+              );
               final res = await refreshDio.post<Map<String, dynamic>>(
                 '/auth/refresh',
                 data: {'refreshToken': refresh},
@@ -74,9 +81,13 @@ final dioProvider = Provider<Dio>((ref) {
                 await store.write(SecureStore.refreshTokenKey, nextRefresh);
               }
               refreshCompleter?.complete();
-            } catch (_) {
-              await store.clearSession();
-              refreshCompleter?.completeError(const UnauthorizedFailure());
+            } catch (e) {
+              // Only an explicit rejection means the session is really dead. A timeout / offline /
+              // 5xx while refreshing must NOT log the rider out - keep the tokens and let them retry.
+              final rejected = e is UnauthorizedFailure ||
+                  (e is DioException && const {400, 401, 403}.contains(e.response?.statusCode));
+              if (rejected) await store.clearSession();
+              refreshCompleter?.completeError(rejected ? const UnauthorizedFailure() : const NetworkFailure());
               handler.reject(error);
               refreshing = false;
               refreshCompleter = null;

@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
-import 'package:customer/core/theme/prila_colors.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:customer/core/theme/prila_theme.dart';
-import 'package:customer/core/widgets/prila_gradient_button.dart';
+import 'package:customer/core/widgets/prila_button.dart';
 
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
     required this.message,
-    this.icon = Icons.inbox_outlined,
+    this.icon = LucideIcons.inbox,
     this.actionLabel,
     this.onAction,
   });
@@ -19,33 +19,24 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.prilaColors;
+    final c = context.prilaColors;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(PrilaSpace.xxxl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
               width: 72,
               height: 72,
-              decoration: BoxDecoration(
-                color: colors.primary.withValues(alpha: 0.08),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(icon, size: 32, color: colors.primary),
+              decoration: BoxDecoration(color: c.bgSecondary, shape: BoxShape.circle),
+              child: Icon(icon, size: 30, color: c.textSecondary),
             ),
-            const SizedBox(height: 16),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-                  ),
-            ),
+            const SizedBox(height: PrilaSpace.lg),
+            Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge),
             if (actionLabel != null && onAction != null) ...[
-              const SizedBox(height: 20),
-              PrilaGradientButton(label: actionLabel!, onPressed: onAction),
+              const SizedBox(height: PrilaSpace.xl),
+              PrilaButton(label: actionLabel!, onPressed: onAction),
             ],
           ],
         ),
@@ -61,23 +52,19 @@ class ErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.prilaColors;
+    final c = context.prilaColors;
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.all(PrilaSpace.xxxl),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.wifi_off_rounded, size: 40, color: colors.danger),
-            const SizedBox(height: 12),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyLarge,
-            ),
+            Icon(LucideIcons.wifiOff, size: 36, color: c.dropRed),
+            const SizedBox(height: PrilaSpace.md),
+            Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge),
             if (onRetry != null) ...[
-              const SizedBox(height: 16),
-              PrilaGradientButton(label: 'Retry', onPressed: onRetry),
+              const SizedBox(height: PrilaSpace.lg),
+              PrilaButton(label: 'Retry', onPressed: onRetry),
             ],
           ],
         ),
@@ -86,19 +73,37 @@ class ErrorState extends StatelessWidget {
   }
 }
 
-class ShimmerLoader extends StatefulWidget {
-  const ShimmerLoader({super.key, this.lines = 4});
-  final int lines;
+/// Pulsing skeleton block (colour pulses between two greys — no gradient, no spinner).
+/// Use it where a fare, route or list is loading.
+class SkeletonBox extends StatelessWidget {
+  const SkeletonBox({super.key, this.height = 16, this.width, this.radius = 8});
+  final double height;
+  final double? width;
+  final double radius;
 
   @override
-  State<ShimmerLoader> createState() => _ShimmerLoaderState();
+  Widget build(BuildContext context) {
+    return _Pulse(
+      builder: (color) => Container(
+        height: height,
+        width: width,
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(radius)),
+      ),
+    );
+  }
 }
 
-class _ShimmerLoaderState extends State<ShimmerLoader> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 1100),
-  )..repeat();
+class _Pulse extends StatefulWidget {
+  const _Pulse({required this.builder});
+  final Widget Function(Color color) builder;
+
+  @override
+  State<_Pulse> createState() => _PulseState();
+}
+
+class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900))
+    ..repeat(reverse: true);
 
   @override
   void dispose() {
@@ -108,64 +113,39 @@ class _ShimmerLoaderState extends State<ShimmerLoader> with SingleTickerProvider
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.prilaColors;
+    final c = context.prilaColors;
+    final disable = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return AnimatedBuilder(
       animation: _c,
-      builder: (context, _) {
-        final t = _c.value;
-        return Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            children: [
-              for (var i = 0; i < widget.lines; i++) ...[
-                _ShimmerBar(
-                  height: i == 0 ? 72 : 18,
-                  widthFactor: i == 0 ? 1 : (0.55 + (i % 3) * 0.12),
-                  colors: colors,
-                  t: t,
-                ),
-                SizedBox(height: i == 0 ? 16 : 10),
-              ],
-            ],
-          ),
-        );
-      },
+      builder: (context, _) => widget.builder(
+        disable ? c.shimmerBase : Color.lerp(c.shimmerBase, c.shimmerHighlight, Curves.easeInOut.transform(_c.value))!,
+      ),
     );
   }
 }
 
-class _ShimmerBar extends StatelessWidget {
-  const _ShimmerBar({
-    required this.height,
-    required this.widthFactor,
-    required this.colors,
-    required this.t,
-  });
-
-  final double height;
-  final double widthFactor;
-  final PrilaColors colors;
-  final double t;
+/// Generic loading placeholder: one tall block then a few text lines.
+class ShimmerLoader extends StatelessWidget {
+  const ShimmerLoader({super.key, this.lines = 4});
+  final int lines;
 
   @override
   Widget build(BuildContext context) {
-    final base = colors.border;
-    final highlight = colors.surface.withValues(alpha: 0.9);
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: FractionallySizedBox(
-        widthFactor: widthFactor,
-        child: Container(
-          height: height,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            gradient: LinearGradient(
-              begin: Alignment(-1 + 2 * t, 0),
-              end: Alignment(1 + 2 * t, 0),
-              colors: [base, highlight, base],
+    return Padding(
+      padding: const EdgeInsets.all(PrilaSpace.xl),
+      child: Column(
+        children: [
+          for (var i = 0; i < lines; i++) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                widthFactor: i == 0 ? 1 : (0.55 + (i % 3) * 0.12),
+                child: SkeletonBox(height: i == 0 ? 72 : 18, radius: PrilaRadius.card),
+              ),
             ),
-          ),
-        ),
+            SizedBox(height: i == 0 ? PrilaSpace.lg : 10),
+          ],
+        ],
       ),
     );
   }

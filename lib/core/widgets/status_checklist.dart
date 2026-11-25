@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 
 class StatusChecklist extends StatelessWidget {
@@ -9,7 +10,8 @@ class StatusChecklist extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.prilaColors;
+    final c = context.prilaColors;
+    final text = Theme.of(context).textTheme;
     return Column(
       children: [
         for (var i = 0; i < steps.length; i++)
@@ -24,25 +26,23 @@ class StatusChecklist extends StatelessWidget {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: i < activeIndex
-                        ? colors.pickup
+                        ? c.pickupGreen
                         : i == activeIndex
-                            ? colors.primary
-                            : colors.border,
+                            ? c.brandAccent
+                            : c.borderDefault,
                   ),
-                  child: i < activeIndex
-                      ? const Icon(Icons.check, size: 14, color: Colors.white)
-                      : null,
+                  child: i < activeIndex ? Icon(LucideIcons.check, size: 14, color: c.textOnDark) : null,
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(width: PrilaSpace.md),
                 Expanded(
                   child: Text(
                     steps[i],
-                    style: TextStyle(
-                      fontWeight: i == activeIndex ? FontWeight.w700 : FontWeight.w500,
-                      color: i <= activeIndex
-                          ? Theme.of(context).colorScheme.onSurface
-                          : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.45),
-                    ),
+                    style: i == activeIndex
+                        ? text.titleSmall
+                        : text.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w500,
+                            color: i < activeIndex ? c.textSecondary : c.textMuted,
+                          ),
                   ),
                 ),
               ],

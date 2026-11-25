@@ -1,23 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:customer/core/config/bootstrap_models.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
+import 'package:customer/core/config/service_copy.dart';
+import 'package:customer/core/layout/responsive.dart';
 import 'package:customer/core/location/location_service.dart';
 import 'package:customer/core/theme/prila_theme.dart';
-import 'package:customer/core/theme/theme_mode_controller.dart';
+import 'package:customer/core/widgets/animated_search_border.dart';
+import 'package:customer/features/home/presentation/recent_destinations_card.dart';
+import 'package:customer/core/widgets/prila_vehicle_icon.dart';
 import 'package:customer/core/widgets/prila_app_header.dart';
 import 'package:customer/core/widgets/prila_bottom_nav.dart';
-import 'package:customer/core/widgets/prila_card.dart';
+import 'package:customer/core/widgets/rotating_hint.dart';
 import 'package:customer/core/widgets/service_icon.dart';
+import 'package:customer/features/account/presentation/account_actions.dart';
+import 'package:customer/features/account/presentation/account_tab.dart';
 import 'package:customer/features/booking/application/booking_draft.dart';
+import 'package:customer/features/home/application/current_area.dart';
 import 'package:customer/features/places/data/places_repository.dart';
 import 'package:customer/features/places/domain/place.dart';
-import 'package:customer/core/widgets/settings_tile.dart';
-import 'package:customer/features/auth/data/auth_repository.dart';
 import 'package:customer/features/push/data/devices_repository.dart';
 import 'package:customer/features/push/push_bootstrap.dart';
 import 'package:customer/features/rides/application/ride_session.dart';
+import 'package:customer/features/wallet/presentation/wallet_tab.dart';
 import 'package:customer/features/rides/presentation/ride_history_tab.dart';
 import 'package:customer/l10n/app_localizations.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -40,13 +47,19 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       await bootstrapPush(ref);
       final loc = await Permission.locationWhenInUse.status;
       final notif = await Permission.notification.status;
-      await ref.read(devicesRepositoryProvider).syncPermissions(
+      await ref
+          .read(devicesRepositoryProvider)
+          .syncPermissions(
             locationPermission: loc.isGranted
                 ? 'whileInUse'
                 : loc.isPermanentlyDenied
-                    ? 'denied'
-                    : 'unknown',
-            notificationPermission: notif.isGranted ? 'granted' : notif.isDenied ? 'denied' : 'unknown',
+                ? 'denied'
+                : 'unknown',
+            notificationPermission: notif.isGranted
+                ? 'granted'
+                : notif.isDenied
+                ? 'denied'
+                : 'unknown',
           );
     });
   }
@@ -57,15 +70,35 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final pages = [
       const _HomeTab(),
       const RideHistoryTab(),
-      Center(child: Text(l10n.wallet)),
-      const _AccountTab(),
+      const WalletTab(),
+      AccountTab(onSelectTab: (i) => setState(() => _index = i)),
     ];
+    final labels = [l10n.homeTitle, l10n.ridesTab, l10n.wallet, l10n.account];
+    final body = IndexedStack(index: _index, children: pages);
+    final bg = context.prilaColors.bgScreen;
+    if (context.isExpanded) {
+      return Scaffold(
+        backgroundColor: bg,
+        body: Row(
+          children: [
+            PrilaNavRail(
+              index: _index,
+              onChanged: (i) => setState(() => _index = i),
+              labels: labels,
+            ),
+            Expanded(child: body),
+          ],
+        ),
+      );
+    }
     return Scaffold(
-      body: pages[_index],
+      extendBody: true,
+      backgroundColor: bg,
+      body: body,
       bottomNavigationBar: PrilaBottomNav(
         index: _index,
         onChanged: (i) => setState(() => _index = i),
-        labels: [l10n.homeTitle, l10n.myRides, l10n.wallet, l10n.account],
+        labels: labels,
       ),
     );
   }
@@ -85,146 +118,198 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
     // Ask the server whether the rider is inside the service area (display hint only).
     // No permission prompt here: onboarding already asked; search asks again if needed.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final loc = await ref.read(locationServiceProvider).current(request: false);
+      final loc = await ref
+          .read(locationServiceProvider)
+          .current(request: false);
       if (loc is LocationOk && mounted) {
-        await ref.read(bootstrapProvider.notifier).refresh(lat: loc.position.latitude, lng: loc.position.longitude);
+        await ref
+            .read(bootstrapProvider.notifier)
+            .refresh(lat: loc.position.latitude, lng: loc.position.longitude);
       }
     });
   }
 
   List<ServiceTile> _services(BootstrapConfig? cfg) =>
-      [...(cfg?.services ?? const <ServiceTile>[])]..sort((a, b) => a.order.compareTo(b.order));
+      [...(cfg?.services ?? const <ServiceTile>[])]
+        ..sort((a, b) => a.order.compareTo(b.order));
 
   void _book(ServiceTile? service, {PlacePoint? drop}) {
     if (service == null) return;
-    ref.read(bookingDraftProvider.notifier).start(serviceType: service.type, serviceName: service.name, drop: drop);
-    context.push('/book');
+    ref
+        .read(bookingDraftProvider.notifier)
+        .start(
+          serviceType: service.type,
+          serviceName: service.name,
+          drop: drop,
+          resetPickup: drop != null,
+        );
+    // A recent place is a one-tap trip: open the vehicle / fare screen INSTANTLY. It resolves the
+    // rider's current location itself (behind its loading state), so there is no wait on Home.
+    if (drop != null) {
+      context.push('/book/confirm', extra: 'recent');
+    } else {
+      context.push('/book');
+    }
+  }
+
+  /// Tap on the "Pickup from" address: open search focused on the pickup field.
+  void _editPickup() {
+    final services = _services(ref.read(bootstrapProvider).valueOrNull);
+    if (services.isEmpty) return;
+    final svc = services.first;
+    ref
+        .read(bookingDraftProvider.notifier)
+        .start(serviceType: svc.type, serviceName: svc.name);
+    context.push('/book?focus=pickup');
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final colors = context.prilaColors;
-    final text = Theme.of(context).textTheme;
     final cfg = ref.watch(bootstrapProvider).valueOrNull;
     final services = _services(cfg);
     final primary = services.isEmpty ? null : services.first;
-    final big = services.take(2).toList();
-    final rest = services.skip(2).toList();
     final active = ref.watch(rideSessionProvider).valueOrNull;
-    final mine = ref.watch(myPlacesProvider).valueOrNull ?? const MyPlaces();
+    // Fresh answer if we have it; otherwise the copy saved on this device; otherwise nothing yet.
+    final mine =
+        ref.watch(myPlacesProvider).valueOrNull ??
+        ref.watch(cachedMyPlacesProvider).valueOrNull ??
+        const MyPlaces();
+    // Brand-new riders (no past trip) get no card; others see their latest 2 destinations.
+    final recents = recentTrips(mine.recents);
     final flags = cfg?.flags ?? {};
 
+    final area = ref.watch(currentAreaProvider).valueOrNull;
+    final promoVisible =
+        cfg?.promoEnabled == true &&
+        (cfg?.promoTitle?.trim().isNotEmpty ?? false);
+
+    final header = <Widget>[
+      PrilaAppHeader(
+        pickupLabel: l10n.pickupFrom,
+        address: area ?? l10n.currentLocation,
+        onAddressTap: primary == null ? null : _editPickup,
+        onBell: () => context.push('/notifications'),
+      ),
+      if (active != null) ...[
+        const SizedBox(height: 16),
+        _ActiveRideCard(
+          serviceType: active['serviceType']?.toString() ?? 'bike',
+          onTap: () {
+            final id = active['id'] as String?;
+            if (id != null) context.push('/ride/$id');
+          },
+        ),
+      ],
+      if (cfg?.inServiceArea == false && cfg?.serviceAreaMessage != null) ...[
+        const SizedBox(height: 16),
+        _Notice(icon: LucideIcons.mapPinOff, text: cfg!.serviceAreaMessage!),
+      ],
+      const SizedBox(height: 12),
+      _WhereToBar(
+        label: l10n.whereTo,
+        nowLabel: l10n.nowLabel,
+        hints: [
+          l10n.hintSearchHome,
+          l10n.hintSearchWork,
+          l10n.hintRailway,
+          l10n.hintBusStand,
+        ],
+        onTap: () => _book(primary),
+      ),
+      if (recents.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        RecentDestinationsCard(
+          places: recents,
+          onTap: (p) => _book(primary, drop: p),
+        ),
+      ],
+      const SizedBox(height: 16),
+      _ServiceGrid(services: services, onTap: _book),
+      if (promoVisible) ...[
+        const SizedBox(height: 16),
+        _PromoBanner(
+          title: cfg!.promoTitle!.trim(),
+          subtitle: cfg.promoBody ?? '',
+          cta: cfg.promoCta ?? l10n.apply,
+          onTap: cfg.promoAction == null
+              ? null
+              : () => runAccountAction(context, cfg.promoAction!),
+        ),
+      ],
+    ];
+
+    final secondary = <Widget>[
+      if (flags['coupons'] == true ||
+          flags['student_coupon'] == true ||
+          flags['prila_shakti'] == true)
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            if (flags['coupons'] == true) Chip(label: Text(l10n.couponsOn)),
+            if (flags['student_coupon'] == true)
+              Chip(label: Text(l10n.studentCoupon)),
+            if (flags['prila_shakti'] == true)
+              Chip(label: Text(l10n.prilaShakti)),
+          ],
+        ),
+    ];
+
+    // Tablets / landscape: two columns (book on the left, places & offers on the right).
+    final twoColumns = context.isExpanded;
     return SafeArea(
       child: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(myPlacesProvider);
+          ref.invalidate(currentAreaProvider);
           await ref.read(rideSessionProvider.notifier).refreshActive();
         },
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          padding: EdgeInsets.fromLTRB(
+            twoColumns ? 24 : 16,
+            12,
+            twoColumns ? 24 : 16,
+            context.navBottomSpace,
+          ),
           children: [
-            PrilaAppHeader(
-              greeting: l10n.hello('Rider'),
-              onBell: () => context.push('/notifications'),
-            ),
-            if (active != null) ...[
-              const SizedBox(height: 16),
-              _ActiveRideCard(
-                serviceType: active['serviceType']?.toString() ?? 'bike',
-                onTap: () {
-                  final id = active['id'] as String?;
-                  if (id != null) context.push('/ride/$id');
-                },
-              ),
-            ],
-            if (cfg?.inServiceArea == false && cfg?.serviceAreaMessage != null) ...[
-              const SizedBox(height: 16),
-              _Notice(icon: Icons.wrong_location_outlined, text: cfg!.serviceAreaMessage!),
-            ],
-            const SizedBox(height: 20),
-            _WhereToBar(label: l10n.whereTo, onTap: () => _book(primary)),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                for (var i = 0; i < big.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 12),
-                  Expanded(
-                    child: _ServiceTileCard(
-                      icon: serviceIcon(big[i].type),
-                      label: big[i].name,
-                      tall: true,
-                      onTap: () => _book(big[i]),
+            PrilaMaxWidth(
+              maxWidth: twoColumns
+                  ? PrilaBreakpoints.content
+                  : PrilaBreakpoints.column + 120,
+              child: twoColumns
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 6,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: header,
+                          ),
+                        ),
+                        const SizedBox(width: 32),
+                        Expanded(
+                          flex: 5,
+                          child: Padding(
+                            padding: const EdgeInsets.only(top: 56),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: secondary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ...header,
+                        const SizedBox(height: 24),
+                        ...secondary,
+                      ],
                     ),
-                  ),
-                ],
-              ],
             ),
-            for (final s in rest) ...[
-              const SizedBox(height: 12),
-              _ServiceTileCard(icon: serviceIcon(s.type), label: s.name, onTap: () => _book(s)),
-            ],
-            if (mine.saved.isNotEmpty) ...[
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  for (var i = 0; i < mine.saved.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 12),
-                    Expanded(
-                      child: _SavedChip(
-                        icon: mine.saved[i].label == SavedLabel.home ? Icons.home_rounded : Icons.work_rounded,
-                        label: mine.saved[i].label == SavedLabel.home ? l10n.savedHome : l10n.savedWork,
-                        subtitle: mine.saved[i].place.name,
-                        onTap: () => _book(primary, drop: mine.saved[i].place),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ],
-            if (mine.recents.isNotEmpty) ...[
-              const SizedBox(height: 24),
-              Text(l10n.recentPlaces, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-              const SizedBox(height: 4),
-              for (final r in mine.recents.take(3))
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  minTileHeight: 60,
-                  leading: CircleAvatar(
-                    radius: 20,
-                    backgroundColor: colors.border.withValues(alpha: 0.6),
-                    child: Icon(Icons.history_rounded, size: 20, color: text.bodyLarge?.color),
-                  ),
-                  title: Text(r.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
-                  subtitle: r.address.isEmpty ? null : Text(r.address, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => _book(primary, drop: r),
-                ),
-            ],
-            if (cfg?.promoEnabled == true) ...[
-              const SizedBox(height: 20),
-              PrilaCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(cfg!.promoTitle ?? 'Prila', style: const TextStyle(fontWeight: FontWeight.w700)),
-                    if (cfg.promoBody != null) ...[const SizedBox(height: 4), Text(cfg.promoBody!)],
-                  ],
-                ),
-              ),
-            ],
-            if (flags['coupons'] == true || flags['student_coupon'] == true || flags['prila_shakti'] == true) ...[
-              const SizedBox(height: 16),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  if (flags['coupons'] == true) Chip(label: Text(l10n.couponsOn)),
-                  if (flags['student_coupon'] == true) Chip(label: Text(l10n.studentCoupon)),
-                  if (flags['prila_shakti'] == true) Chip(label: Text(l10n.prilaShakti)),
-                ],
-              ),
-            ],
           ],
         ),
       ),
@@ -232,146 +317,351 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
   }
 }
 
+/// "Where to?" — white pill on the grey scaffold: hairline border, very soft shadow, 54px, radius 16.
 class _WhereToBar extends StatelessWidget {
-  const _WhereToBar({required this.label, required this.onTap});
+  const _WhereToBar({
+    required this.label,
+    required this.nowLabel,
+    required this.hints,
+    required this.onTap,
+  });
   final String label;
+  final String nowLabel;
+  final List<String> hints;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.prilaColors;
+    final c = context.prilaColors;
+    final text = Theme.of(context).textTheme;
     return Semantics(
       button: true,
       label: label,
       excludeSemantics: true,
-      child: Material(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Container(
-            height: 60,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: colors.border),
-            ),
-            child: Row(
-              children: [
-                TripDot(color: colors.drop, square: true),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+      child: AnimatedSearchBorder(
+        borderRadius: PrilaRadius.card,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.bgPrimary,
+            borderRadius: BorderRadius.circular(PrilaRadius.card),
+            border: Border.all(color: c.borderDefault),
+            boxShadow: c.searchShadow,
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(PrilaRadius.card),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 54),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: PrilaSpace.lg,
+                    vertical: PrilaSpace.sm,
+                  ),
+                  child: Row(
+                    children: [
+                      TripDot(color: c.pickupGreen),
+                      const SizedBox(width: PrilaSpace.md),
+                      Expanded(
+                        child: RotatingHint(first: label, hints: hints),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: c.bgSecondary,
+                          borderRadius: BorderRadius.circular(PrilaRadius.pill),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              LucideIcons.clock,
+                              size: 14,
+                              color: c.textPrimary,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              nowLabel,
+                              style: text.labelMedium?.copyWith(
+                                color: c.textPrimary,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                Icon(Icons.search_rounded, color: colors.primary),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Slim dark banner between the services and recents. Text and button come from the server promo
+/// (`home_promo`); the button only shows when the promo has a valid deep link.
+class _PromoBanner extends StatelessWidget {
+  const _PromoBanner({
+    required this.title,
+    required this.subtitle,
+    required this.cta,
+    required this.onTap,
+  });
+  final String title;
+  final String subtitle;
+  final String cta;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.prilaColors;
+    final text = Theme.of(context).textTheme;
+    return Container(
+      constraints: const BoxConstraints(minHeight: 72),
+      padding: const EdgeInsets.symmetric(
+        horizontal: PrilaSpace.lg,
+        vertical: PrilaSpace.md,
+      ),
+      decoration: BoxDecoration(
+        color: c.brandDark,
+        borderRadius: BorderRadius.circular(PrilaRadius.card),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.titleSmall?.copyWith(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: c.textOnDark,
+                  ),
+                ),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.bodySmall?.copyWith(color: c.textOnDarkMuted),
+                  ),
+                ],
               ],
             ),
           ),
-        ),
+          if (onTap != null) ...[
+            const SizedBox(width: PrilaSpace.md),
+            Material(
+              color: c.brandAccent,
+              shape: const StadiumBorder(),
+              child: InkWell(
+                customBorder: const StadiumBorder(),
+                onTap: onTap,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(
+                    minHeight: 36,
+                    minWidth: 64,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Center(
+                      widthFactor: 1,
+                      child: Text(
+                        cta,
+                        style: text.labelMedium?.copyWith(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: c.textOnAccent,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
 }
 
-class _ServiceTileCard extends StatelessWidget {
-  const _ServiceTileCard({required this.icon, required this.label, required this.onTap, this.tall = false});
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool tall;
+/// Recent place: 12px vertical padding, bold name + muted one-line area.
+/// 2-column compact service cards (4 on wide screens), 94px tall, 12px gaps. Subtitle / badge come
+/// from the server when sent, otherwise the app's per-type defaults.
+class _ServiceGrid extends StatelessWidget {
+  const _ServiceGrid({required this.services, required this.onTap});
+  final List<ServiceTile> services;
+  final void Function(ServiceTile) onTap;
+
+  String _subtitle(AppLocalizations l10n, String lang, ServiceTile s) =>
+      serviceSubtitle(l10n, lang, s);
+
+  String _badge(AppLocalizations l10n, String lang, ServiceTile s) {
+    final fromServer = s.badge.resolve(lang);
+    if (fromServer.isNotEmpty) return fromServer;
+    return s.type == 'bike' ? l10n.badgeFastest : '';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.prilaColors;
-    final iconBox = Container(
-      width: 52,
-      height: 52,
-      decoration: BoxDecoration(
-        color: colors.primary.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Icon(icon, size: 30, color: colors.primary),
-    );
-    final name = Text(
-      label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-    );
-    return Material(
-      color: colors.surface,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          height: tall ? 120 : 76,
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: colors.border),
-          ),
-          child: tall
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [iconBox, name],
-                )
-              : Row(
-                  children: [
-                    iconBox,
-                    const SizedBox(width: 14),
-                    Expanded(child: name),
-                    const Icon(Icons.chevron_right_rounded),
-                  ],
+    if (services.isEmpty) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
+    final lang = Localizations.localeOf(context).languageCode;
+    return LayoutBuilder(
+      builder: (context, c) {
+        const gap = PrilaSpace.md;
+        final cols = c.maxWidth >= 640 ? 4 : 2;
+        final w = (c.maxWidth - gap * (cols - 1)) / cols;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final s in services)
+              SizedBox(
+                width: w,
+                child: _ServiceTileCard(
+                  type: s.type,
+                  label: s.name,
+                  subtitle: _subtitle(l10n, lang, s),
+                  badge: _badge(l10n, lang, s),
+                  onTap: () => onTap(s),
                 ),
-        ),
-      ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
 
-class _SavedChip extends StatelessWidget {
-  const _SavedChip({required this.icon, required this.label, required this.subtitle, required this.onTap});
-  final IconData icon;
+/// Left: name (+ tiny badge) and muted subtitle. Bottom-right: 48px solid pastel tile.
+/// White card, 16px radius, 1px hairline border and a barely-there shadow. ~94px tall.
+class _ServiceTileCard extends StatelessWidget {
+  const _ServiceTileCard({
+    required this.type,
+    required this.label,
+    required this.subtitle,
+    required this.badge,
+    required this.onTap,
+  });
+  final String type;
   final String label;
   final String subtitle;
+  final String badge;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.prilaColors;
-    return Material(
-      color: colors.surface,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 56),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: colors.border),
-          ),
-          child: Row(
-            children: [
-              Icon(icon, color: colors.primary),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+    final c = context.prilaColors;
+    final text = Theme.of(context).textTheme;
+    final radius = BorderRadius.circular(PrilaRadius.card);
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: c.bgPrimary,
+          borderRadius: radius,
+          border: Border.all(color: c.borderNav),
+          boxShadow: c.cardShadow,
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: radius,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 66),
+                child: Stack(
                   children: [
-                    Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: text.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (subtitle.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Padding(
+                            padding: const EdgeInsets.only(right: 54),
+                            child: Text(
+                              subtitle,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.bodySmall?.copyWith(
+                                fontWeight: FontWeight.w400,
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (badge.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: c.brandAccentSoft,
+                              borderRadius: BorderRadius.circular(
+                                PrilaRadius.chip,
+                              ),
+                            ),
+                            child: Text(
+                              badge,
+                              style: text.labelSmall?.copyWith(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: c.brandAccent,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    Positioned(
+                      right: 0,
+                      bottom: 0,
+                      child: PrilaVehicleIcon.fromString(
+                        type,
+                        boxSize: 50,
+                        iconSize: 34,
+                      ),
+                    ),
                   ],
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -379,6 +669,7 @@ class _SavedChip extends StatelessWidget {
   }
 }
 
+/// High-priority banner: solid dark with white text.
 class _ActiveRideCard extends StatelessWidget {
   const _ActiveRideCard({required this.serviceType, required this.onTap});
   final String serviceType;
@@ -387,26 +678,27 @@ class _ActiveRideCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final colors = context.prilaColors;
+    final c = context.prilaColors;
     return Material(
-      color: colors.primary,
-      borderRadius: BorderRadius.circular(18),
+      color: c.brandDark,
+      borderRadius: BorderRadius.circular(PrilaRadius.card),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(PrilaRadius.card),
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.all(PrilaSpace.lg),
           child: Row(
             children: [
-              Icon(serviceIcon(serviceType), color: Colors.white, size: 30),
-              const SizedBox(width: 14),
+              Icon(serviceIcon(serviceType), color: c.textOnDark, size: 26),
+              const SizedBox(width: PrilaSpace.md + 2),
               Expanded(
                 child: Text(
                   l10n.activeRideBanner,
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 16),
+                  style: Theme.of(context).textTheme.titleMedium
+                      ?.copyWith(color: c.textOnDark),
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: Colors.white),
+              Icon(LucideIcons.chevronRight, color: c.textOnDarkMuted),
             ],
           ),
         ),
@@ -422,84 +714,20 @@ class _Notice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.prilaColors;
+    final c = context.prilaColors;
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(PrilaSpace.md + 2),
       decoration: BoxDecoration(
-        color: colors.primary.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(14),
+        color: c.bgSecondary,
+        borderRadius: BorderRadius.circular(PrilaRadius.button),
+        border: Border.all(color: c.borderDefault),
       ),
       child: Row(
         children: [
-          Icon(icon, color: colors.primary),
-          const SizedBox(width: 12),
-          Expanded(child: Text(text)),
-        ],
-      ),
-    );
-  }
-}
-
-class _AccountTab extends ConsumerWidget {
-  const _AccountTab();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final mode = ref.watch(themeModeProvider);
-    return SafeArea(
-      child: ListView(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Text(l10n.account, style: Theme.of(context).textTheme.headlineSmall),
-          ),
-          SettingsTile(
-            label: l10n.darkMode,
-            leading: const Icon(Icons.dark_mode_outlined),
-            trailing: Switch(
-              value: mode == ThemeMode.dark,
-              onChanged: (_) => ref.read(themeModeProvider.notifier).toggle(),
-            ),
-            onTap: () => ref.read(themeModeProvider.notifier).toggle(),
-          ),
-          SettingsTile(label: l10n.language, leading: const Icon(Icons.language)),
-          SettingsTile(
-            label: l10n.support,
-            leading: const Icon(Icons.support_agent),
-            onTap: () {
-              final phone = ref.read(bootstrapProvider).valueOrNull?.supportPhone;
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text(phone ?? l10n.support)),
-              );
-            },
-          ),
-          SettingsTile(
-            label: l10n.sos,
-            leading: Icon(Icons.emergency_rounded, color: context.prilaColors.danger),
-            danger: true,
-            onTap: () async {
-              try {
-                await ref.read(devicesRepositoryProvider).triggerSos();
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.sosSent)));
-                }
-              } catch (e) {
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
-                }
-              }
-            },
-          ),
-          SettingsTile(
-            label: l10n.logOut,
-            leading: Icon(Icons.logout, color: context.prilaColors.danger),
-            danger: true,
-            onTap: () async {
-              await ref.read(authRepositoryProvider).logout();
-              ref.invalidate(authSessionProvider);
-              if (context.mounted) context.go('/login');
-            },
+          Icon(icon, color: c.textSecondary, size: 20),
+          const SizedBox(width: PrilaSpace.md),
+          Expanded(
+            child: Text(text, style: Theme.of(context).textTheme.bodyMedium),
           ),
         ],
       ),

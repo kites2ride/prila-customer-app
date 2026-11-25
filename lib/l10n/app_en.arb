@@ -4,7 +4,9 @@
   "hello": "Hello, {name}",
   "@hello": {
     "placeholders": {
-      "name": { "type": "String" }
+      "name": {
+        "type": "String"
+      }
     }
   },
   "continueCta": "Continue",
@@ -16,7 +18,9 @@
   "otpSubtitle": "Code sent to {phone}",
   "@otpSubtitle": {
     "placeholders": {
-      "phone": { "type": "String" }
+      "phone": {
+        "type": "String"
+      }
     }
   },
   "verifyOtp": "Verify",
@@ -51,7 +55,9 @@
   "versionLabel": "Version {version}",
   "@versionLabel": {
     "placeholders": {
-      "version": { "type": "String" }
+      "version": {
+        "type": "String"
+      }
     }
   },
   "pickup": "Pickup",
@@ -125,17 +131,38 @@
   "confirmDrop": "Confirm drop",
   "pinnedLocation": "Pinned location",
   "findingAddress": "Finding address…",
-  "addressUnavailable": "Couldn't get the address. You can still confirm this spot.",
+  "addressUnavailable": "Couldn't get the address. Move the pin a little to try again.",
   "myLocation": "My location",
   "bookService": "Book {service}",
-  "@bookService": {"placeholders": {"service": {"type": "String"}}},
+  "@bookService": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
   "tripSummary": "{km} km · {min} min",
-  "@tripSummary": {"placeholders": {"km": {"type": "String"}, "min": {"type": "String"}}},
+  "@tripSummary": {
+    "placeholders": {
+      "km": {
+        "type": "String"
+      },
+      "min": {
+        "type": "String"
+      }
+    }
+  },
   "cash": "Cash",
   "apply": "Apply",
   "recenter": "Show pilot",
   "pilotEtaMin": "Arriving in {min} min",
-  "@pilotEtaMin": {"placeholders": {"min": {"type": "String"}}},
+  "@pilotEtaMin": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      }
+    }
+  },
   "mapLoadFailed": "The map couldn't load. Check your internet and try again.",
   "pilotCancelledFinding": "Your pilot cancelled. Finding you another pilot…",
   "yourPilot": "Your pilot",
@@ -145,9 +172,21 @@
   "payAtDrop": "Pay at drop",
   "payAtDropHint": "Receiver pays the pilot at drop",
   "payAtPickupLine": "Pay {amount} to the pilot at pickup",
-  "@payAtPickupLine": {"placeholders": {"amount": {"type": "String"}}},
+  "@payAtPickupLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "payAtDropLine": "Receiver pays {amount} to the pilot at drop",
-  "@payAtDropLine": {"placeholders": {"amount": {"type": "String"}}},
+  "@payAtDropLine": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "vehicleBike": "Bike",
   "vehicleAuto": "Auto",
   "vehicleParcel": "Parcel",
@@ -157,5 +196,304 @@
   "fareHighDemand": "High demand",
   "fareTraffic": "Heavy traffic",
   "fareTimesNormal": "{x}× the normal fare",
-  "@fareTimesNormal": {"placeholders": {"x": {"type": "String"}}}
+  "@fareTimesNormal": {
+    "placeholders": {
+      "x": {
+        "type": "String"
+      }
+    }
+  },
+  "acctSecApp": "App",
+  "acctSoon": "Soon",
+  "acctSoonTitle": "Coming soon",
+  "acctSoonBody": "We're building this for you. It will appear here the moment it's ready.",
+  "nowLabel": "Now",
+  "serviceSubtitleBike": "Beat traffic",
+  "serviceSubtitleAuto": "Quick commute",
+  "serviceSubtitleParcel": "Send packages",
+  "serviceSubtitleLogistics": "Mini trucks",
+  "filterAll": "All",
+  "filterCompleted": "Completed",
+  "filterCancelled": "Cancelled",
+  "rebook": "Rebook",
+  "dateToday": "Today",
+  "dateYesterday": "Yesterday",
+  "pillPaid": "Paid",
+  "pillCompleted": "Completed",
+  "pillNoPilot": "No pilot",
+  "savedPlaces": "Saved Places",
+  "noSavedPlaces": "No saved places yet. Save Home or Work while searching.",
+  "sosHint": "Emergency contacts & live share",
+  "pickupFrom": "Pickup from",
+  "ridesTab": "Activity",
+  "badgeFastest": "Fastest",
+  "addPlace": "Add Place",
+  "hintSearchHome": "Search Home...",
+  "hintSearchWork": "Search Work...",
+  "hintRailway": "Railway Station...",
+  "hintBusStand": "Bus Stand...",
+  "prilaCredits": "Prila Credits",
+  "creditsHint": "Earned from referrals & cashback • Auto-applies on rides",
+  "paymentMethods": "Payment methods",
+  "upiScanPay": "UPI Scan and Pay",
+  "upiScanPayHint": "Pay driver via any UPI app",
+  "cashHint": "Pay directly after ride",
+  "promotionsReferrals": "Promotions & Referrals",
+  "promotions": "Promotions",
+  "addPromoCode": "Add promo code",
+  "addReferralCode": "Add referral code",
+  "referralHint": "Got an invite code from a friend?",
+  "promoInputHint": "Enter code e.g. PRILA15",
+  "referralInputHint": "Enter invite code",
+  "applyCode": "Apply Code",
+  "noPromos": "No promotions right now. Check back soon.",
+  "promoSaved": "Code saved. It is applied when you book.",
+  "promoNotAvailable": "Promo codes are not available yet.",
+  "referralApplied": "Referral code added.",
+  "referralNotAvailable": "Referral codes are not available yet.",
+  "codeInvalid": "That code didn't work. Check it and try again.",
+  "helpTitle": "Help",
+  "safetySos": "Safety & SOS",
+  "inviteFriendsTitle": "Invite friends to Prila",
+  "inviteFriendsSub": "Get ₹{amount} Prila Credits when they take their first ride",
+  "shareCode": "Share code →",
+  "referEarnTitle": "Refer & Earn",
+  "yourReferralCode": "Your referral code",
+  "copyCode": "Copy",
+  "codeCopied": "Code copied",
+  "shareWhatsApp": "Share on WhatsApp",
+  "referralSoon": "Your invite code will appear here soon.",
+  "activePromosTitle": "You have active promos",
+  "activePromosSub": "We'll automatically apply the one that saves you the most",
+  "appAndMore": "App & More",
+  "earnTitle": "Earn by driving or delivering",
+  "earnSub": "Join as a Prila Captain",
+  "languageTitle": "Choose language",
+  "langEnglish": "English",
+  "langTelugu": "తెలుగు",
+  "riderDefaultName": "Rider",
+  "creditHistoryEmpty": "No credit activity yet.",
+  "inviteFriendsSubGeneric": "Share Prila with friends and earn Prila Credits",
+  "inviteShareText": "Join me on Prila! Use my code {code} when you sign up.",
+  "profileTitle": "Profile",
+  "profileName": "Name",
+  "profilePhone": "Phone number",
+  "profileEmail": "Email",
+  "profileGender": "Gender",
+  "profileDob": "Date of birth",
+  "profileMemberSince": "Member since",
+  "profileEmergency": "Emergency contact",
+  "addGender": "Add gender",
+  "addEmail": "Add email",
+  "fieldRequired": "Required",
+  "add": "Add",
+  "edit": "Edit",
+  "genderMale": "Male",
+  "genderFemale": "Female",
+  "genderOther": "Other",
+  "profileNameHint": "Full name",
+  "nameInvalid": "Enter your name (2–60 characters)",
+  "emailHint": "name@example.com",
+  "emailInvalid": "Enter a valid email address",
+  "editName": "Edit name",
+  "editEmail": "Edit email",
+  "selectGender": "Select gender",
+  "selectDob": "Date of birth",
+  "emergencyContactName": "Contact name",
+  "emergencyContactPhone": "10-digit mobile number",
+  "emergencyHint": "We will share your live trip with this person when you press SOS.",
+  "emergencyPhoneInvalid": "Enter a valid 10-digit mobile number",
+  "profileSaved": "Saved",
+  "notSet": "Not set",
+  "helpUnavailable": "Support is not available right now",
+  "@inviteFriendsSub": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "@inviteShareText": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "tripDetails": "Trip details",
+  "tripWith": "{service} with {driver}",
+  "receipt": "Receipt",
+  "invoice": "Invoice",
+  "invoiceSoon": "Invoices are not available yet",
+  "fareBreakdown": "Fare breakdown",
+  "baseFare": "Base fare",
+  "distanceFare": "Distance",
+  "timeFare": "Time",
+  "waitingFare": "Waiting",
+  "promoDiscount": "Promo discount",
+  "platformFee": "Platform fee",
+  "totalPaid": "Total paid",
+  "paymentMethodLabel": "Payment method",
+  "payUpi": "UPI",
+  "noTip": "No tip added",
+  "addTip": "Add tip",
+  "tipSoon": "Tipping is coming soon",
+  "noRating": "No rating",
+  "ratedStars": "Rated {n} ★",
+  "getHelpRide": "Get help with this ride",
+  "getHelpRideSub": "Report an issue, lost item, or fare question",
+  "tripLoadFailed": "Could not load this trip",
+  "@tripWith": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      },
+      "driver": {
+        "type": "String"
+      }
+    }
+  },
+  "@ratedStars": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "mapUnavailable": "Map not available for this trip",
+  "settingsTitle": "Settings",
+  "settingsSubtitle": "Profile, favourites, dark mode & logout",
+  "settingsGeneral": "GENERAL",
+  "settingsOthers": "OTHERS",
+  "favourites": "Favourites",
+  "manageFavourites": "Manage favourite locations",
+  "about": "About",
+  "logout": "Logout",
+  "cancel": "Cancel",
+  "logoutConfirmTitle": "Log out?",
+  "logoutConfirmBody": "You will need to sign in again with your phone number.",
+  "deleteAccount": "Delete Account",
+  "deleteAccountTitle": "Delete your account?",
+  "deleteAccountBody": "This permanently removes your account, ride history and saved places. This cannot be undone. Our support team will verify and complete the deletion.",
+  "deleteAccountContinue": "Contact support",
+  "addressRetry": "Couldn't find an address for this spot. Move the pin a little and try again.",
+  "phoneWhatsYourNumber": "What's your number?",
+  "phoneEnterHint": "Enter 10-digit number",
+  "next": "Next",
+  "consentPrefix": "By continuing, you confirm that you are 18 years of age and agree to the ",
+  "consentAnd": " and ",
+  "termsLabel": "Terms & Conditions",
+  "privacyLabel": "Privacy Policy",
+  "legalUnavailable": "This page is not available right now.",
+  "tripMinDrop": "{min} min · Drop {time}",
+  "@tripMinDrop": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "addStop": "Add stop",
+  "addStopSoon": "Multiple stops are coming soon",
+  "offers": "Offers",
+  "offersTitle": "Offers & promo codes",
+  "noOffers": "No offers right now",
+  "removeOffer": "Remove offer",
+  "seatsCount": "{n} seats",
+  "@seatsCount": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "payCashAmount": "Pay {amount} in cash",
+  "@payCashAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "payUpiAmount": "Pay {amount} by UPI",
+  "@payUpiAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "paidAmount": "Paid {amount}",
+  "@paidAmount": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "promoCovered": "Prila covered {amount} with your promo",
+  "@promoCovered": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "youPayLabel": "You pay",
+  "doneAction": "Done",
+  "searchAgain": "Search again",
+  "noPilotsBody": "All nearby pilots are busy right now. Try again in a moment.",
+  "ratingWhatWentWell": "What went well?",
+  "ratingWhatWentWrong": "What went wrong?",
+  "ratingTagPolite": "Polite",
+  "ratingTagSafe": "Safe driving",
+  "ratingTagOnTime": "On time",
+  "ratingTagClean": "Clean vehicle",
+  "ratingTagKnewRoute": "Knew the route",
+  "ratingTagRude": "Rude",
+  "ratingTagUnsafe": "Unsafe driving",
+  "ratingTagExtraMoney": "Asked extra money",
+  "ratingTagLate": "Late",
+  "ratingTagDirty": "Dirty vehicle",
+  "ratingTagWrongRoute": "Wrong route",
+  "boostTitle": "Raise your fare to find a pilot faster",
+  "boostHint": "The extra goes straight to your pilot.",
+  "boostChip": "+{amount}",
+  "@boostChip": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "fareBoost": "Fare boost",
+  "cancelRequestTitle": "Cancel ride request?",
+  "cancelRequestSubtitle": "No cancellation fee will be charged.",
+  "keepSearching": "Keep searching",
+  "yesCancelRequest": "Yes, cancel request",
+  "cancelWhyTitle": "Why do you want to cancel?",
+  "cancelFreePill": "Free cancellation",
+  "cancelFeePill": "₹{fee} cancellation fee applies",
+  "@cancelFeePill": {"placeholders": {"fee": {"type": "String"}}},
+  "cancelReasonLongWait": "Expected a shorter wait time",
+  "cancelReasonNotMoving": "Captain is not moving towards pickup",
+  "cancelReasonAskedCancel": "Captain asked me to cancel",
+  "cancelReasonExtraMoney": "Captain asked for extra money / cash only",
+  "cancelReasonUnreachable": "Unable to contact Captain",
+  "cancelReasonWrongLocation": "Entered wrong pickup or drop location",
+  "cancelReasonPlanChanged": "Plan changed / Ride no longer needed",
+  "cancelReasonOther": "Other",
+  "cancelOtherHint": "Tell us what happened (optional)",
+  "nudgeWrongLocation": "Wrong pickup or drop? You can fix it without cancelling.",
+  "editPickupDrop": "Edit pickup / drop",
+  "nudgeUnreachable": "Try calling your Captain once more before cancelling.",
+  "callCaptain": "Call Captain",
+  "nudgeFindAnother": "We'll release this Captain and find you a new one right away.",
+  "keepMyRide": "Keep my ride",
+  "findAnotherCaptain": "Find another Captain",
+  "yesCancelRide": "Yes, cancel ride",
+  "rideCancelledSnack": "Ride cancelled"
 }

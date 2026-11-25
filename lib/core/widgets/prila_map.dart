@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,7 +11,9 @@ import 'package:customer/core/widgets/empty_error_states.dart';
 import 'package:customer/l10n/app_localizations.dart';
 
 /// Map style JSON (bundled, no Google cost) — loaded once.
-final mapStylesProvider = FutureProvider<({String light, String dark})>((ref) async {
+final mapStylesProvider = FutureProvider<({String light, String dark})>((
+  ref,
+) async {
   final light = await rootBundle.loadString('assets/map_styles/light.json');
   final dark = await rootBundle.loadString('assets/map_styles/dark.json');
   return (light: light, dark: dark);
@@ -30,6 +34,7 @@ class PrilaMap extends ConsumerStatefulWidget {
     this.padding = EdgeInsets.zero,
     this.myLocationEnabled = false,
     this.gesturesEnabled = true,
+    this.lite = false,
     this.onMapCreated,
     this.onCameraMoveStarted,
     this.onCameraMove,
@@ -43,6 +48,9 @@ class PrilaMap extends ConsumerStatefulWidget {
   final EdgeInsets padding;
   final bool myLocationEnabled;
   final bool gesturesEnabled;
+
+  /// Static snapshot-style map (Android lite mode). Ignored on other platforms.
+  final bool lite;
   final ValueChanged<GoogleMapController>? onMapCreated;
   final VoidCallback? onCameraMoveStarted;
   final ValueChanged<CameraPosition>? onCameraMove;
@@ -87,7 +95,7 @@ class _PrilaMapState extends ConsumerState<PrilaMap> {
 
     if (_failed) {
       return ColoredBox(
-        color: colors.surface,
+        color: colors.bgPrimary,
         child: ErrorState(
           message: l10n.mapLoadFailed,
           onRetry: () => setState(() {
@@ -104,12 +112,16 @@ class _PrilaMapState extends ConsumerState<PrilaMap> {
       children: [
         GoogleMap(
           key: ValueKey('map-$_attempt'),
-          initialCameraPosition: CameraPosition(target: widget.initialTarget, zoom: widget.initialZoom),
+          initialCameraPosition: CameraPosition(
+            target: widget.initialTarget,
+            zoom: widget.initialZoom,
+          ),
           style: styles == null ? null : (dark ? styles.dark : styles.light),
           markers: widget.markers,
           polylines: widget.polylines,
           padding: widget.padding,
           myLocationEnabled: widget.myLocationEnabled,
+          liteModeEnabled: widget.lite && !kIsWeb && Platform.isAndroid,
           myLocationButtonEnabled: false,
           zoomControlsEnabled: false,
           mapToolbarEnabled: false,
@@ -122,8 +134,9 @@ class _PrilaMapState extends ConsumerState<PrilaMap> {
           scrollGesturesEnabled: widget.gesturesEnabled,
           zoomGesturesEnabled: widget.gesturesEnabled,
           onMapCreated: (c) {
-            _created = true;
             _watchdog?.cancel();
+            // setState so the white cover drops even when nothing else rebuilds (static previews).
+            if (mounted) setState(() => _created = true);
             widget.onMapCreated?.call(c);
           },
           onCameraMoveStarted: widget.onCameraMoveStarted,
@@ -131,7 +144,10 @@ class _PrilaMapState extends ConsumerState<PrilaMap> {
           onCameraIdle: widget.onCameraIdle,
         ),
         // Cover the brief white flash before the native map paints.
-        if (!_created) Positioned.fill(child: IgnorePointer(child: ColoredBox(color: colors.background))),
+        if (!_created)
+          Positioned.fill(
+            child: IgnorePointer(child: ColoredBox(color: colors.bgPrimary)),
+          ),
       ],
     );
   }

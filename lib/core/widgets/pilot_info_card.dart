@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/prila_card.dart';
 import 'package:customer/features/rides/domain/ride_view.dart';
@@ -37,7 +38,7 @@ class PilotInfoCard extends StatelessWidget {
         child: Row(
           children: [
             _PilotPhoto(url: pilot['photoUrl'] as String?),
-            const SizedBox(width: 14),
+            const SizedBox(width: PrilaSpace.md + 2),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -49,19 +50,19 @@ class PilotInfoCard extends StatelessWidget {
                           name?.isNotEmpty == true ? name! : l10n.yourPilot,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                          style: text.titleMedium,
                         ),
                       ),
                       if (rating != null) ...[
                         const SizedBox(width: 8),
-                        Icon(Icons.star_rounded, size: 18, color: colors.brandGradient.colors.first),
-                        const SizedBox(width: 2),
-                        Text(rating.toStringAsFixed(1), style: const TextStyle(fontWeight: FontWeight.w600)),
+                        Icon(LucideIcons.star, size: 16, color: colors.ratingAmber),
+                        const SizedBox(width: 3),
+                        Text(rating.toStringAsFixed(1), style: text.titleSmall),
                       ],
                     ],
                   ),
                   if (vehicle.isNotEmpty)
-                    Text(vehicle, style: text.bodyMedium?.copyWith(color: Theme.of(context).hintColor)),
+                    Text(vehicle, style: text.bodyMedium),
                   if (plate.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     _Plate(number: plate),
@@ -76,29 +77,24 @@ class PilotInfoCard extends StatelessWidget {
   }
 }
 
-/// Number plate look: white plate, dark border, bold spaced letters (readable at arm's length).
+/// Number plate: subtle grey pill, hairline border, bold uppercase letters (readable at arm's length).
 class _Plate extends StatelessWidget {
   const _Plate({required this.number});
   final String number;
 
   @override
   Widget build(BuildContext context) {
+    final c = context.prilaColors;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: PrilaSpace.md, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: const Color(0xFF16161F), width: 1.5),
+        color: c.bgSecondary,
+        borderRadius: BorderRadius.circular(PrilaRadius.chip),
+        border: Border.all(color: c.borderDefault),
       ),
       child: Text(
-        number,
-        style: const TextStyle(
-          color: Color(0xFF16161F),
-          fontSize: 20,
-          fontWeight: FontWeight.w800,
-          letterSpacing: 1.5,
-          height: 1.1,
-        ),
+        number.toUpperCase(),
+        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 1.2),
       ),
     );
   }
@@ -138,13 +134,13 @@ class _PilotPhotoState extends State<_PilotPhoto> {
   @override
   Widget build(BuildContext context) {
     final colors = context.prilaColors;
-    final fallback = Icon(Icons.person_rounded, color: colors.primary, size: 34);
+    final fallback = Icon(LucideIcons.user, color: colors.textSecondary, size: 30);
     return Container(
       width: 64,
       height: 64,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: colors.primary.withValues(alpha: 0.12),
+        color: colors.bgSecondary,
       ),
       clipBehavior: Clip.antiAlias,
       child: _url == null

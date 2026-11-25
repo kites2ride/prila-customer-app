@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/prila_card.dart';
 
@@ -23,7 +24,7 @@ class OutOfServiceState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.prilaColors;
+    final c = context.prilaColors;
     final text = Theme.of(context).textTheme;
     return PrilaCard(
       child: Column(
@@ -31,28 +32,15 @@ class OutOfServiceState extends StatelessWidget {
           Container(
             width: 64,
             height: 64,
-            decoration: BoxDecoration(
-              color: colors.primary.withValues(alpha: 0.08),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(Icons.wrong_location_outlined, size: 30, color: colors.primary),
+            decoration: BoxDecoration(color: c.bgSecondary, shape: BoxShape.circle),
+            child: Icon(LucideIcons.mapPinOff, size: 28, color: c.textSecondary),
           ),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-          ),
+          const SizedBox(height: PrilaSpace.md),
+          Text(title, textAlign: TextAlign.center, style: text.titleMedium),
           const SizedBox(height: 6),
-          Text(
-            message,
-            textAlign: TextAlign.center,
-            style: text.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.7),
-            ),
-          ),
+          Text(message, textAlign: TextAlign.center, style: text.bodyMedium),
           if (actionLabel != null && onAction != null) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: PrilaSpace.sm),
             TextButton(onPressed: onAction, child: Text(actionLabel!)),
           ],
         ],

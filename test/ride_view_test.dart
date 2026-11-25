@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/pilot_info_card.dart';
@@ -71,7 +72,7 @@ void main() {
     expect(find.text('4.8'), findsOneWidget);
     expect(find.text('Bike'), findsOneWidget);
     expect(find.text('TS 03 AB 1234'), findsOneWidget);
-    expect(find.byIcon(Icons.person_rounded), findsOneWidget); // no photo → neutral icon
-    expect(find.byIcon(Icons.phone_rounded), findsNothing);
+    expect(find.byIcon(LucideIcons.user), findsOneWidget); // no photo → neutral icon
+    expect(find.byIcon(LucideIcons.phone), findsNothing);
   });
 }

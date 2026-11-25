@@ -18,6 +18,8 @@ class RideRepository {
     required double dropLat,
     required double dropLng,
     required String dropName,
+    String pickupAddress = '',
+    String dropAddress = '',
     String? couponCode,
     bool shakti = false,
   }) async {
@@ -26,8 +28,18 @@ class RideRepository {
         '/rides/estimate',
         data: {
           'serviceType': serviceType,
-          'pickup': {'lat': pickupLat, 'lng': pickupLng, 'name': pickupName},
-          'drop': {'lat': dropLat, 'lng': dropLng, 'name': dropName},
+          'pickup': {
+            'lat': pickupLat,
+            'lng': pickupLng,
+            'name': pickupName,
+            if (pickupAddress.isNotEmpty) 'address': _clip(pickupAddress),
+          },
+          'drop': {
+            'lat': dropLat,
+            'lng': dropLng,
+            'name': dropName,
+            if (dropAddress.isNotEmpty) 'address': _clip(dropAddress),
+          },
           if (couponCode != null) 'couponCode': couponCode,
           'shakti': shakti,
           'paymentMethod': 'cash',
@@ -38,6 +50,8 @@ class RideRepository {
       throw mapDioError(e);
     }
   }
+
+  static String _clip(String s) => s.length > 200 ? s.substring(0, 200) : s;
 
   Future<Map<String, dynamic>> book({
     required String quoteId,
@@ -78,11 +92,22 @@ class RideRepository {
     }
   }
 
-  Future<Map<String, dynamic>> cancel(String id, String reasonCode) async {
+  /// Rider cancel. [rematch] = "Find another Captain": the same ride goes back to searching.
+  Future<Map<String, dynamic>> cancel(
+    String id,
+    String reasonCode, {
+    String? reasonText,
+    bool rematch = false,
+  }) async {
     try {
+      final text = reasonText?.trim();
       final res = await _dio.post<Map<String, dynamic>>(
         '/rides/$id/cancel',
-        data: {'reasonCode': reasonCode},
+        data: {
+          'reasonCode': reasonCode,
+          if (text != null && text.isNotEmpty) 'reasonText': text,
+          if (rematch) 'rematch': true,
+        },
       );
       return res.data ?? {};
     } catch (e) {
@@ -90,7 +115,25 @@ class RideRepository {
     }
   }
 
-  Future<Map<String, dynamic>> rate(String id, int rating, List<String> tags) async {
+  /// Raise the fare while no pilot accepts. [boostPaise] is the TOTAL extra wanted (not an increment),
+  /// so a retry or double tap can never charge twice. The server re-opens the search and returns the ride.
+  Future<Map<String, dynamic>> boost(String id, int boostPaise) async {
+    try {
+      final res = await _dio.post<Map<String, dynamic>>(
+        '/rides/$id/boost',
+        data: {'boostPaise': boostPaise},
+      );
+      return res.data ?? {};
+    } catch (e) {
+      throw mapDioError(e);
+    }
+  }
+
+  Future<Map<String, dynamic>> rate(
+    String id,
+    int rating,
+    List<String> tags,
+  ) async {
     try {
       final res = await _dio.post<Map<String, dynamic>>(
         '/rides/$id/rate',
@@ -104,9 +147,15 @@ class RideRepository {
 
   Future<List<Map<String, dynamic>>> history() async {
     try {
-      final res = await _dio.get<Map<String, dynamic>>('/rides', queryParameters: {'page': 1, 'limit': 20});
+      final res = await _dio.get<Map<String, dynamic>>(
+        '/rides',
+        queryParameters: {'page': 1, 'limit': 20},
+      );
       final items = res.data?['items'] as List? ?? [];
-      return items.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList();
+      return items
+          .whereType<Map>()
+          .map((e) => e.cast<String, dynamic>())
+          .toList();
     } catch (e) {
       throw mapDioError(e);
     }

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#38BDF8"/>
+      <stop offset="1" stop-color="#0369A1"/>
+    </linearGradient>
+    <linearGradient id="tyre" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#475569"/>
+      <stop offset="1" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="seat" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#475569"/>
+      <stop offset="1" stop-color="#1E293B"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="32" cy="57.5" rx="25" ry="3" fill="#0F172A" opacity="0.14"/>
+  <path d="M50 49 L45.5 27" stroke="#64748B" stroke-width="3.4" stroke-linecap="round"/>
+  <circle cx="15" cy="49" r="8" fill="url(#tyre)"/>
+  <circle cx="15" cy="49" r="4.2" fill="#E2E8F0"/>
+  <circle cx="15" cy="49" r="1.6" fill="#64748B"/>
+  <circle cx="50" cy="49" r="8" fill="url(#tyre)"/>
+  <circle cx="50" cy="49" r="4.2" fill="#E2E8F0"/>
+  <circle cx="50" cy="49" r="1.6" fill="#64748B"/>
+  <path d="M5 42 Q5 33.5 15 33 L30 33 Q34.5 33 36.5 38 L40 42.5 L40 46.5 L11 46.5 Q5 46.5 5 42 Z" fill="url(#body)"/>
+  <path d="M8 31.5 Q9 27.5 16 27.5 L31 27.5 Q34 27.5 33 30.5 L31.5 33.5 L10 33.5 Q7.5 33.5 8 31.5 Z" fill="url(#seat)"/>
+  <path d="M35 39 L41.5 24.5 Q43.5 21 47 22 L49 26 L45 44.5 L40 46.5 Z" fill="url(#body)"/>
+  <path d="M42.5 21 L51 18.5" stroke="#0F172A" stroke-width="3.2" stroke-linecap="round"/>
+  <circle cx="50.5" cy="27.5" r="3.2" fill="#FDE047"/>
+  <circle cx="50.5" cy="27.5" r="3.2" stroke="#FEF9C3" stroke-width="1"/>
+  <path d="M44 45 Q50 37.5 57 45" stroke="#0284C7" stroke-width="3" stroke-linecap="round"/>
+  <path d="M9 38 Q10 35.5 16 35.5 L28 35.5" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" opacity="0.4"/>
+  <path d="M41.5 26.5 L39 34" stroke="#FFFFFF" stroke-width="1.6" stroke-linecap="round" opacity="0.4"/>
+</svg>

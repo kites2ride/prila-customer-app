@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 
 class EtaBanner extends StatelessWidget {
@@ -8,25 +9,20 @@ class EtaBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.prilaColors;
+    final c = context.prilaColors;
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: PrilaSpace.lg, vertical: PrilaSpace.md),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(14),
-        color: colors.primary.withValues(alpha: 0.1),
-        border: Border.all(color: colors.primary.withValues(alpha: 0.2)),
+        borderRadius: BorderRadius.circular(PrilaRadius.button),
+        color: c.bgSecondary,
+        border: Border.all(color: c.borderDefault),
       ),
       child: Row(
         children: [
-          Icon(Icons.schedule_rounded, color: colors.primary, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(fontWeight: FontWeight.w600, color: colors.primary),
-            ),
-          ),
+          Icon(LucideIcons.clock, color: c.textPrimary, size: 20),
+          const SizedBox(width: PrilaSpace.md),
+          Expanded(child: Text(text, style: Theme.of(context).textTheme.titleSmall)),
         ],
       ),
     );

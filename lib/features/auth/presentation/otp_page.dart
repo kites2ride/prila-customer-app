@@ -1,9 +1,11 @@
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:customer/core/errors/app_failure.dart';
 import 'package:customer/core/widgets/otp_boxes.dart';
-import 'package:customer/core/widgets/prila_gradient_button.dart';
+import 'package:customer/core/layout/responsive.dart';
+import 'package:customer/core/widgets/prila_button.dart';
 import 'package:customer/features/auth/data/auth_repository.dart';
 import 'package:customer/l10n/app_localizations.dart';
 
@@ -25,7 +27,8 @@ class _OtpPageState extends ConsumerState<OtpPage> {
   @override
   void initState() {
     super.initState();
-    if (widget.debugCode != null) {
+    // Debug builds only: never auto-fill an OTP a server sends in a release build.
+    if (kDebugMode && widget.debugCode != null) {
       _otpCode = widget.debugCode!;
     }
   }
@@ -52,28 +55,23 @@ class _OtpPageState extends ConsumerState<OtpPage> {
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l10n.otpTitle, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 8),
-            Text(l10n.otpSubtitle(widget.phone)),
-            const SizedBox(height: 24),
-            OtpBoxes(
-              length: 6,
-              onChanged: (code) => setState(() => _otpCode = code),
-              onCompleted: (_) => _verify(),
-            ),
-            if (_error != null) ...[
-              const SizedBox(height: 12),
-              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
-            ],
-            const Spacer(),
-            PrilaGradientButton(label: l10n.verifyOtp, onPressed: _verify, loading: _loading),
+      body: PrilaFormLayout(
+        bottom: PrilaButton(label: l10n.verifyOtp, onPressed: _verify, loading: _loading),
+        children: [
+          Text(l10n.otpTitle, style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 8),
+          Text(l10n.otpSubtitle(widget.phone), style: Theme.of(context).textTheme.bodyMedium),
+          const SizedBox(height: 28),
+          OtpBoxes(
+            length: 6,
+            onChanged: (code) => setState(() => _otpCode = code),
+            onCompleted: (_) => _verify(),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
           ],
-        ),
+        ],
       ),
     );
   }

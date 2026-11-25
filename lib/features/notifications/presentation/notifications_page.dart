@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:customer/core/widgets/empty_error_states.dart';
 import 'package:customer/core/widgets/prila_card.dart';
@@ -23,7 +24,7 @@ class NotificationsPage extends ConsumerWidget {
         error: (e, _) => ErrorState(message: e.toString(), onRetry: () => ref.invalidate(notificationsProvider)),
         data: (items) {
           if (items.isEmpty) {
-            return EmptyState(message: l10n.noNotifications, icon: Icons.notifications_none_rounded);
+            return EmptyState(message: l10n.noNotifications, icon: LucideIcons.bell);
           }
           return RefreshIndicator(
             onRefresh: () async => ref.invalidate(notificationsProvider),

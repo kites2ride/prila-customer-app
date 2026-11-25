@@ -10,8 +10,8 @@ import 'package:customer/core/storage/secure_store.dart';
 
 final bootstrapProvider =
     StateNotifierProvider<BootstrapController, AsyncValue<BootstrapConfig>>(
-  (ref) => BootstrapController(ref),
-);
+      (ref) => BootstrapController(ref),
+    );
 
 class BootstrapController extends StateNotifier<AsyncValue<BootstrapConfig>> {
   BootstrapController(this._ref) : super(const AsyncValue.loading()) {
@@ -38,14 +38,19 @@ class BootstrapController extends StateNotifier<AsyncValue<BootstrapConfig>> {
         },
       );
       final cfg = BootstrapConfig.fromJson(res.data ?? {});
-      await store.write(SecureStore.bootstrapCacheKey, jsonEncode(cfg.toJson()));
+      await store.write(
+        SecureStore.bootstrapCacheKey,
+        jsonEncode(cfg.toJson()),
+      );
       state = AsyncValue.data(cfg);
     } catch (e, st) {
       final cached = await store.read(SecureStore.bootstrapCacheKey);
       if (cached != null) {
         try {
           state = AsyncValue.data(
-            BootstrapConfig.fromJson(jsonDecode(cached) as Map<String, dynamic>),
+            BootstrapConfig.fromJson(
+              jsonDecode(cached) as Map<String, dynamic>,
+            ),
           );
           return;
         } catch (_) {}
@@ -62,4 +67,6 @@ class BootstrapController extends StateNotifier<AsyncValue<BootstrapConfig>> {
   }
 }
 
-final packageInfoProvider = FutureProvider<PackageInfo>((ref) => PackageInfo.fromPlatform());
+final packageInfoProvider = FutureProvider<PackageInfo>(
+  (ref) => PackageInfo.fromPlatform(),
+);

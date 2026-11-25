@@ -64,20 +64,24 @@ class _OtpBoxesState extends State<OtpBoxes> {
               textAlign: TextAlign.center,
               keyboardType: TextInputType.number,
               maxLength: 1,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+              style: Theme.of(context).textTheme.headlineSmall, // bold, tabular figures
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               decoration: InputDecoration(
                 counterText: '',
                 filled: true,
-                fillColor: colors.surface,
+                fillColor: colors.bgSecondary,
                 contentPadding: EdgeInsets.zero,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: colors.border),
+                  borderRadius: BorderRadius.circular(PrilaRadius.chip),
+                  borderSide: BorderSide(color: colors.borderDefault),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(PrilaRadius.chip),
+                  borderSide: BorderSide(color: colors.borderDefault),
                 ),
                 focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide(color: colors.primary, width: 2),
+                  borderRadius: BorderRadius.circular(PrilaRadius.chip),
+                  borderSide: BorderSide(color: colors.brandAccent, width: 2),
                 ),
               ),
               onChanged: (v) {

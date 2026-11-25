@@ -15,7 +15,8 @@ abstract final class Geo {
       var result = 0;
       int b;
       do {
-        if (index >= encoded.length) return points; // malformed tail: keep what we have
+        if (index >= encoded.length)
+          return points; // malformed tail: keep what we have
         b = encoded.codeUnitAt(index++) - 63;
         result |= (b & 0x1f) << shift;
         shift += 5;
@@ -35,12 +36,25 @@ abstract final class Geo {
     return points;
   }
 
+  /// Zoom level at which [b] fits a small preview (about 360px wide). Clamped to a sane street/city range.
+  static double fitZoom(LatLngBounds b) {
+    final span = math.max(
+      (b.northeast.latitude - b.southwest.latitude).abs(),
+      (b.northeast.longitude - b.southwest.longitude).abs(),
+    );
+    if (span <= 0) return 16;
+    return (math.log(360 / (span * 1.8)) / math.ln2).clamp(3.0, 17.0);
+  }
+
   static double distanceM(LatLng a, LatLng b) {
     const r = 6371000.0;
     final dLat = _rad(b.latitude - a.latitude);
     final dLng = _rad(b.longitude - a.longitude);
-    final h = math.pow(math.sin(dLat / 2), 2) +
-        math.cos(_rad(a.latitude)) * math.cos(_rad(b.latitude)) * math.pow(math.sin(dLng / 2), 2);
+    final h =
+        math.pow(math.sin(dLat / 2), 2) +
+        math.cos(_rad(a.latitude)) *
+            math.cos(_rad(b.latitude)) *
+            math.pow(math.sin(dLng / 2), 2);
     return 2 * r * math.asin(math.sqrt(h));
   }
 
@@ -50,14 +64,16 @@ abstract final class Geo {
     final lat2 = _rad(b.latitude);
     final dLng = _rad(b.longitude - a.longitude);
     final y = math.sin(dLng) * math.cos(lat2);
-    final x = math.cos(lat1) * math.sin(lat2) - math.sin(lat1) * math.cos(lat2) * math.cos(dLng);
+    final x =
+        math.cos(lat1) * math.sin(lat2) -
+        math.sin(lat1) * math.cos(lat2) * math.cos(dLng);
     return (_deg(math.atan2(y, x)) + 360) % 360;
   }
 
   static LatLng lerp(LatLng a, LatLng b, double t) => LatLng(
-        a.latitude + (b.latitude - a.latitude) * t,
-        a.longitude + (b.longitude - a.longitude) * t,
-      );
+    a.latitude + (b.latitude - a.latitude) * t,
+    a.longitude + (b.longitude - a.longitude) * t,
+  );
 
   /// Shortest-path angle interpolation (359° → 1° turns 2°, not 358°).
   static double lerpAngle(double a, double b, double t) {

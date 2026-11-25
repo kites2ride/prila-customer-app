@@ -8,7 +8,11 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 /// Map marker icons drawn in code (crisp at any density, no image assets).
 /// Pickup = green, drop = pink — the same colours everywhere in the app.
 class MapMarkerIcons {
-  const MapMarkerIcons({required this.pickup, required this.drop, required this.pilot});
+  const MapMarkerIcons({
+    required this.pickup,
+    required this.drop,
+    required this.pilot,
+  });
   final BitmapDescriptor pickup;
   final BitmapDescriptor drop;
   final BitmapDescriptor pilot;
@@ -24,7 +28,11 @@ class MapMarkerIcons {
       _pin(dpr, dropColor),
       _pilotArrow(dpr, pilotColor),
     ]);
-    return MapMarkerIcons(pickup: results[0], drop: results[1], pilot: results[2]);
+    return MapMarkerIcons(
+      pickup: results[0],
+      drop: results[1],
+      pilot: results[2],
+    );
   }
 
   /// Teardrop pin, 36×46 logical px, anchor at the tip.
@@ -78,27 +86,45 @@ class MapMarkerIcons {
     return _toDescriptor(rec, s, s, dpr);
   }
 
-  static Future<BitmapDescriptor> _toDescriptor(ui.PictureRecorder rec, double w, double h, double dpr) async {
-    final img = await rec.endRecording().toImage((w * dpr).ceil(), (h * dpr).ceil());
+  static Future<BitmapDescriptor> _toDescriptor(
+    ui.PictureRecorder rec,
+    double w,
+    double h,
+    double dpr,
+  ) async {
+    final img = await rec.endRecording().toImage(
+      (w * dpr).ceil(),
+      (h * dpr).ceil(),
+    );
     final data = await img.toByteData(format: ui.ImageByteFormat.png);
     img.dispose();
-    return BitmapDescriptor.bytes(data!.buffer.asUint8List(), width: w, height: h);
+    return BitmapDescriptor.bytes(
+      data!.buffer.asUint8List(),
+      width: w,
+      height: h,
+    );
   }
 }
 
 /// Built once per device pixel ratio + palette.
-final mapMarkerIconsProvider = FutureProvider.family<MapMarkerIcons, MarkerPalette>((ref, p) {
-  return MapMarkerIcons.build(
-    dpr: math.max(1, p.dpr),
-    pickupColor: p.pickup,
-    dropColor: p.drop,
-    pilotColor: p.pilot,
-  );
-});
+final mapMarkerIconsProvider =
+    FutureProvider.family<MapMarkerIcons, MarkerPalette>((ref, p) {
+      return MapMarkerIcons.build(
+        dpr: math.max(1, p.dpr),
+        pickupColor: p.pickup,
+        dropColor: p.drop,
+        pilotColor: p.pilot,
+      );
+    });
 
 @immutable
 class MarkerPalette {
-  const MarkerPalette({required this.dpr, required this.pickup, required this.drop, required this.pilot});
+  const MarkerPalette({
+    required this.dpr,
+    required this.pickup,
+    required this.drop,
+    required this.pilot,
+  });
   final double dpr;
   final Color pickup;
   final Color drop;

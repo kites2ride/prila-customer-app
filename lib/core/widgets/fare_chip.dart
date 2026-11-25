@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 
+/// Fare shown as a flat grey pill. Amount only comes from the server (never computed here).
 class FareChip extends StatelessWidget {
   const FareChip({super.key, required this.amountPaise, this.label});
 
@@ -11,16 +12,17 @@ class FareChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.prilaColors;
+    final c = context.prilaColors;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: PrilaSpace.md + 2, vertical: PrilaSpace.sm),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(999),
-        gradient: colors.brandGradient,
+        borderRadius: BorderRadius.circular(PrilaRadius.pill),
+        color: c.bgSecondary,
+        border: Border.all(color: c.borderDefault),
       ),
       child: Text(
         label == null ? _inr : '$label $_inr',
-        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15),
+        style: Theme.of(context).textTheme.titleMedium, // 16 bold, tabular figures
       ),
     );
   }

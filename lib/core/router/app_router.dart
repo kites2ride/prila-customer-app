@@ -4,6 +4,11 @@ import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/storage/secure_store.dart';
+import 'package:customer/features/account/presentation/account_feature_page.dart';
+import 'package:customer/features/account/presentation/coming_soon_page.dart';
+import 'package:customer/features/account/presentation/saved_places_page.dart';
+import 'package:customer/features/account/presentation/settings_page.dart';
+import 'package:customer/features/profile/presentation/profile_page.dart';
 import 'package:customer/features/auth/data/auth_repository.dart';
 import 'package:customer/features/auth/presentation/otp_page.dart';
 import 'package:customer/features/auth/presentation/phone_login_page.dart';
@@ -17,6 +22,7 @@ import 'package:customer/features/booking/presentation/confirm_ride_page.dart';
 import 'package:customer/features/booking/presentation/pin_picker_page.dart';
 import 'package:customer/features/booking/presentation/search_place_page.dart';
 import 'package:customer/features/rides/presentation/rate_ride_page.dart';
+import 'package:customer/features/rides/presentation/trip_details_page.dart';
 import 'package:customer/features/rides/presentation/ride_tracking_page.dart';
 import 'package:customer/features/splash/presentation/splash_page.dart';
 
@@ -44,6 +50,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(path: '/home', builder: (_, __) => const HomeShell()),
       GoRoute(path: '/notifications', builder: (_, __) => const NotificationsPage()),
+      GoRoute(path: '/saved-places', builder: (_, __) => const SavedPlacesPage()),
+      GoRoute(path: '/settings', builder: (_, __) => const SettingsPage()),
+      GoRoute(path: '/profile', builder: (_, __) => const ProfilePage()),
+      GoRoute(
+        path: '/coming-soon/:id',
+        redirect: (_, state) => ComingSoonPage.knows(state.pathParameters['id'] ?? '') ? null : '/home',
+        builder: (_, state) => ComingSoonPage(id: state.pathParameters['id'] ?? ''),
+      ),
+      // Account items are described by the server (bootstrap `account`). Register a dedicated route
+      // for an item's id ABOVE this one when it gets a real screen.
+      GoRoute(path: '/account/:slug', builder: (_, state) => AccountItemPage(slug: state.pathParameters['slug'] ?? '')),
       // Booking: search (set_route) → optional map pin → confirm (quote_ready).
       GoRoute(
         path: '/book',
@@ -57,10 +74,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           end: state.uri.queryParameters['end'] == 'pickup' ? TripEnd.pickup : TripEnd.drop,
         ),
       ),
-      GoRoute(path: '/book/confirm', builder: (_, _) => const ConfirmRidePage()),
+      GoRoute(path: '/book/confirm', builder: (_, state) => ConfirmRidePage(fromRecent: state.extra == 'recent')),
       GoRoute(
         path: '/ride/:id',
         builder: (_, state) => RideTrackingPage(rideId: state.pathParameters['id']!),
+      ),
+      GoRoute(
+        path: '/trip/:id',
+        builder: (_, state) => TripDetailsPage(
+          rideId: state.pathParameters['id'],
+          trip: state.extra is Map ? (state.extra as Map).cast<String, dynamic>() : null,
+        ),
       ),
       GoRoute(
         path: '/ride/:id/rate',

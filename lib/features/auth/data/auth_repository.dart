@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:customer/core/network/api_client.dart';
 import 'package:customer/core/storage/secure_store.dart';
@@ -19,7 +20,8 @@ class AuthRepository {
         '/auth/otp/request',
         data: {'phone': phone, 'app': 'customer'},
       );
-      return res.data?['debugCode'] as String?;
+      // Only ever surfaced in debug builds; release builds ignore it even if the server sends one.
+      return kDebugMode ? (res.data?['debugCode'] as String?) : null;
     } catch (e) {
       throw mapDioError(e);
     }
@@ -34,6 +36,7 @@ class AuthRepository {
       final data = res.data ?? {};
       await _store.write(SecureStore.accessTokenKey, data['accessToken'] as String);
       await _store.write(SecureStore.refreshTokenKey, data['refreshToken'] as String);
+      await _store.write(SecureStore.phoneKey, phone);
     } catch (e) {
       throw mapDioError(e);
     }
@@ -46,6 +49,9 @@ class AuthRepository {
 
   Future<void> logout() => _store.clearSession();
 }
+
+/// The phone number the rider signed in with (null if not stored yet).
+final riderPhoneProvider = FutureProvider<String?>((ref) => ref.watch(secureStoreProvider).read(SecureStore.phoneKey));
 
 final authSessionProvider = FutureProvider<bool>((ref) {
   return ref.watch(authRepositoryProvider).hasSession();

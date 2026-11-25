@@ -67,13 +67,16 @@ class DevicesRepository {
     }
   }
 
-  Future<void> triggerSos({String? rideId, double? lat, double? lng}) async {
+  /// Optionally carries the rider's saved emergency contact so the server can notify them.
+  Future<void> triggerSos({String? rideId, double? lat, double? lng, String? emergencyContactName, String? emergencyContactPhone}) async {
     await _dio.post<Map<String, dynamic>>(
       '/sos',
       data: {
         'rideId': ?rideId,
         'lat': ?lat,
         'lng': ?lng,
+        if (emergencyContactPhone != null)
+          'emergencyContact': {'name': ?emergencyContactName, 'phone': emergencyContactPhone},
       },
     );
   }

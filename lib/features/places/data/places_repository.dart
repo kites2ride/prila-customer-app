@@ -1,18 +1,51 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:customer/core/network/api_client.dart';
+import 'package:customer/core/storage/secure_store.dart';
+import 'package:customer/features/places/data/places_cache.dart';
 import 'package:customer/features/places/domain/place.dart';
 
 final placesRepositoryProvider = Provider<PlacesRepository>(
   (ref) => PlacesRepository(ref.watch(dioProvider)),
 );
 
-/// Saved + recent places (free, from our DB). Refresh after saving or completing a ride.
-final myPlacesProvider = FutureProvider.autoDispose<MyPlaces>((ref) {
-  return ref.watch(placesRepositoryProvider).mine();
+/// The copy saved on this device by the last successful load. Home shows it instantly while the
+/// network refreshes it, so recent places never "load" from scratch.
+final cachedMyPlacesProvider = FutureProvider<MyPlaces?>((ref) async {
+  try {
+    return decodeMyPlaces(
+      await ref.read(secureStoreProvider).read(SecureStore.myPlacesCacheKey),
+    );
+  } catch (_) {
+    return null;
+  }
 });
+
+/// Saved + recent places (free, from our DB). Refresh after saving or completing a ride.
+///
+/// Deliberately NOT autoDispose: it used to forget everything whenever Home left the screen and then
+/// refetch from nothing (an empty card until the network answered). Now the last answer stays in
+/// memory, a refresh replaces it quietly, and it is cleared on logout.
+final myPlacesProvider = FutureProvider<MyPlaces>((ref) async {
+  final fresh = await ref.watch(placesRepositoryProvider).mine();
+  // Save the on-device copy in the background: never make the rider wait for storage I/O.
+  unawaited(_saveMyPlacesCopy(ref.read(secureStoreProvider), fresh));
+  return fresh;
+});
+
+Future<void> _saveMyPlacesCopy(SecureStore store, MyPlaces places) async {
+  try {
+    // Only keep a copy while someone is signed in (a late reply must not outlive a logout).
+    if ((await store.read(SecureStore.accessTokenKey)) != null) {
+      await store.write(SecureStore.myPlacesCacheKey, encodeMyPlaces(places));
+    }
+  } catch (_) {
+    // the copy is a nicety, never a failure
+  }
+}
 
 /// All Google lookups go through our backend (`/maps/*`) — the app never holds the server key.
 class PlacesRepository {
@@ -47,14 +80,21 @@ class PlacesRepository {
         cancelToken: cancelToken,
       );
       final items = res.data?['suggestions'] as List? ?? const [];
-      return items.whereType<Map>().map((e) => PlaceSuggestion.fromJson(e.cast<String, dynamic>())).toList();
+      return items
+          .whereType<Map>()
+          .map((e) => PlaceSuggestion.fromJson(e.cast<String, dynamic>()))
+          .toList();
     } catch (e) {
       throw mapDioError(e);
     }
   }
 
   /// Resolves a Google suggestion. [name] comes from the suggestion (we don't pay for displayName).
-  Future<PlacePoint> place({required String placeId, required String name, String? sessionToken}) async {
+  Future<PlacePoint> place({
+    required String placeId,
+    required String name,
+    String? sessionToken,
+  }) async {
     try {
       final res = await _dio.get<Map<String, dynamic>>(
         '/maps/place',
@@ -73,7 +113,11 @@ class PlacesRepository {
   }
 
   /// Address for a map point; null address when Google has nothing there.
-  Future<String?> reverse(double lat, double lng, {CancelToken? cancelToken}) async {
+  Future<String?> reverse(
+    double lat,
+    double lng, {
+    CancelToken? cancelToken,
+  }) async {
     try {
       final res = await _dio.get<Map<String, dynamic>>(
         '/maps/reverse',
@@ -89,18 +133,7 @@ class PlacesRepository {
   Future<MyPlaces> mine() async {
     try {
       final res = await _dio.get<Map<String, dynamic>>('/places/mine');
-      final d = res.data ?? const {};
-      final saved = (d['saved'] as List? ?? const [])
-          .whereType<Map>()
-          .map((e) => SavedPlace.fromJson(e.cast<String, dynamic>()))
-          .whereType<SavedPlace>()
-          .toList();
-      final recents = (d['recents'] as List? ?? const [])
-          .whereType<Map>()
-          .where((e) => e['lat'] != null && e['lng'] != null)
-          .map((e) => PlacePoint.fromJson(e.cast<String, dynamic>()))
-          .toList();
-      return MyPlaces(saved: saved, recents: recents);
+      return parseMyPlaces(res.data);
     } catch (e) {
       throw mapDioError(e);
     }
@@ -108,7 +141,10 @@ class PlacesRepository {
 
   Future<void> save(SavedLabel label, PlacePoint p) async {
     try {
-      await _dio.put<Map<String, dynamic>>('/places/saved/${label.name}', data: p.toJson());
+      await _dio.put<Map<String, dynamic>>(
+        '/places/saved/${label.name}',
+        data: p.toJson(),
+      );
     } catch (e) {
       throw mapDioError(e);
     }

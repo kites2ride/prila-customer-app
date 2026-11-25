@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 
 class SettingsTile extends StatelessWidget {
@@ -19,19 +20,13 @@ class SettingsTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.prilaColors;
+    final c = context.prilaColors;
     return ListTile(
       onTap: onTap,
       leading: leading,
-      title: Text(
-        label,
-        style: TextStyle(
-          color: danger ? colors.danger : null,
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-      trailing: trailing ?? const Icon(Icons.chevron_right_rounded),
-      minVerticalPadding: 16,
+      title: Text(label, style: Theme.of(context).textTheme.titleSmall?.copyWith(color: danger ? c.dropRed : null)),
+      trailing: trailing ?? Icon(LucideIcons.chevronRight, color: c.textMuted),
+      minVerticalPadding: PrilaSpace.lg,
     );
   }
 }

@@ -32,35 +32,45 @@ class BookingDraft {
     PlacePoint? drop,
     bool? pickupIsCurrentLocation,
     bool clearDrop = false,
-  }) =>
-      BookingDraft(
-        serviceType: serviceType ?? this.serviceType,
-        serviceName: serviceName ?? this.serviceName,
-        pickup: pickup ?? this.pickup,
-        drop: clearDrop ? null : (drop ?? this.drop),
-        pickupIsCurrentLocation: pickupIsCurrentLocation ?? this.pickupIsCurrentLocation,
-      );
+  }) => BookingDraft(
+    serviceType: serviceType ?? this.serviceType,
+    serviceName: serviceName ?? this.serviceName,
+    pickup: pickup ?? this.pickup,
+    drop: clearDrop ? null : (drop ?? this.drop),
+    pickupIsCurrentLocation:
+        pickupIsCurrentLocation ?? this.pickupIsCurrentLocation,
+  );
 }
 
-final bookingDraftProvider = StateNotifierProvider<BookingDraftController, BookingDraft>(
-  (ref) => BookingDraftController(),
-);
+final bookingDraftProvider =
+    StateNotifierProvider<BookingDraftController, BookingDraft>(
+      (ref) => BookingDraftController(),
+    );
 
 class BookingDraftController extends StateNotifier<BookingDraft> {
   BookingDraftController() : super(const BookingDraft());
 
   /// Home → service tile / "Where to?". Keeps the last pickup, clears the drop.
-  void start({required String serviceType, required String serviceName, PlacePoint? drop}) {
+  /// [resetPickup] (recent-place tap): forget the old pickup so search resolves the rider's current GPS.
+  void start({
+    required String serviceType,
+    required String serviceName,
+    PlacePoint? drop,
+    bool resetPickup = false,
+  }) {
     state = BookingDraft(
       serviceType: serviceType,
       serviceName: serviceName,
-      pickup: state.pickup,
-      pickupIsCurrentLocation: state.pickupIsCurrentLocation,
+      pickup: resetPickup ? null : state.pickup,
+      pickupIsCurrentLocation: resetPickup
+          ? false
+          : state.pickupIsCurrentLocation,
       drop: drop,
     );
   }
 
-  void setService(String type, String name) => state = state.copyWith(serviceType: type, serviceName: name);
+  void setService(String type, String name) =>
+      state = state.copyWith(serviceType: type, serviceName: name);
 
   void setPoint(TripEnd end, PlacePoint p, {bool isCurrentLocation = false}) {
     state = end == TripEnd.pickup
@@ -80,5 +90,8 @@ class BookingDraftController extends StateNotifier<BookingDraft> {
     );
   }
 
-  void reset() => state = BookingDraft(serviceType: state.serviceType, serviceName: state.serviceName);
+  void reset() => state = BookingDraft(
+    serviceType: state.serviceType,
+    serviceName: state.serviceName,
+  );
 }

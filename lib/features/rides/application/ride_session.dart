@@ -5,11 +5,13 @@ import 'package:customer/features/rides/data/ride_repository.dart';
 
 /// Facade: REST is source of truth; polling keeps UI in sync (socket optional later).
 final rideSessionProvider =
-    StateNotifierProvider<RideSessionController, AsyncValue<Map<String, dynamic>?>>(
-  (ref) => RideSessionController(ref),
-);
+    StateNotifierProvider<
+      RideSessionController,
+      AsyncValue<Map<String, dynamic>?>
+    >((ref) => RideSessionController(ref));
 
-class RideSessionController extends StateNotifier<AsyncValue<Map<String, dynamic>?>> {
+class RideSessionController
+    extends StateNotifier<AsyncValue<Map<String, dynamic>?>> {
   RideSessionController(this._ref) : super(const AsyncValue.data(null));
 
   final Ref _ref;
@@ -27,11 +29,20 @@ class RideSessionController extends StateNotifier<AsyncValue<Map<String, dynamic
     }
   }
 
+  /// Bumped on every watch(); a poll tick from an older watch (e.g. a previous, already
+  /// cancelled ride) must never write state or keep a timer alive.
+  int _watchGen = 0;
+
   Future<void> watch(String rideId) async {
     _poll?.cancel();
+    final gen = ++_watchGen;
+
     Future<void> tick() async {
+      if (gen != _watchGen) return;
       try {
         final ride = await _repo.get(rideId);
+        if (gen != _watchGen || !mounted)
+          return; // superseded while the request was in flight
         state = AsyncValue.data(ride);
         final status = ride['status'] as String?;
         if (status == null ||
@@ -49,7 +60,16 @@ class RideSessionController extends StateNotifier<AsyncValue<Map<String, dynamic
     }
 
     await tick();
-    _poll = Timer.periodic(const Duration(seconds: 2), (_) => tick());
+    if (gen != _watchGen)
+      return; // a newer watch() took over during the first fetch
+    _poll?.cancel();
+    _poll = Timer.periodic(const Duration(seconds: 2), (t) {
+      if (gen != _watchGen) {
+        t.cancel();
+        return;
+      }
+      tick();
+    });
   }
 
   void _managePoll(Map<String, dynamic>? ride) {

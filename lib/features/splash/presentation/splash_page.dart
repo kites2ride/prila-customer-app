@@ -39,7 +39,7 @@ class _SplashPageState extends ConsumerState<SplashPage> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        backgroundColor: PrilaColors.dark.background,
+        backgroundColor: PrilaColors.splashCanvas,
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
