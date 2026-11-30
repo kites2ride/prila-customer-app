@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+/// Accent colour of the Android status-bar notification icon (a plugin needs a plain Color, not a theme token).
+const kNotificationAccent = Color(0xFF6D28D9);
+
 /// Prila design tokens — the ONLY place colours are defined.
 ///
 /// Rules (see docs/UI_REFERENCE.md): 85% crisp neutral surfaces · 10% deep charcoal (text + primary
@@ -44,6 +47,8 @@ class PrilaColors extends ThemeExtension<PrilaColors> {
     required this.pickupGreenSoft,
     required this.dropRed,
     required this.dropRedSoft,
+    required this.warnSoft,
+    required this.warnAccent,
     required this.ratingAmber,
     required this.requiredAmber,
     required this.shimmerBase,
@@ -246,6 +251,8 @@ class PrilaColors extends ThemeExtension<PrilaColors> {
   final Color pickupGreenSoft;
   final Color dropRed;
   final Color dropRedSoft;
+  final Color warnSoft; // amber warning fill (location off chip)
+  final Color warnAccent;
   final Color ratingAmber;
 
   /// Warm burnt amber for "Required" values on the Profile screen.
@@ -321,6 +328,8 @@ class PrilaColors extends ThemeExtension<PrilaColors> {
     pickupGreenSoft: Color(0xFFDCFCE7),
     dropRed: Color(0xFFE11D48),
     dropRedSoft: Color(0xFFFFE4E6),
+    warnSoft: Color(0xFFFEF3C7),
+    warnAccent: Color(0xFFB45309),
     ratingAmber: Color(0xFFF59E0B),
     requiredAmber: Color(0xFFB45309),
     shimmerBase: Color(0xFFE2E8F0),
@@ -361,6 +370,8 @@ class PrilaColors extends ThemeExtension<PrilaColors> {
     pickupGreenSoft: Color(0xFF12301E),
     dropRed: Color(0xFFFB7185),
     dropRedSoft: Color(0xFF3A1520),
+    warnSoft: Color(0x33F59E0B),
+    warnAccent: Color(0xFFFBBF24),
     ratingAmber: Color(0xFFF59E0B),
     requiredAmber: Color(0xFFFBBF24),
     shimmerBase: Color(0xFF1E293B),
@@ -402,6 +413,8 @@ class PrilaColors extends ThemeExtension<PrilaColors> {
     Color? pickupGreenSoft,
     Color? dropRed,
     Color? dropRedSoft,
+    Color? warnSoft,
+    Color? warnAccent,
     Color? ratingAmber,
     Color? requiredAmber,
     Color? shimmerBase,
@@ -441,6 +454,8 @@ class PrilaColors extends ThemeExtension<PrilaColors> {
       pickupGreenSoft: pickupGreenSoft ?? this.pickupGreenSoft,
       dropRed: dropRed ?? this.dropRed,
       dropRedSoft: dropRedSoft ?? this.dropRedSoft,
+      warnSoft: warnSoft ?? this.warnSoft,
+      warnAccent: warnAccent ?? this.warnAccent,
       ratingAmber: ratingAmber ?? this.ratingAmber,
       requiredAmber: requiredAmber ?? this.requiredAmber,
       shimmerBase: shimmerBase ?? this.shimmerBase,
@@ -486,6 +501,8 @@ class PrilaColors extends ThemeExtension<PrilaColors> {
       pickupGreenSoft: l(pickupGreenSoft, other.pickupGreenSoft),
       dropRed: l(dropRed, other.dropRed),
       dropRedSoft: l(dropRedSoft, other.dropRedSoft),
+      warnSoft: l(warnSoft, other.warnSoft),
+      warnAccent: l(warnAccent, other.warnAccent),
       ratingAmber: l(ratingAmber, other.ratingAmber),
       requiredAmber: l(requiredAmber, other.requiredAmber),
       shimmerBase: l(shimmerBase, other.shimmerBase),

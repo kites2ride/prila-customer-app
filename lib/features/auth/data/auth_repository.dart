@@ -1,6 +1,8 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:customer/features/push/topic_subscription.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:customer/core/config/app_env.dart';
 import 'package:customer/core/network/api_client.dart';
 import 'package:customer/core/storage/secure_store.dart';
 
@@ -20,14 +22,16 @@ class AuthRepository {
         '/auth/otp/request',
         data: {'phone': phone, 'app': 'customer'},
       );
-      // Only ever surfaced in debug builds; release builds ignore it even if the server sends one.
-      return kDebugMode ? (res.data?['debugCode'] as String?) : null;
+      // Only surfaced in debug builds or a DEMO_OTP demo build (SMS provider not set up yet, see
+      // AppEnv.demoOtp); normal release builds ignore it even if the server sends one.
+      return AppEnv.showDebugOtp ? (res.data?['debugCode'] as String?) : null;
     } catch (e) {
       throw mapDioError(e);
     }
   }
 
-  Future<void> verifyOtp(String phone, String code) async {
+  /// Returns `isNewUser` (true -> show post-OTP profile setup).
+  Future<bool> verifyOtp(String phone, String code) async {
     try {
       final res = await _dio.post<Map<String, dynamic>>(
         '/auth/otp/verify',
@@ -37,6 +41,7 @@ class AuthRepository {
       await _store.write(SecureStore.accessTokenKey, data['accessToken'] as String);
       await _store.write(SecureStore.refreshTokenKey, data['refreshToken'] as String);
       await _store.write(SecureStore.phoneKey, phone);
+      return data['isNewUser'] == true;
     } catch (e) {
       throw mapDioError(e);
     }
@@ -47,7 +52,20 @@ class AuthRepository {
     return token != null && token.isNotEmpty;
   }
 
-  Future<void> logout() => _store.clearSession();
+  /// Removes this phone's push token first (needs the session), then clears it.
+  Future<void> logout() async {
+    try {
+      final token = await FirebaseMessaging.instance.getToken();
+      if (token != null && token.isNotEmpty) {
+        await _dio.delete<Map<String, dynamic>>('/notifications/token', data: {'token': token});
+      }
+    } catch (_) {
+      // FCM not configured / offline: logging out must never fail because of push
+    }
+    // Stop city pushes for whoever signs in next on this phone (non-fatal, never blocks logout).
+    await TopicSubscription(_store).clear();
+    await _store.clearSession();
+  }
 }
 
 /// The phone number the rider signed in with (null if not stored yet).

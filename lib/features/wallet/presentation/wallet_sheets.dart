@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:customer/features/rides/domain/trip_format.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -256,7 +257,7 @@ class _InviteBody extends ConsumerWidget {
         const SizedBox(height: PrilaSpace.xs),
         Text(
           summary.referralRewardPaise != null
-              ? l10n.inviteFriendsSub((summary.referralRewardPaise! / 100).round().toString())
+              ? l10n.inviteFriendsSub(rupeesExact(summary.referralRewardPaise))
               : l10n.inviteFriendsSubGeneric,
           style: text.bodyMedium,
         ),

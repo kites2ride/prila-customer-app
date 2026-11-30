@@ -114,7 +114,7 @@ class AppLocalizationsTe extends AppLocalizations {
   String get findRide => 'రైడ్ కనుగొనండి';
 
   @override
-  String get profileSetupTitle => 'ప్రొఫైల్ పూర్తి చేయండి';
+  String get profileSetupTitle => 'మీ ప్రొఫైల్ సెటప్ చేయండి';
 
   @override
   String get nameHint => 'మీ పేరు';
@@ -1103,4 +1103,243 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get rideCancelledSnack => 'రైడ్ రద్దయింది';
+
+  @override
+  String get locationPromptTitle => 'లొకేషన్ ఆన్ చేయండి';
+
+  @override
+  String get locationPromptBody =>
+      'మీ పికప్ పాయింట్ సెట్ చేయడానికి మరియు మీ దగ్గరి కెప్టెన్లను చూపడానికి Prilaకి మీ లొకేషన్ అవసరం.';
+
+  @override
+  String get noThanks => 'వద్దు, ధన్యవాదాలు';
+
+  @override
+  String get locationOffBanner =>
+      'లొకేషన్ ఆఫ్‌లో ఉంది • ఆన్ చేయడానికి నొక్కండి';
+
+  @override
+  String get findingLocation => 'మీ లొకేషన్ వెతుకుతోంది...';
+
+  @override
+  String get setPickupLocation => 'పికప్ లొకేషన్ సెట్ చేయండి';
+
+  @override
+  String get comingSoonBadge => 'త్వరలో వస్తోంది';
+
+  @override
+  String get comingSoonDefaultMessage => 'మీ ప్రాంతంలో త్వరలో ప్రారంభం!';
+
+  @override
+  String get gotIt => 'సరే';
+
+  @override
+  String get servicesUnavailable =>
+      'మీ ప్రాంతంలో ప్రస్తుతం సేవలు అందుబాటులో లేవు. కాసేపట్లో మళ్లీ చూడండి.';
+
+  @override
+  String get notifPreferences => 'నోటిఫికేషన్ ప్రాధాన్యతలు';
+
+  @override
+  String get notifRideUpdates => 'రైడ్ అప్‌డేట్లు';
+
+  @override
+  String get notifAlwaysOn => 'ఎల్లప్పుడూ ఆన్';
+
+  @override
+  String get notifOffersPromos => 'ఆఫర్లు & ప్రమోషన్లు';
+
+  @override
+  String get markAllRead => 'అన్నీ చదివినట్లు గుర్తించు';
+
+  @override
+  String get filterRides => 'రైడ్లు';
+
+  @override
+  String get filterOffers => 'ఆఫర్లు';
+
+  @override
+  String get groupToday => 'ఈరోజు';
+
+  @override
+  String get groupEarlier => 'ఇంతకు ముందు';
+
+  @override
+  String get justNow => 'ఇప్పుడే';
+
+  @override
+  String get profileSetupSubtitle => 'కొన్ని వివరాలు ఇవ్వండి, రైడ్‌కు సిద్ధం.';
+
+  @override
+  String get fullNameLabel => 'పూర్తి పేరు';
+
+  @override
+  String get genderShaktiHelper =>
+      'మహిళా రైడర్లకు శక్తి అందుబాటులో ఉంటుంది — మహిళా కెప్టెన్లతో మాత్రమే ప్రయాణం.';
+
+  @override
+  String get dobPlaceholder => 'DD / MM / YYYY';
+
+  @override
+  String dobUnderage(String min) {
+    return 'Prila వాడటానికి మీకు $min ఏళ్లు నిండాలి';
+  }
+
+  @override
+  String get studentUnlocked => 'విద్యార్థి కూపన్లు అన్‌లాక్ అయ్యాయి!';
+
+  @override
+  String get shaktiToggleTitle => 'శక్తి • మహిళా కెప్టెన్ మాత్రమే';
+
+  @override
+  String get shaktiNoneNearby =>
+      'ప్రస్తుతం సమీపంలో శక్తి కెప్టెన్లు ఆన్‌లైన్‌లో లేరు.';
+
+  @override
+  String get noShaktiTitle => 'ప్రస్తుతం శక్తి కెప్టెన్లు అందుబాటులో లేరు';
+
+  @override
+  String get tryShaktiAgain => 'శక్తి మళ్లీ ప్రయత్నించండి';
+
+  @override
+  String get bookAnyCaptain => 'ఏ వెరిఫైడ్ కెప్టెన్‌నైనా బుక్ చేయండి';
+
+  @override
+  String get shaktiCaptainBadge => 'శక్తి కెప్టెన్';
+
+  @override
+  String get studentPerksTitle => 'విద్యార్థి ప్రయోజనాలు / కాలేజీ ID ధృవీకరణ';
+
+  @override
+  String get studentNoneSub =>
+      'విద్యార్థి కూపన్ల కోసం మీ కాలేజీ IDని అప్‌లోడ్ చేయండి';
+
+  @override
+  String get studentPendingPill => 'సమీక్షలో ఉంది';
+
+  @override
+  String get studentPendingSub =>
+      'సమీక్షలో ఉంది • సాధారణంగా 24 గంటల్లో ధృవీకరిస్తాం';
+
+  @override
+  String get studentVerifiedBadge => 'ధృవీకరించిన విద్యార్థి';
+
+  @override
+  String studentValidUntil(String date) {
+    return '$date వరకు చెల్లుతుంది';
+  }
+
+  @override
+  String get studentFailedPill => 'ధృవీకరణ విఫలమైంది';
+
+  @override
+  String get studentExpiredPill => 'ID గడువు ముగిసింది';
+
+  @override
+  String get studentExpiredSub =>
+      'మీ విద్యార్థి ID గడువు ముగిసింది. కూపన్ల కోసం కొత్త IDని అప్‌లోడ్ చేయండి.';
+
+  @override
+  String get studentReupload => 'IDని మళ్లీ అప్‌లోడ్ చేయండి';
+
+  @override
+  String get studentScreenTitle => 'విద్యార్థి ID';
+
+  @override
+  String get studentGuidelinesTitle => 'త్వరిత ఆమోదం కోసం ఫోటో సూచనలు';
+
+  @override
+  String get studentRule1 =>
+      'మీ కాలేజీ / యూనివర్సిటీ ID కార్డు ముందు మరియు వెనుక రెండూ అప్‌లోడ్ చేయండి.';
+
+  @override
+  String get studentRule2 =>
+      'స్పష్టమైన, వెలుతురు ఉన్న ఫోటో: బల్లపై చదునుగా ఉంచండి, బ్లర్ లేదా మెరుపు లేకుండా.';
+
+  @override
+  String get studentRule3 =>
+      'వివరాలు చదవగలిగేలా ఉండాలి: ఫోటో, పేరు, కాలేజీ పేరు, చెల్లుబాటు/బ్యాచ్ సంవత్సరం.';
+
+  @override
+  String studentRule4(String name) {
+    return 'పేరు సరిపోలాలి: IDలోని పేరు మీ Prila ప్రొఫైల్ పేరుతో ($name) సరిపోవాలి.';
+  }
+
+  @override
+  String get studentCollegeLabel => 'కాలేజీ / సంస్థ పేరు';
+
+  @override
+  String get studentCollegeHint => 'ఉదా. కాకతీయ ప్రభుత్వ కళాశాల';
+
+  @override
+  String get studentFrontTitle => 'ID కార్డు ముందు వైపు';
+
+  @override
+  String get studentFrontCaption => 'ఫోటో, పేరు & కాలేజీ పేరు';
+
+  @override
+  String get studentBackTitle => 'ID కార్డు వెనుక వైపు';
+
+  @override
+  String get studentBackCaption =>
+      'చెల్లుబాటు సంవత్సరం, రోల్ నంబర్ & చిరునామా/స్టాంప్';
+
+  @override
+  String get studentTakePhoto => 'ఫోటో తీయండి (కెమెరా)';
+
+  @override
+  String get studentChooseGallery => 'గ్యాలరీ నుండి ఎంచుకోండి';
+
+  @override
+  String get studentRetake => 'మళ్లీ తీయండి';
+
+  @override
+  String get studentPreviewFullscreen => 'పూర్తి స్క్రీన్‌లో చూడండి';
+
+  @override
+  String get studentSubmit => 'ధృవీకరణ కోసం సమర్పించండి';
+
+  @override
+  String get studentUploading => 'అప్‌లోడ్ అవుతోంది…';
+
+  @override
+  String get studentSubmittedTitle => 'సమీక్షలో ఉంది';
+
+  @override
+  String get studentSubmittedBody =>
+      'మీ ID అందింది. సాధారణంగా 24 గంటల్లో ధృవీకరిస్తాం, మేము మీకు తెలియజేస్తాం.';
+
+  @override
+  String get studentDone => 'పూర్తయింది';
+
+  @override
+  String get reconnecting => 'మళ్లీ కనెక్ట్ అవుతోంది…';
+
+  @override
+  String get studentBadge => 'విద్యార్థి';
+
+  @override
+  String get dobLockedRow =>
+      'లాక్ చేయబడింది. మార్చడానికి సపోర్ట్‌ను సంప్రదించండి.';
+
+  @override
+  String slideToBook(String service) {
+    return '$service బుక్ చేయడానికి స్లైడ్ చేయండి';
+  }
+
+  @override
+  String get slideToSendSos => 'SOS పంపడానికి స్లైడ్ చేయండి';
+
+  @override
+  String get sosSheetTitle => 'అత్యవసర అలర్ట్ పంపాలా?';
+
+  @override
+  String get sosSheetBody =>
+      'మీ లైవ్ లొకేషన్‌తో Prila సపోర్ట్‌కు మరియు మీ అత్యవసర కాంటాక్ట్‌కు అలర్ట్ పంపుతాము.';
+
+  @override
+  String get tapToFlip => 'తిప్పడానికి నొక్కండి';
+
+  @override
+  String get welcomeAboard => 'అన్నీ సిద్ధం';
 }

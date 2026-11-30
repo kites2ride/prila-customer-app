@@ -114,7 +114,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get findRide => 'Find Ride';
 
   @override
-  String get profileSetupTitle => 'Complete your profile';
+  String get profileSetupTitle => 'Set up your profile';
 
   @override
   String get nameHint => 'Your name';
@@ -1102,4 +1102,239 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get rideCancelledSnack => 'Ride cancelled';
+
+  @override
+  String get locationPromptTitle => 'Turn on location';
+
+  @override
+  String get locationPromptBody =>
+      'Prila needs your location to set your pickup point and show Captains near you.';
+
+  @override
+  String get noThanks => 'No, thanks';
+
+  @override
+  String get locationOffBanner => 'Location is off • Tap to turn on';
+
+  @override
+  String get findingLocation => 'Finding your location...';
+
+  @override
+  String get setPickupLocation => 'Set pickup location';
+
+  @override
+  String get comingSoonBadge => 'Coming Soon';
+
+  @override
+  String get comingSoonDefaultMessage => 'Launching soon in your area!';
+
+  @override
+  String get gotIt => 'Got it';
+
+  @override
+  String get servicesUnavailable =>
+      'Services are currently unavailable in your area. Check back shortly.';
+
+  @override
+  String get notifPreferences => 'Notification preferences';
+
+  @override
+  String get notifRideUpdates => 'Ride updates';
+
+  @override
+  String get notifAlwaysOn => 'Always on';
+
+  @override
+  String get notifOffersPromos => 'Offers & promos';
+
+  @override
+  String get markAllRead => 'Mark all read';
+
+  @override
+  String get filterRides => 'Rides';
+
+  @override
+  String get filterOffers => 'Offers';
+
+  @override
+  String get groupToday => 'Today';
+
+  @override
+  String get groupEarlier => 'Earlier';
+
+  @override
+  String get justNow => 'now';
+
+  @override
+  String get profileSetupSubtitle => 'A few details and you\'re ready to ride.';
+
+  @override
+  String get fullNameLabel => 'Full name';
+
+  @override
+  String get genderShaktiHelper =>
+      'Female riders unlock Shakti — ride exclusively with female Captains.';
+
+  @override
+  String get dobPlaceholder => 'DD / MM / YYYY';
+
+  @override
+  String dobUnderage(String min) {
+    return 'You must be $min or older to use Prila';
+  }
+
+  @override
+  String get studentUnlocked => 'Student coupons unlocked!';
+
+  @override
+  String get shaktiToggleTitle => 'Shakti • Female Captain Only';
+
+  @override
+  String get shaktiNoneNearby => 'No Shakti Captains online nearby right now.';
+
+  @override
+  String get noShaktiTitle => 'No Shakti Captains available right now';
+
+  @override
+  String get tryShaktiAgain => 'Try Shakti Again';
+
+  @override
+  String get bookAnyCaptain => 'Book any verified Captain';
+
+  @override
+  String get shaktiCaptainBadge => 'Shakti Captain';
+
+  @override
+  String get studentPerksTitle => 'Student Perks / Verify College ID';
+
+  @override
+  String get studentNoneSub =>
+      'Upload your College ID to unlock student coupons';
+
+  @override
+  String get studentPendingPill => 'Under Review';
+
+  @override
+  String get studentPendingSub =>
+      'Under Review • Usually verified within 24 hrs';
+
+  @override
+  String get studentVerifiedBadge => 'Verified Student';
+
+  @override
+  String studentValidUntil(String date) {
+    return 'Valid until $date';
+  }
+
+  @override
+  String get studentFailedPill => 'Verification Failed';
+
+  @override
+  String get studentExpiredPill => 'ID Expired';
+
+  @override
+  String get studentExpiredSub =>
+      'Your Student ID has expired. Upload a current ID to keep student coupons.';
+
+  @override
+  String get studentReupload => 'Re-upload ID';
+
+  @override
+  String get studentScreenTitle => 'Student ID';
+
+  @override
+  String get studentGuidelinesTitle => 'Photo Guidelines for Fast Approval';
+
+  @override
+  String get studentRule1 =>
+      'Upload both Front & Back of your valid College / University ID card.';
+
+  @override
+  String get studentRule2 =>
+      'Clear, well-lit photo: place it flat on a table, no blur, glare, or cut-off corners.';
+
+  @override
+  String get studentRule3 =>
+      'Details must be readable: your photo, name, college name, and validity/batch year.';
+
+  @override
+  String studentRule4(String name) {
+    return 'Name match required: the name on your ID must match your Prila profile name ($name).';
+  }
+
+  @override
+  String get studentCollegeLabel => 'College / Institute name';
+
+  @override
+  String get studentCollegeHint => 'e.g. Kakatiya Government College';
+
+  @override
+  String get studentFrontTitle => 'Front of ID Card';
+
+  @override
+  String get studentFrontCaption => 'Photo, Name & College Name';
+
+  @override
+  String get studentBackTitle => 'Back of ID Card';
+
+  @override
+  String get studentBackCaption => 'Validity Year, Roll No. & Address/Stamp';
+
+  @override
+  String get studentTakePhoto => 'Take Photo (Camera)';
+
+  @override
+  String get studentChooseGallery => 'Choose from Gallery';
+
+  @override
+  String get studentRetake => 'Retake';
+
+  @override
+  String get studentPreviewFullscreen => 'Preview Fullscreen';
+
+  @override
+  String get studentSubmit => 'Submit for Verification';
+
+  @override
+  String get studentUploading => 'Uploading…';
+
+  @override
+  String get studentSubmittedTitle => 'Under Review';
+
+  @override
+  String get studentSubmittedBody =>
+      'We\'ve got your ID. It\'s usually verified within 24 hours and we\'ll notify you.';
+
+  @override
+  String get studentDone => 'Done';
+
+  @override
+  String get reconnecting => 'Reconnecting…';
+
+  @override
+  String get studentBadge => 'Student';
+
+  @override
+  String get dobLockedRow => 'Locked. Contact Support to change.';
+
+  @override
+  String slideToBook(String service) {
+    return 'Slide to book $service';
+  }
+
+  @override
+  String get slideToSendSos => 'Slide to send SOS';
+
+  @override
+  String get sosSheetTitle => 'Send an emergency alert?';
+
+  @override
+  String get sosSheetBody =>
+      'We alert Prila support and your emergency contact with your live location.';
+
+  @override
+  String get tapToFlip => 'Tap to flip';
+
+  @override
+  String get welcomeAboard => 'You\'re all set';
 }

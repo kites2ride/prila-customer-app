@@ -12,14 +12,24 @@ class PrilaAppHeader extends StatelessWidget {
     required this.address,
     this.onAddressTap,
     this.onBell,
+    this.bellBadge = false,
     this.trailing,
+    this.loading = false,
+    this.loadingLabel = '',
   });
 
   final String pickupLabel;
   final String address;
   final VoidCallback? onAddressTap;
   final VoidCallback? onBell;
+
+  /// Unread notifications: a small accent dot on the bell.
+  final bool bellBadge;
   final Widget? trailing;
+
+  /// Locking the GPS fix: spinner + [loadingLabel] instead of the address.
+  final bool loading;
+  final String loadingLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +42,7 @@ class PrilaAppHeader extends StatelessWidget {
           children: [
             const PrilaWordmark(height: 28),
             const Spacer(),
-            if (onBell != null) _RoundAction(icon: LucideIcons.bell, onTap: onBell!),
+            if (onBell != null) _RoundAction(icon: LucideIcons.bell, onTap: onBell!, badge: bellBadge),
             ?trailing,
           ],
         ),
@@ -49,11 +59,18 @@ class PrilaAppHeader extends StatelessWidget {
               constraints: const BoxConstraints(minHeight: 40),
               child: Row(
                 children: [
-                  Icon(LucideIcons.mapPin, size: 14, color: c.brandAccent),
+                  if (loading)
+                    SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(strokeWidth: 2, color: c.brandAccent),
+                    )
+                  else
+                    Icon(LucideIcons.mapPin, size: 14, color: c.brandAccent),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      address,
+                      loading ? loadingLabel : address,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
@@ -72,21 +89,43 @@ class PrilaAppHeader extends StatelessWidget {
 }
 
 class _RoundAction extends StatelessWidget {
-  const _RoundAction({required this.icon, required this.onTap});
+  const _RoundAction({required this.icon, required this.onTap, this.badge = false});
   final IconData icon;
   final VoidCallback onTap;
+  final bool badge;
 
   @override
   Widget build(BuildContext context) {
     final c = context.prilaColors;
-    return Material(
-      color: c.bgPrimary,
-      shape: CircleBorder(side: BorderSide(color: c.borderDefault)),
-      child: IconButton(
-        onPressed: onTap,
-        constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-        icon: Icon(icon, color: c.textPrimary, size: 22),
-      ),
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Material(
+          color: c.bgPrimary,
+          shape: CircleBorder(side: BorderSide(color: c.borderDefault)),
+          child: IconButton(
+            onPressed: onTap,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            icon: Icon(icon, color: c.textPrimary, size: 22),
+          ),
+        ),
+        if (badge)
+          Positioned(
+            top: 10,
+            right: 11,
+            child: IgnorePointer(
+              child: Container(
+                width: 9,
+                height: 9,
+                decoration: BoxDecoration(
+                  color: c.brandAccent,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: c.bgPrimary, width: 1.5),
+                ),
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

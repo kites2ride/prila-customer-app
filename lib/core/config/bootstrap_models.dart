@@ -13,6 +13,7 @@ class BootstrapConfig {
     required this.languages,
     required this.services,
     required this.cityName,
+    this.cityTopic,
     required this.acceptTimeoutSec,
     this.boostStepPaise = 1000,
     this.boostMaxPaise = 0,
@@ -31,6 +32,9 @@ class BootstrapConfig {
     this.inServiceArea,
     this.serviceAreaMessage,
     this.account = AccountMenu.coreDefaults,
+    this.minSignupAge = 17,
+    this.studentMinAge = 17,
+    this.studentMaxAge = 21,
   });
 
   final int version;
@@ -44,6 +48,9 @@ class BootstrapConfig {
   final List<String> languages;
   final List<ServiceTile> services;
   final String? cityName;
+
+  /// FCM topic for this city and app (`city_<slug>_customer`), built by the server. Null = none.
+  final String? cityTopic;
   final int acceptTimeoutSec;
 
   /// "Raise your fare": step and total cap in paise, from the server's dispatch config.
@@ -75,6 +82,11 @@ class BootstrapConfig {
 
   /// Server-driven Account menu (empty = only the built-in rows show).
   final AccountMenu account;
+
+  /// Server-driven age cutoffs (MIN_SIGNUP_AGE / STUDENT_MIN_AGE / STUDENT_MAX_AGE). Display hints only.
+  final int minSignupAge;
+  final int studentMinAge;
+  final int studentMaxAge;
 
   factory BootstrapConfig.safeDefaults() => const BootstrapConfig(
     version: 0,
@@ -113,6 +125,8 @@ class BootstrapConfig {
     final sosRaw = support['sosNumbers'] ?? support['sos'];
     final maps = (json['maps'] as Map?)?.cast<String, dynamic>() ?? {};
     final area = (json['serviceArea'] as Map?)?.cast<String, dynamic>();
+    final age = (json['age'] as Map?)?.cast<String, dynamic>() ?? {};
+    int ageOf(String k, int d) => age[k] is num ? (age[k] as num).toInt() : d;
     return BootstrapConfig(
       version: (json['version'] as num?)?.toInt() ?? 0,
       maintenanceEnabled: maintenance['enabled'] == true,
@@ -130,6 +144,7 @@ class BootstrapConfig {
           .map((e) => ServiceTile.fromJson(e.cast<String, dynamic>()))
           .toList(),
       cityName: city?['name'] as String?,
+      cityTopic: ((json['topics'] as Map?)?['city'] as String?),
       acceptTimeoutSec: (matching['acceptTimeoutSec'] as num?)?.toInt() ?? 15,
       boostStepPaise:
           matching['boostStepPaise'] is num &&
@@ -173,10 +188,18 @@ class BootstrapConfig {
       account: json.containsKey('account')
           ? AccountMenu.fromJson(json['account'])
           : AccountMenu.coreDefaults,
+      minSignupAge: ageOf('minSignupAge', 17),
+      studentMinAge: ageOf('studentMinAge', 17),
+      studentMaxAge: ageOf('studentMaxAge', 21),
     );
   }
 
   Map<String, dynamic> toJson() => {
+    'age': {
+      'minSignupAge': minSignupAge,
+      'studentMinAge': studentMinAge,
+      'studentMaxAge': studentMaxAge,
+    },
     'version': version,
     'maintenance': {
       'enabled': maintenanceEnabled,
@@ -194,6 +217,7 @@ class BootstrapConfig {
       'name': cityName,
       'services': services.map((e) => e.toJson()).toList(),
     },
+    'topics': {'city': cityTopic},
     'matchingHints': {
       'acceptTimeoutSec': acceptTimeoutSec,
       'boostStepPaise': boostStepPaise,

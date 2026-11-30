@@ -178,10 +178,13 @@ class _PinPickerPageState extends ConsumerState<PinPickerPage> {
             child: IgnorePointer(
               child: Center(
                 child: AnimatedSlide(
-                  duration: const Duration(milliseconds: 160),
-                  curve: Curves.easeOut,
+                  // Lifts while the map moves; lands with a small bounce when it stops.
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : Duration(milliseconds: _moving ? 160 : 320),
+                  curve: _moving ? Curves.easeOut : Curves.bounceOut,
                   offset: Offset(0, _moving ? -0.62 : -0.5),
-                  child: _CenterPin(color: pinColor),
+                  child: _CenterPin(color: pinColor, lifted: _moving),
                 ),
               ),
             ),
@@ -291,8 +294,11 @@ class _PinPickerPageState extends ConsumerState<PinPickerPage> {
 }
 
 class _CenterPin extends StatelessWidget {
-  const _CenterPin({required this.color});
+  const _CenterPin({required this.color, this.lifted = false});
   final Color color;
+
+  /// While lifted the ground shadow shrinks and fades, so the pin reads as floating.
+  final bool lifted;
 
   @override
   Widget build(BuildContext context) {
@@ -315,11 +321,12 @@ class _CenterPin extends StatelessWidget {
           ),
         ),
         Container(width: 3, height: 16, color: color),
-        Container(
-          width: 10,
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          width: lifted ? 6 : 10,
           height: 4,
           decoration: BoxDecoration(
-            color: c.textPrimary.withValues(alpha: 0.2),
+            color: c.textPrimary.withValues(alpha: lifted ? 0.1 : 0.2),
             borderRadius: BorderRadius.circular(4),
           ),
         ),

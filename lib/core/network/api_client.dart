@@ -1,9 +1,8 @@
-import 'dart:async';
-
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:customer/core/config/app_env.dart';
 import 'package:customer/core/errors/app_failure.dart';
+import 'package:customer/core/network/auth_refresh_interceptor.dart';
 import 'package:customer/core/storage/secure_store.dart';
 
 final dioProvider = Provider<Dio>((ref) {
@@ -16,9 +15,6 @@ final dioProvider = Provider<Dio>((ref) {
       headers: {'Content-Type': 'application/json'},
     ),
   );
-
-  var refreshing = false;
-  Completer<void>? refreshCompleter;
 
   dio.interceptors.add(
     InterceptorsWrapper(
@@ -51,72 +47,31 @@ final dioProvider = Provider<Dio>((ref) {
         }
         handler.next(response);
       },
-      onError: (error, handler) async {
-        if (error.response?.statusCode == 401 && !error.requestOptions.path.contains('/auth/')) {
-          if (!refreshing) {
-            refreshing = true;
-            refreshCompleter = Completer<void>();
-            refreshCompleter!.future.ignore(); // no waiter is not an error
-            try {
-              final refresh = await store.read(SecureStore.refreshTokenKey);
-              if (refresh == null) throw const UnauthorizedFailure();
-              final refreshDio = Dio(
-                BaseOptions(
-                  baseUrl: AppEnv.apiBaseUrl,
-                  connectTimeout: const Duration(seconds: 20),
-                  receiveTimeout: const Duration(seconds: 20),
-                ),
-              );
-              final res = await refreshDio.post<Map<String, dynamic>>(
-                '/auth/refresh',
-                data: {'refreshToken': refresh},
-              );
-              final body = res.data;
-              final payload = body?['data'] as Map<String, dynamic>? ?? body;
-              final access = payload?['accessToken'] as String?;
-              final nextRefresh = payload?['refreshToken'] as String?;
-              if (access == null) throw const UnauthorizedFailure();
-              await store.write(SecureStore.accessTokenKey, access);
-              if (nextRefresh != null) {
-                await store.write(SecureStore.refreshTokenKey, nextRefresh);
-              }
-              refreshCompleter?.complete();
-            } catch (e) {
-              // Only an explicit rejection means the session is really dead. A timeout / offline /
-              // 5xx while refreshing must NOT log the rider out - keep the tokens and let them retry.
-              final rejected = e is UnauthorizedFailure ||
-                  (e is DioException && const {400, 401, 403}.contains(e.response?.statusCode));
-              if (rejected) await store.clearSession();
-              refreshCompleter?.completeError(rejected ? const UnauthorizedFailure() : const NetworkFailure());
-              handler.reject(error);
-              refreshing = false;
-              refreshCompleter = null;
-              return;
-            } finally {
-              refreshing = false;
-            }
-          } else {
-            try {
-              await refreshCompleter?.future;
-            } catch (_) {
-              handler.reject(error);
-              return;
-            }
-          }
+    ),
+  );
 
-          final token = await store.read(SecureStore.accessTokenKey);
-          final req = error.requestOptions;
-          req.headers['Authorization'] = 'Bearer $token';
-          try {
-            final clone = await dio.fetch<dynamic>(req);
-            handler.resolve(clone);
-            return;
-          } catch (e) {
-            handler.reject(error);
-            return;
-          }
-        }
-        handler.next(error);
+  dio.interceptors.add(
+    AuthRefreshInterceptor(
+      dio: dio,
+      readRefreshToken: () => store.read(SecureStore.refreshTokenKey),
+      readAccessToken: () => store.read(SecureStore.accessTokenKey),
+      saveTokens: (access, refresh) async {
+        await store.write(SecureStore.accessTokenKey, access);
+        if (refresh != null) await store.write(SecureStore.refreshTokenKey, refresh);
+      },
+      clearSession: store.clearSession,
+      callRefresh: (refreshToken) async {
+        // A separate client with no interceptors, so a failing refresh can never recurse.
+        final refreshDio = Dio(
+          BaseOptions(
+            baseUrl: AppEnv.apiBaseUrl,
+            connectTimeout: const Duration(seconds: 20),
+            receiveTimeout: const Duration(seconds: 20),
+          ),
+        );
+        final res = await refreshDio.post<Map<String, dynamic>>('/auth/refresh', data: {'refreshToken': refreshToken});
+        final body = res.data;
+        return (body?['data'] as Map<String, dynamic>?) ?? body;
       },
     ),
   );

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:customer/features/rides/domain/trip_format.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:customer/core/errors/app_failure.dart';
@@ -98,13 +99,22 @@ class _CancelSearchingSheet extends ConsumerStatefulWidget {
 
 class _CancelSearchingSheetState extends ConsumerState<_CancelSearchingSheet> {
   var _busy = false;
+  var _closed = false;
+
+  /// Pop at most once: the live-status listener and the cancel call can both try to close the sheet,
+  /// and a second pop would remove the tracking page itself (empty navigator = black screen).
+  void _close(CancelOutcome outcome) {
+    if (_closed || !mounted) return;
+    _closed = true;
+    Navigator.of(context).pop(outcome);
+  }
 
   Future<void> _confirm() async {
     setState(() => _busy = true);
     try {
       // Searching = no Captain yet, so any reason is free; PLAN_CHANGED is the neutral one.
       await ref.read(rideRepositoryProvider).cancel(widget.rideId, CancelReason.planChanged.code);
-      if (mounted) Navigator.of(context).pop(CancelOutcome.cancelled);
+      _close(CancelOutcome.cancelled);
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -122,8 +132,9 @@ class _CancelSearchingSheetState extends ConsumerState<_CancelSearchingSheet> {
     // A Captain got assigned while the sheet was open: "no fee" would no longer be true.
     ref.listen(rideSessionProvider, (_, next) {
       final status = next.valueOrNull?['status'] as String?;
-      if (status != null && !_stillCancellable(status, searchingStage: true) && mounted) {
-        Navigator.of(context).pop(CancelOutcome.none);
+      if (_busy) return; // our own cancel is in flight; _confirm closes the sheet
+      if (status != null && !_stillCancellable(status, searchingStage: true)) {
+        _close(CancelOutcome.none);
       }
     });
 
@@ -179,11 +190,19 @@ class _CancelAssignedSheetState extends ConsumerState<_CancelAssignedSheet> {
   CancelReason? _reason;
   final _otherCtrl = TextEditingController();
   var _busy = false;
+  var _closed = false;
 
   @override
   void dispose() {
     _otherCtrl.dispose();
     super.dispose();
+  }
+
+  /// Pop at most once (see the searching sheet): a double pop removes the tracking page.
+  void _close(CancelOutcome outcome) {
+    if (_closed || !mounted) return;
+    _closed = true;
+    Navigator.of(context).pop(outcome);
   }
 
   Future<void> _submit({required bool rematch}) async {
@@ -197,7 +216,7 @@ class _CancelAssignedSheetState extends ConsumerState<_CancelAssignedSheet> {
         reasonText: reason == CancelReason.other ? _otherCtrl.text : null,
         rematch: rematch,
       );
-      if (mounted) Navigator.of(context).pop(rematch ? CancelOutcome.rematched : CancelOutcome.cancelled);
+      _close(rematch ? CancelOutcome.rematched : CancelOutcome.cancelled);
     } catch (e) {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -214,14 +233,15 @@ class _CancelAssignedSheetState extends ConsumerState<_CancelAssignedSheet> {
     final text = Theme.of(context).textTheme;
     final reason = _reason;
     final free = (reason?.captainFault ?? false) || widget.feePaise <= 0;
-    final feeText = (widget.feePaise / 100).round().toString();
+    final feeText = rupeesExact(widget.feePaise);
     final rematch = reason?.canRematch ?? false;
 
     // Trip started / Captain cancelled / ride ended while open: close, never submit a stale cancel.
     ref.listen(rideSessionProvider, (_, next) {
       final status = next.valueOrNull?['status'] as String?;
-      if (status != null && !_stillCancellable(status, searchingStage: false) && mounted) {
-        Navigator.of(context).pop(CancelOutcome.none);
+      if (_busy) return; // our own cancel/rematch is in flight; _submit closes the sheet
+      if (status != null && !_stillCancellable(status, searchingStage: false)) {
+        _close(CancelOutcome.none);
       }
     });
 

@@ -21,6 +21,69 @@ class DevicesRepository {
     }
   }
 
+  /// Token + app version + real OS permission state (`POST /notifications/token`).
+  Future<void> registerNotificationToken({
+    required String token,
+    required String platform,
+    String? appVersion,
+    bool enabled = true,
+  }) async {
+    try {
+      await _dio.post<Map<String, dynamic>>(
+        '/notifications/token',
+        data: {
+          'token': token,
+          'platform': platform,
+          'appVersion': ?appVersion,
+          'notificationsEnabled': enabled,
+        },
+      );
+    } catch (_) {
+      // Older server: fall back to the original endpoint.
+      await registerPushToken(pushToken: token, platform: platform);
+    }
+  }
+
+  /// Called on logout so the next account on this phone never gets this rider's pushes.
+  Future<void> unregisterNotificationToken(String token) async {
+    try {
+      await _dio.delete<Map<String, dynamic>>('/notifications/token', data: {'token': token});
+    } catch (_) {
+      /* best effort */
+    }
+  }
+
+  /// One page of the inbox plus the unread count. [category]: ride | offer | …
+  Future<({List<Map<String, dynamic>> items, int unread})> inbox({String? category, int page = 1}) async {
+    try {
+      final res = await _dio.get<Map<String, dynamic>>(
+        '/notifications',
+        queryParameters: {'page': page, 'limit': 50, 'category': ?category},
+      );
+      final raw = res.data?['items'];
+      final items = raw is List
+          ? raw.whereType<Map>().map((e) => e.cast<String, dynamic>()).toList()
+          : <Map<String, dynamic>>[];
+      return (items: items, unread: (res.data?['unreadCount'] as num?)?.toInt() ?? 0);
+    } catch (e) {
+      throw mapDioError(e);
+    }
+  }
+
+  Future<void> markAllRead() async {
+    try {
+      await _dio.patch<Map<String, dynamic>>('/notifications/read-all', data: <String, dynamic>{});
+    } catch (_) {}
+  }
+
+  Future<void> setPromoOptIn(bool value) async {
+    try {
+      await _dio.patch<Map<String, dynamic>>('/notifications/preferences', data: {'promoOptIn': value});
+    } catch (e) {
+      throw mapDioError(e);
+    }
+  }
+
   Future<void> syncPermissions({
     String? locationPermission,
     String? notificationPermission,
@@ -54,7 +117,7 @@ class DevicesRepository {
 
   Future<void> markRead(String id) async {
     try {
-      await _dio.post<Map<String, dynamic>>('/notifications/$id/read');
+      await _dio.patch<Map<String, dynamic>>('/notifications/$id/read', data: <String, dynamic>{});
     } catch (_) {}
   }
 

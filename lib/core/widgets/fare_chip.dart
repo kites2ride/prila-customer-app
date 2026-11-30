@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:customer/features/rides/domain/trip_format.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 
 /// Fare shown as a flat grey pill. Amount only comes from the server (never computed here).
@@ -8,7 +9,7 @@ class FareChip extends StatelessWidget {
   final int amountPaise;
   final String? label;
 
-  String get _inr => '₹${(amountPaise / 100).toStringAsFixed(0)}';
+  String get _inr => inrExact(amountPaise);
 
   @override
   Widget build(BuildContext context) {

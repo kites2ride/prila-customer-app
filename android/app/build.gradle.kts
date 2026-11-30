@@ -75,4 +75,6 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Google's in-app "Turn on Location Accuracy" dialog (SettingsClient), called from MainActivity.
+    implementation("com.google.android.gms:play-services-location:21.3.0")
 }

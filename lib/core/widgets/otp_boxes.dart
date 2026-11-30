@@ -8,11 +8,15 @@ class OtpBoxes extends StatefulWidget {
     required this.length,
     required this.onCompleted,
     this.onChanged,
+    this.initialCode = '',
   });
 
   final int length;
   final ValueChanged<String> onCompleted;
   final ValueChanged<String>? onChanged;
+
+  /// Digits shown in the boxes at start (demo builds pre-fill the server's code).
+  final String initialCode;
 
   @override
   State<OtpBoxes> createState() => _OtpBoxesState();
@@ -25,7 +29,12 @@ class _OtpBoxesState extends State<OtpBoxes> {
   @override
   void initState() {
     super.initState();
-    _controllers = List.generate(widget.length, (_) => TextEditingController());
+    _controllers = List.generate(
+      widget.length,
+      (i) => TextEditingController(
+        text: i < widget.initialCode.length ? widget.initialCode[i] : '',
+      ),
+    );
     _nodes = List.generate(widget.length, (_) => FocusNode());
   }
 

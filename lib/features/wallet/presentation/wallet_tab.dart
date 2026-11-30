@@ -123,7 +123,7 @@ class _CreditsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.prilaColors;
     final text = Theme.of(context).textTheme;
-    final amount = '₹${(creditsPaise / 100).toStringAsFixed(2)}';
+    final amount = '₹${(creditsPaise / 100).toStringAsFixed(2)}'; // exact paise, always two decimals
     return Material(
       color: c.obsidian,
       borderRadius: BorderRadius.circular(20),

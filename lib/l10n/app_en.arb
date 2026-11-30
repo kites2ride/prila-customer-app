@@ -47,7 +47,7 @@
   "autoRide": "Auto Ride",
   "parcelLogistics": "Parcel / Logistics",
   "findRide": "Find Ride",
-  "profileSetupTitle": "Complete your profile",
+  "profileSetupTitle": "Set up your profile",
   "nameHint": "Your name",
   "save": "Save",
   "notifications": "Notifications",
@@ -477,7 +477,13 @@
   "cancelWhyTitle": "Why do you want to cancel?",
   "cancelFreePill": "Free cancellation",
   "cancelFeePill": "₹{fee} cancellation fee applies",
-  "@cancelFeePill": {"placeholders": {"fee": {"type": "String"}}},
+  "@cancelFeePill": {
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
   "cancelReasonLongWait": "Expected a shorter wait time",
   "cancelReasonNotMoving": "Captain is not moving towards pickup",
   "cancelReasonAskedCancel": "Captain asked me to cancel",
@@ -495,5 +501,105 @@
   "keepMyRide": "Keep my ride",
   "findAnotherCaptain": "Find another Captain",
   "yesCancelRide": "Yes, cancel ride",
-  "rideCancelledSnack": "Ride cancelled"
+  "rideCancelledSnack": "Ride cancelled",
+  "locationPromptTitle": "Turn on location",
+  "locationPromptBody": "Prila needs your location to set your pickup point and show Captains near you.",
+  "noThanks": "No, thanks",
+  "locationOffBanner": "Location is off • Tap to turn on",
+  "findingLocation": "Finding your location...",
+  "setPickupLocation": "Set pickup location",
+  "comingSoonBadge": "Coming Soon",
+  "comingSoonDefaultMessage": "Launching soon in your area!",
+  "gotIt": "Got it",
+  "servicesUnavailable": "Services are currently unavailable in your area. Check back shortly.",
+  "notifPreferences": "Notification preferences",
+  "notifRideUpdates": "Ride updates",
+  "notifAlwaysOn": "Always on",
+  "notifOffersPromos": "Offers & promos",
+  "markAllRead": "Mark all read",
+  "filterRides": "Rides",
+  "filterOffers": "Offers",
+  "groupToday": "Today",
+  "groupEarlier": "Earlier",
+  "justNow": "now",
+  "profileSetupSubtitle": "A few details and you're ready to ride.",
+  "fullNameLabel": "Full name",
+  "genderShaktiHelper": "Female riders unlock Shakti — ride exclusively with female Captains.",
+  "dobPlaceholder": "DD / MM / YYYY",
+  "dobUnderage": "You must be {min} or older to use Prila",
+  "@dobUnderage": {
+    "placeholders": {
+      "min": {
+        "type": "String"
+      }
+    }
+  },
+  "studentUnlocked": "Student coupons unlocked!",
+  "shaktiToggleTitle": "Shakti • Female Captain Only",
+  "shaktiNoneNearby": "No Shakti Captains online nearby right now.",
+  "noShaktiTitle": "No Shakti Captains available right now",
+  "tryShaktiAgain": "Try Shakti Again",
+  "bookAnyCaptain": "Book any verified Captain",
+  "shaktiCaptainBadge": "Shakti Captain",
+  "studentPerksTitle": "Student Perks / Verify College ID",
+  "studentNoneSub": "Upload your College ID to unlock student coupons",
+  "studentPendingPill": "Under Review",
+  "studentPendingSub": "Under Review • Usually verified within 24 hrs",
+  "studentVerifiedBadge": "Verified Student",
+  "studentValidUntil": "Valid until {date}",
+  "@studentValidUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "studentFailedPill": "Verification Failed",
+  "studentExpiredPill": "ID Expired",
+  "studentExpiredSub": "Your Student ID has expired. Upload a current ID to keep student coupons.",
+  "studentReupload": "Re-upload ID",
+  "studentScreenTitle": "Student ID",
+  "studentGuidelinesTitle": "Photo Guidelines for Fast Approval",
+  "studentRule1": "Upload both Front & Back of your valid College / University ID card.",
+  "studentRule2": "Clear, well-lit photo: place it flat on a table, no blur, glare, or cut-off corners.",
+  "studentRule3": "Details must be readable: your photo, name, college name, and validity/batch year.",
+  "studentRule4": "Name match required: the name on your ID must match your Prila profile name ({name}).",
+  "@studentRule4": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "studentCollegeLabel": "College / Institute name",
+  "studentCollegeHint": "e.g. Kakatiya Government College",
+  "studentFrontTitle": "Front of ID Card",
+  "studentFrontCaption": "Photo, Name & College Name",
+  "studentBackTitle": "Back of ID Card",
+  "studentBackCaption": "Validity Year, Roll No. & Address/Stamp",
+  "studentTakePhoto": "Take Photo (Camera)",
+  "studentChooseGallery": "Choose from Gallery",
+  "studentRetake": "Retake",
+  "studentPreviewFullscreen": "Preview Fullscreen",
+  "studentSubmit": "Submit for Verification",
+  "studentUploading": "Uploading…",
+  "studentSubmittedTitle": "Under Review",
+  "studentSubmittedBody": "We've got your ID. It's usually verified within 24 hours and we'll notify you.",
+  "studentDone": "Done",
+  "reconnecting": "Reconnecting…",
+  "studentBadge": "Student",
+  "dobLockedRow": "Locked. Contact Support to change.",
+  "slideToBook": "Slide to book {service}",
+  "@slideToBook": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "slideToSendSos": "Slide to send SOS",
+  "sosSheetTitle": "Send an emergency alert?",
+  "sosSheetBody": "We alert Prila support and your emergency contact with your live location.",
+  "tapToFlip": "Tap to flip",
+  "welcomeAboard": "You're all set"
 }

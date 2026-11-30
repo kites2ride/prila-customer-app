@@ -123,7 +123,8 @@ void main() {
       TripRow(trip: trip(status: 'cancelled_by_rider'), serviceName: 'Bike Ride', onRebook: () {}),
     ])));
     expect(find.text('Railway Station Rd'), findsNWidgets(2)); // first address segment
-    expect(find.text('₹44.25'), findsOneWidget);
+    expect(find.textContaining('₹44.25', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Completed', findRichText: true), findsOneWidget);
     expect(find.textContaining('Cancelled', findRichText: true), findsOneWidget);
     await tester.tap(find.text('Rebook').first);
     expect(rebooked, isTrue);

@@ -1,6 +1,8 @@
 /// Pure helpers for the Activity list and Trip details screens (no Flutter, easy to test).
 library;
 
+import 'package:customer/features/places/domain/place.dart' show stripPlusCode;
+
 bool isCompletedStatus(String s) => s == 'completed' || s == 'paid';
 bool isCancelledStatus(String s) =>
     s.startsWith('cancelled') || s == 'no_pilot_found';
@@ -13,9 +15,13 @@ String inr2(num? paise) {
 
 /// Headline money: whole rupees when there are no paise ("₹25"), else two decimals ("₹25.50").
 /// Null / negative → "₹0". Display only; the amount itself always comes from the server.
-String inrExact(num? paise) {
+String inrExact(num? paise) => '₹${rupeesExact(paise)}';
+
+/// [inrExact] without the symbol, for strings that already carry "₹" ("50" or "50.50").
+/// The server charges whole paise, so the UI must show the same amount, never a rounded rupee.
+String rupeesExact(num? paise) {
   final p = ((paise ?? 0) < 0 ? 0 : (paise ?? 0)).round();
-  return p % 100 == 0 ? '₹${p ~/ 100}' : '₹${(p / 100).toStringAsFixed(2)}';
+  return p % 100 == 0 ? '${p ~/ 100}' : (p / 100).toStringAsFixed(2);
 }
 
 /// What the rider paid: ₹0.00 for a cancelled ride, else the stored total.
@@ -67,16 +73,16 @@ DateTime? tripDropAt(Map<String, dynamic> trip) =>
 /// else the stored name. Empty when the trip has neither.
 String shortPlace(Object? place) {
   if (place is! Map) return '';
-  final a = place['address']?.toString().trim() ?? '';
+  final a = stripPlusCode(place['address']?.toString() ?? '');
   if (a.isNotEmpty) return a.split(',').first.trim();
-  return place['name']?.toString().trim() ?? '';
+  return stripPlusCode(place['name']?.toString() ?? '');
 }
 
 /// Full address for the timeline, falling back to the name.
 String fullPlace(Object? place) {
   if (place is! Map) return '';
-  final a = place['address']?.toString().trim() ?? '';
-  return a.isNotEmpty ? a : (place['name']?.toString().trim() ?? '');
+  final a = stripPlusCode(place['address']?.toString() ?? '');
+  return a.isNotEmpty ? a : stripPlusCode(place['name']?.toString() ?? '');
 }
 
 /// The driver's display name when the server sends a pilot card; null otherwise.

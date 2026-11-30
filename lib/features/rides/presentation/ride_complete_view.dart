@@ -3,6 +3,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:customer/core/layout/responsive.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/prila_button.dart';
+import 'package:customer/core/widgets/success_check.dart';
 import 'package:customer/features/rides/domain/trip_format.dart';
 import 'package:customer/l10n/app_localizations.dart';
 
@@ -92,15 +93,7 @@ class RideCompleteView extends StatelessWidget {
           ),
           children: [
             Center(
-              child: Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: c.pickupGreenSoft,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(LucideIcons.check, size: 32, color: c.pickupGreen),
-              ),
+              child: const SuccessCheck(size: 64),
             ),
             const SizedBox(height: PrilaSpace.md),
             Semantics(

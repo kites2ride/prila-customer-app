@@ -11,6 +11,9 @@ import 'package:customer/core/widgets/prila_button.dart';
 import 'package:customer/features/auth/data/auth_repository.dart';
 import 'package:customer/features/profile/application/profile_controller.dart';
 import 'package:customer/features/profile/domain/rider_profile.dart';
+import 'package:customer/features/profile/data/account_profile.dart';
+import 'package:customer/core/config/bootstrap_provider.dart';
+import 'package:customer/core/errors/app_failure.dart';
 import 'package:customer/features/profile/application/member_since.dart';
 import 'package:customer/features/wallet/data/wallet_repository.dart';
 import 'package:customer/l10n/app_localizations.dart';
@@ -27,6 +30,7 @@ class ProfilePage extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final profile = ref.watch(riderProfileProvider);
+    final acct = ref.watch(accountProfileProvider).valueOrNull;
     final summary = ref.watch(walletSummaryProvider).valueOrNull;
     final phone = ref.watch(riderPhoneProvider).valueOrNull;
     final lang = Localizations.localeOf(context).languageCode;
@@ -102,20 +106,32 @@ class ProfilePage extends ConsumerWidget {
       _FieldRow(
         icon: LucideIcons.userCheck,
         label: l10n.profileGender,
-        value: profile.gender != null
-            ? genderLabel(profile.gender!)
+        value: (acct?.gender ?? profile.gender?.name) != null
+            ? genderLabel(
+                Gender.values.firstWhere(
+                  (g) => g.name == (acct?.gender ?? profile.gender?.name),
+                ),
+              )
             : l10n.addGender,
         // Once chosen, gender is read-only.
-        onTap: profile.gender != null
+        onTap: (acct?.gender ?? profile.gender?.name) != null
             ? null
             : () => _showGenderSheet(context, ref),
       ),
       _FieldRow(
         icon: LucideIcons.calendar,
         label: l10n.profileDob,
-        value: fmtDate(profile.dob, 'd MMMM yyyy') ?? l10n.fieldRequired,
-        valueWarn: profile.dob == null,
-        onTap: () => _pickDob(context, ref, profile.dob),
+        value: fmtDate(acct?.dob ?? profile.dob, 'd MMMM yyyy') ?? l10n.fieldRequired,
+        valueWarn: (acct?.dob ?? profile.dob) == null,
+        // Locked after the first save (server enforced). Pre-update riders can set it once.
+        trailing: acct?.dobLocked == true
+            ? Icon(LucideIcons.lock, size: 16, color: c.textMuted)
+            : null,
+        onTap: acct?.dobLocked == true
+            ? () => ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text(l10n.dobLockedRow)))
+            : () => _pickDob(context, ref, acct?.dob ?? profile.dob),
       ),
       _FieldRow(
         icon: LucideIcons.award,
@@ -494,6 +510,12 @@ Future<void> _showGenderSheet(BuildContext context, WidgetRef ref) {
               color: ctx.prilaColors.textMuted,
             ),
             onTap: () async {
+              try {
+                await ref.read(accountProfileRepositoryProvider).save(gender: g.name);
+                ref.invalidate(accountProfileProvider);
+              } catch (_) {
+                // offline: still keep it on this device; the server copy is set on the next save
+              }
               await ref
                   .read(riderProfileProvider.notifier)
                   .update((p) => p.copyWith(gender: g));
@@ -513,7 +535,8 @@ Future<void> _pickDob(
   final l10n = AppLocalizations.of(context);
   final c = context.prilaColors;
   final now = DateTime.now();
-  final last = DateTime(now.year - 13, now.month, now.day);
+  final minAge = ref.read(bootstrapProvider).valueOrNull?.minSignupAge ?? 17;
+  final last = DateTime(now.year - minAge, now.month, now.day);
   final first = DateTime(now.year - 110, now.month, now.day);
   var initial = current ?? DateTime(now.year - 25, now.month, now.day);
   if (initial.isAfter(last)) initial = last;
@@ -533,11 +556,23 @@ Future<void> _pickDob(
       );
     },
   );
-  final dob = RiderProfile.cleanDob(picked);
-  if (dob != null)
-    await ref
-        .read(riderProfileProvider.notifier)
-        .update((p) => p.copyWith(dob: dob));
+  if (picked == null) return;
+  final dob = DateTime(picked.year, picked.month, picked.day);
+  try {
+    await ref.read(accountProfileRepositoryProvider).save(dob: dob);
+    ref.invalidate(accountProfileProvider);
+  } catch (e) {
+    // The server owns the age gate and the lock: show its message, store nothing locally.
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e is AppFailure ? e.message : l10n.errorGeneric)),
+      );
+    }
+    return;
+  }
+  await ref
+      .read(riderProfileProvider.notifier)
+      .update((p) => p.copyWith(dob: dob));
 }
 
 Future<void> _showEmergencySheet(

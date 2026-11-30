@@ -299,7 +299,7 @@ abstract class AppLocalizations {
   /// No description provided for @profileSetupTitle.
   ///
   /// In en, this message translates to:
-  /// **'Complete your profile'**
+  /// **'Set up your profile'**
   String get profileSetupTitle;
 
   /// No description provided for @nameHint.
@@ -2155,6 +2155,438 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Ride cancelled'**
   String get rideCancelledSnack;
+
+  /// No description provided for @locationPromptTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Turn on location'**
+  String get locationPromptTitle;
+
+  /// No description provided for @locationPromptBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Prila needs your location to set your pickup point and show Captains near you.'**
+  String get locationPromptBody;
+
+  /// No description provided for @noThanks.
+  ///
+  /// In en, this message translates to:
+  /// **'No, thanks'**
+  String get noThanks;
+
+  /// No description provided for @locationOffBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Location is off • Tap to turn on'**
+  String get locationOffBanner;
+
+  /// No description provided for @findingLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding your location...'**
+  String get findingLocation;
+
+  /// No description provided for @setPickupLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Set pickup location'**
+  String get setPickupLocation;
+
+  /// No description provided for @comingSoonBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Coming Soon'**
+  String get comingSoonBadge;
+
+  /// No description provided for @comingSoonDefaultMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Launching soon in your area!'**
+  String get comingSoonDefaultMessage;
+
+  /// No description provided for @gotIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Got it'**
+  String get gotIt;
+
+  /// No description provided for @servicesUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Services are currently unavailable in your area. Check back shortly.'**
+  String get servicesUnavailable;
+
+  /// No description provided for @notifPreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification preferences'**
+  String get notifPreferences;
+
+  /// No description provided for @notifRideUpdates.
+  ///
+  /// In en, this message translates to:
+  /// **'Ride updates'**
+  String get notifRideUpdates;
+
+  /// No description provided for @notifAlwaysOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Always on'**
+  String get notifAlwaysOn;
+
+  /// No description provided for @notifOffersPromos.
+  ///
+  /// In en, this message translates to:
+  /// **'Offers & promos'**
+  String get notifOffersPromos;
+
+  /// No description provided for @markAllRead.
+  ///
+  /// In en, this message translates to:
+  /// **'Mark all read'**
+  String get markAllRead;
+
+  /// No description provided for @filterRides.
+  ///
+  /// In en, this message translates to:
+  /// **'Rides'**
+  String get filterRides;
+
+  /// No description provided for @filterOffers.
+  ///
+  /// In en, this message translates to:
+  /// **'Offers'**
+  String get filterOffers;
+
+  /// No description provided for @groupToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get groupToday;
+
+  /// No description provided for @groupEarlier.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier'**
+  String get groupEarlier;
+
+  /// No description provided for @justNow.
+  ///
+  /// In en, this message translates to:
+  /// **'now'**
+  String get justNow;
+
+  /// No description provided for @profileSetupSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A few details and you\'re ready to ride.'**
+  String get profileSetupSubtitle;
+
+  /// No description provided for @fullNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Full name'**
+  String get fullNameLabel;
+
+  /// No description provided for @genderShaktiHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Female riders unlock Shakti — ride exclusively with female Captains.'**
+  String get genderShaktiHelper;
+
+  /// No description provided for @dobPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'DD / MM / YYYY'**
+  String get dobPlaceholder;
+
+  /// No description provided for @dobUnderage.
+  ///
+  /// In en, this message translates to:
+  /// **'You must be {min} or older to use Prila'**
+  String dobUnderage(String min);
+
+  /// No description provided for @studentUnlocked.
+  ///
+  /// In en, this message translates to:
+  /// **'Student coupons unlocked!'**
+  String get studentUnlocked;
+
+  /// No description provided for @shaktiToggleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Shakti • Female Captain Only'**
+  String get shaktiToggleTitle;
+
+  /// No description provided for @shaktiNoneNearby.
+  ///
+  /// In en, this message translates to:
+  /// **'No Shakti Captains online nearby right now.'**
+  String get shaktiNoneNearby;
+
+  /// No description provided for @noShaktiTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No Shakti Captains available right now'**
+  String get noShaktiTitle;
+
+  /// No description provided for @tryShaktiAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try Shakti Again'**
+  String get tryShaktiAgain;
+
+  /// No description provided for @bookAnyCaptain.
+  ///
+  /// In en, this message translates to:
+  /// **'Book any verified Captain'**
+  String get bookAnyCaptain;
+
+  /// No description provided for @shaktiCaptainBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Shakti Captain'**
+  String get shaktiCaptainBadge;
+
+  /// No description provided for @studentPerksTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Student Perks / Verify College ID'**
+  String get studentPerksTitle;
+
+  /// No description provided for @studentNoneSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload your College ID to unlock student coupons'**
+  String get studentNoneSub;
+
+  /// No description provided for @studentPendingPill.
+  ///
+  /// In en, this message translates to:
+  /// **'Under Review'**
+  String get studentPendingPill;
+
+  /// No description provided for @studentPendingSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Under Review • Usually verified within 24 hrs'**
+  String get studentPendingSub;
+
+  /// No description provided for @studentVerifiedBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified Student'**
+  String get studentVerifiedBadge;
+
+  /// No description provided for @studentValidUntil.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid until {date}'**
+  String studentValidUntil(String date);
+
+  /// No description provided for @studentFailedPill.
+  ///
+  /// In en, this message translates to:
+  /// **'Verification Failed'**
+  String get studentFailedPill;
+
+  /// No description provided for @studentExpiredPill.
+  ///
+  /// In en, this message translates to:
+  /// **'ID Expired'**
+  String get studentExpiredPill;
+
+  /// No description provided for @studentExpiredSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Your Student ID has expired. Upload a current ID to keep student coupons.'**
+  String get studentExpiredSub;
+
+  /// No description provided for @studentReupload.
+  ///
+  /// In en, this message translates to:
+  /// **'Re-upload ID'**
+  String get studentReupload;
+
+  /// No description provided for @studentScreenTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Student ID'**
+  String get studentScreenTitle;
+
+  /// No description provided for @studentGuidelinesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo Guidelines for Fast Approval'**
+  String get studentGuidelinesTitle;
+
+  /// No description provided for @studentRule1.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload both Front & Back of your valid College / University ID card.'**
+  String get studentRule1;
+
+  /// No description provided for @studentRule2.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear, well-lit photo: place it flat on a table, no blur, glare, or cut-off corners.'**
+  String get studentRule2;
+
+  /// No description provided for @studentRule3.
+  ///
+  /// In en, this message translates to:
+  /// **'Details must be readable: your photo, name, college name, and validity/batch year.'**
+  String get studentRule3;
+
+  /// No description provided for @studentRule4.
+  ///
+  /// In en, this message translates to:
+  /// **'Name match required: the name on your ID must match your Prila profile name ({name}).'**
+  String studentRule4(String name);
+
+  /// No description provided for @studentCollegeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'College / Institute name'**
+  String get studentCollegeLabel;
+
+  /// No description provided for @studentCollegeHint.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. Kakatiya Government College'**
+  String get studentCollegeHint;
+
+  /// No description provided for @studentFrontTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Front of ID Card'**
+  String get studentFrontTitle;
+
+  /// No description provided for @studentFrontCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo, Name & College Name'**
+  String get studentFrontCaption;
+
+  /// No description provided for @studentBackTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Back of ID Card'**
+  String get studentBackTitle;
+
+  /// No description provided for @studentBackCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Validity Year, Roll No. & Address/Stamp'**
+  String get studentBackCaption;
+
+  /// No description provided for @studentTakePhoto.
+  ///
+  /// In en, this message translates to:
+  /// **'Take Photo (Camera)'**
+  String get studentTakePhoto;
+
+  /// No description provided for @studentChooseGallery.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose from Gallery'**
+  String get studentChooseGallery;
+
+  /// No description provided for @studentRetake.
+  ///
+  /// In en, this message translates to:
+  /// **'Retake'**
+  String get studentRetake;
+
+  /// No description provided for @studentPreviewFullscreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview Fullscreen'**
+  String get studentPreviewFullscreen;
+
+  /// No description provided for @studentSubmit.
+  ///
+  /// In en, this message translates to:
+  /// **'Submit for Verification'**
+  String get studentSubmit;
+
+  /// No description provided for @studentUploading.
+  ///
+  /// In en, this message translates to:
+  /// **'Uploading…'**
+  String get studentUploading;
+
+  /// No description provided for @studentSubmittedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Under Review'**
+  String get studentSubmittedTitle;
+
+  /// No description provided for @studentSubmittedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We\'ve got your ID. It\'s usually verified within 24 hours and we\'ll notify you.'**
+  String get studentSubmittedBody;
+
+  /// No description provided for @studentDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get studentDone;
+
+  /// No description provided for @reconnecting.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnecting…'**
+  String get reconnecting;
+
+  /// No description provided for @studentBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'Student'**
+  String get studentBadge;
+
+  /// No description provided for @dobLockedRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Locked. Contact Support to change.'**
+  String get dobLockedRow;
+
+  /// No description provided for @slideToBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide to book {service}'**
+  String slideToBook(String service);
+
+  /// No description provided for @slideToSendSos.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide to send SOS'**
+  String get slideToSendSos;
+
+  /// No description provided for @sosSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Send an emergency alert?'**
+  String get sosSheetTitle;
+
+  /// No description provided for @sosSheetBody.
+  ///
+  /// In en, this message translates to:
+  /// **'We alert Prila support and your emergency contact with your live location.'**
+  String get sosSheetBody;
+
+  /// No description provided for @tapToFlip.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to flip'**
+  String get tapToFlip;
+
+  /// No description provided for @welcomeAboard.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re all set'**
+  String get welcomeAboard;
 }
 
 class _AppLocalizationsDelegate

@@ -38,8 +38,8 @@ PlacePoint? placeFromRide(Object? raw) {
     lat = (coords[1] as num?)?.toDouble();
   }
   if (lat == null || lng == null) return null;
-  final address = raw['address']?.toString() ?? '';
-  final name = raw['name']?.toString().trim() ?? '';
+  final address = stripPlusCode(raw['address']?.toString() ?? '');
+  final name = stripPlusCode(raw['name']?.toString() ?? '');
   return PlacePoint(
     name: name.isNotEmpty ? name : address,
     address: address,
@@ -243,7 +243,20 @@ class TripRow extends StatelessWidget {
       fontFeatures: _tabular,
     );
     final Widget third = completed
-        ? Text(inr2(paidPaise(trip)), style: fareStyle)
+        ? Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: '${inr2(paidPaise(trip))} • ',
+                  style: fareStyle?.copyWith(color: c.textMuted),
+                ),
+                TextSpan(
+                  text: l10n.filterCompleted,
+                  style: fareStyle?.copyWith(color: c.pickupGreen),
+                ),
+              ],
+            ),
+          )
         : cancelled
         ? Text.rich(
             TextSpan(

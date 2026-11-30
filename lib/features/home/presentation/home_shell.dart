@@ -1,10 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:customer/core/config/bootstrap_models.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
+import 'package:customer/core/config/service_config.dart';
 import 'package:customer/core/config/service_copy.dart';
+import 'package:customer/features/notifications/application/notification_inbox.dart';
+import 'package:customer/features/home/presentation/coming_soon_sheet.dart';
 import 'package:customer/core/layout/responsive.dart';
 import 'package:customer/core/location/location_service.dart';
 import 'package:customer/core/theme/prila_theme.dart';
@@ -14,6 +20,8 @@ import 'package:customer/core/widgets/prila_vehicle_icon.dart';
 import 'package:customer/core/widgets/prila_app_header.dart';
 import 'package:customer/core/widgets/prila_bottom_nav.dart';
 import 'package:customer/core/widgets/rotating_hint.dart';
+import 'package:customer/core/widgets/prila_map.dart';
+import 'package:customer/services/location_accuracy_service.dart';
 import 'package:customer/core/widgets/service_icon.dart';
 import 'package:customer/features/account/presentation/account_actions.dart';
 import 'package:customer/features/account/presentation/account_tab.dart';
@@ -42,9 +50,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   void initState() {
     super.initState();
+    // Warm the map style so the first map screen (e.g. a recent-place booking) paints styled at once.
+    ref.read(mapStylesProvider);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       ref.read(rideSessionProvider.notifier).refreshActive();
-      await bootstrapPush(ref);
+      if (!mounted) return;
+      await bootstrapPush(ProviderScope.containerOf(context, listen: false));
       final loc = await Permission.locationWhenInUse.status;
       final notif = await Permission.notification.status;
       await ref
@@ -111,30 +122,224 @@ class _HomeTab extends ConsumerStatefulWidget {
   ConsumerState<_HomeTab> createState() => _HomeTabState();
 }
 
-class _HomeTabState extends ConsumerState<_HomeTab> {
+class _HomeTabState extends ConsumerState<_HomeTab>
+    with WidgetsBindingObserver {
+  var _locationOff = false; // shows the "Location is off • Tap to turn on" chip
+  var _locating = false; // spinner + "Finding your location…" in the pickup header
+  var _isPromptOpen = false; // one permission / Google-dialog round at a time
+  StreamSubscription<bool>? _statusSub;
+
   @override
   void initState() {
     super.initState();
-    // Ask the server whether the rider is inside the service area (display hint only).
-    // No permission prompt here: onboarding already asked; search asks again if needed.
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final loc = await ref
-          .read(locationServiceProvider)
-          .current(request: false);
-      if (loc is LocationOk && mounted) {
-        await ref
-            .read(bootstrapProvider.notifier)
-            .refresh(lat: loc.position.latitude, lng: loc.position.longitude);
-      }
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      ref.read(serviceConfigProvider.notifier).refresh(); // Home load
+      _autoPrompt();
+      // Live GPS switch: turned off while the app is open → Google dialog right away.
+      _statusSub = ref
+          .read(locationAccuracyServiceProvider)
+          .serviceStatus()
+          .listen(_onServiceStatus);
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _statusSub?.cancel();
+    super.dispose();
+  }
+
+  /// Launch / back from Settings or the system dialog: re-check and prompt if location is off.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      ref.read(serviceConfigProvider.notifier).refresh(); // admin toggles apply without a restart
+      _autoPrompt();
+    }
+  }
+
+  void _onServiceStatus(bool on) {
+    if (!mounted) return;
+    if (on) {
+      ref.read(locationDeclinedProvider.notifier).state = false; // fresh start once GPS is back
+      if (_locationOff && !_isPromptOpen) _onEnabled();
+    } else {
+      _autoPrompt();
+    }
+  }
+
+  /// If location is off and the rider has not just said "No, thanks", open Google's "Turn on" dialog.
+  Future<void> _autoPrompt() async {
+    if (_isPromptOpen || !mounted) return;
+    final on = await ref.read(locationAccuracyServiceProvider).serviceEnabled();
+    if (!mounted || _isPromptOpen) return;
+    if (on) {
+      ref.read(locationDeclinedProvider.notifier).state = false;
+      if (_locationOff) {
+        await _onEnabled();
+      } else {
+        await _refreshServiceArea();
+      }
+      return;
+    }
+    if (ref.read(locationDeclinedProvider)) {
+      setState(() => _locationOff = true); // declined already: chip only, no popup loop
+      return;
+    }
+    await _requestLocation();
+  }
+
+  /// Chip tap: forget the earlier "No, thanks" and ask again.
+  Future<void> _onChipTap() {
+    ref.read(locationDeclinedProvider.notifier).state = false;
+    return _requestLocation();
+  }
+
+  /// Permission + Google dialog, then react to the answer.
+  Future<void> _requestLocation() async {
+    if (_isPromptOpen) return;
+    _isPromptOpen = true;
+    final AccuracyOutcome outcome;
+    try {
+      outcome = await ref.read(locationAccuracyServiceProvider).ensure();
+    } finally {
+      _isPromptOpen = false;
+    }
+    if (!mounted) return;
+    switch (outcome) {
+      case AccuracyOutcome.enabled:
+        await _onEnabled();
+      case AccuracyOutcome.declined:
+      case AccuracyOutcome.permissionDenied:
+        ref.read(locationDeclinedProvider.notifier).state = true;
+        setState(() => _locationOff = true);
+      case AccuracyOutcome.permissionDeniedForever:
+        ref.read(locationDeclinedProvider.notifier).state = true;
+        setState(() => _locationOff = true);
+        await _showOpenSettings();
+    }
+  }
+
+  /// Location is on: lock the GPS fix, resolve the address, refresh the service area.
+  Future<void> _onEnabled() async {
+    setState(() {
+      _locationOff = false;
+      _locating = true;
+    });
+    ref.invalidate(currentAreaProvider);
+    try {
+      await ref.read(currentAreaProvider.future); // GPS fix + reverse geocode
+      await _refreshServiceArea();
+    } catch (_) {
+      // header falls back to "Current location"
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
+  }
+
+  Future<void> _refreshServiceArea() async {
+    final loc = await ref.read(locationServiceProvider).current(request: false);
+    if (loc is LocationOk && mounted) {
+      await ref
+          .read(bootstrapProvider.notifier)
+          .refresh(lat: loc.position.latitude, lng: loc.position.longitude);
+    }
+  }
+
+  Future<void> _showOpenSettings() async {
+    final l10n = AppLocalizations.of(context);
+    final open = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(LucideIcons.mapPinOff),
+        title: Text(l10n.locationPromptTitle),
+        content: Text(l10n.locationNeeded),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: Text(l10n.noThanks),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(l10n.openSettings),
+          ),
+        ],
+      ),
+    );
+    if (open == true) await ref.read(locationAccuracyServiceProvider).openAppSettings();
   }
 
   List<ServiceTile> _services(BootstrapConfig? cfg) =>
       [...(cfg?.services ?? const <ServiceTile>[])]
         ..sort((a, b) => a.order.compareTo(b.order));
 
-  void _book(ServiceTile? service, {PlacePoint? drop}) {
+  /// Services as Home shows them: hidden ones removed, Coming Soon ones flagged.
+  List<HomeService> _homeServices(BootstrapConfig? cfg) => applyServiceConfig(
+    _services(cfg),
+    ref.watch(serviceConfigProvider).services,
+  );
+
+  /// First service a rider can actually book (skips Coming Soon).
+  ServiceTile? _firstBookable(List<HomeService> list) {
+    for (final s in list) {
+      if (!s.comingSoon) return s.tile;
+    }
+    return null;
+  }
+
+  void _showComingSoon(HomeService s) {
+    HapticFeedback.lightImpact();
+    showComingSoonSheet(
+      context,
+      type: s.tile.type,
+      name: s.tile.name,
+      message: s.comingSoonMessage,
+    );
+  }
+
+  void _onServiceTap(HomeService s) {
+    if (s.comingSoon) {
+      _showComingSoon(s);
+      return;
+    }
+    _book(s.tile);
+  }
+
+  /// Re-reads the visibility config right now (short wait, fails open) and returns the service as
+  /// it stands: null = hidden meanwhile. Closes the window where this phone's copy is stale.
+  Future<HomeService?> _fresh(String type) async {
+    try {
+      await ref
+          .read(serviceConfigProvider.notifier)
+          .refresh()
+          .timeout(const Duration(milliseconds: 1200));
+    } catch (_) {
+      // offline / slow: go with what we have
+    }
+    if (!mounted) return null;
+    final list = applyServiceConfig(
+      _services(ref.read(bootstrapProvider).valueOrNull),
+      ref.read(serviceConfigProvider).services,
+    );
+    for (final s in list) {
+      if (s.tile.type == type) return s;
+    }
+    return null;
+  }
+
+  Future<void> _book(ServiceTile? service, {PlacePoint? drop}) async {
     if (service == null) return;
+    // A recent place is a one-tap trip (no wait); the booking screen re-checks on entry too.
+    if (drop == null) {
+      final fresh = await _fresh(service.type);
+      if (!mounted || fresh == null) return;
+      if (fresh.comingSoon) {
+        _showComingSoon(fresh);
+        return;
+      }
+    }
     ref
         .read(bookingDraftProvider.notifier)
         .start(
@@ -154,9 +359,13 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
 
   /// Tap on the "Pickup from" address: open search focused on the pickup field.
   void _editPickup() {
-    final services = _services(ref.read(bootstrapProvider).valueOrNull);
-    if (services.isEmpty) return;
-    final svc = services.first;
+    final svc = _firstBookable(
+      applyServiceConfig(
+        _services(ref.read(bootstrapProvider).valueOrNull),
+        ref.read(serviceConfigProvider).services,
+      ),
+    );
+    if (svc == null) return;
     ref
         .read(bookingDraftProvider.notifier)
         .start(serviceType: svc.type, serviceName: svc.name);
@@ -167,8 +376,9 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final cfg = ref.watch(bootstrapProvider).valueOrNull;
-    final services = _services(cfg);
-    final primary = services.isEmpty ? null : services.first;
+    final services = _homeServices(cfg);
+    final servicesReady = ref.watch(serviceConfigProvider).ready;
+    final primary = _firstBookable(services);
     final active = ref.watch(rideSessionProvider).valueOrNull;
     // Fresh answer if we have it; otherwise the copy saved on this device; otherwise nothing yet.
     final mine =
@@ -187,10 +397,24 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
     final header = <Widget>[
       PrilaAppHeader(
         pickupLabel: l10n.pickupFrom,
-        address: area ?? l10n.currentLocation,
+        address: area ??
+            (_locationOff ? l10n.setPickupLocation : l10n.currentLocation),
+        loading: _locating,
+        loadingLabel: l10n.findingLocation,
         onAddressTap: primary == null ? null : _editPickup,
-        onBell: () => context.push('/notifications'),
+        bellBadge: (ref.watch(unreadNotificationsProvider).valueOrNull ?? 0) > 0,
+        onBell: () async {
+          await context.push('/notifications');
+          ref.invalidate(unreadNotificationsProvider);
+        },
       ),
+      if (_locationOff) ...[
+        const SizedBox(height: 12),
+        _LocationOffChip(
+          text: l10n.locationOffBanner,
+          onTap: _onChipTap,
+        ),
+      ],
       if (active != null) ...[
         const SizedBox(height: 16),
         _ActiveRideCard(
@@ -225,7 +449,12 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
         ),
       ],
       const SizedBox(height: 16),
-      _ServiceGrid(services: services, onTap: _book),
+      if (servicesReady)
+        _ServiceGrid(
+          services: services,
+          hadServices: _services(cfg).isNotEmpty,
+          onTap: _onServiceTap,
+        ),
       if (promoVisible) ...[
         const SizedBox(height: 16),
         _PromoBanner(
@@ -263,7 +492,10 @@ class _HomeTabState extends ConsumerState<_HomeTab> {
         onRefresh: () async {
           ref.invalidate(myPlacesProvider);
           ref.invalidate(currentAreaProvider);
-          await ref.read(rideSessionProvider.notifier).refreshActive();
+          await Future.wait([
+            ref.read(serviceConfigProvider.notifier).refresh(),
+            ref.read(rideSessionProvider.notifier).refreshActive(),
+          ]);
         },
         child: ListView(
           padding: EdgeInsets.fromLTRB(
@@ -503,54 +735,124 @@ class _PromoBanner extends StatelessWidget {
 /// Recent place: 12px vertical padding, bold name + muted one-line area.
 /// 2-column compact service cards (4 on wide screens), 94px tall, 12px gaps. Subtitle / badge come
 /// from the server when sent, otherwise the app's per-type defaults.
+///
+/// Layout adapts to how many services are visible: 4 = grid, 3 = two tiles + one full-width tile,
+/// 2 = side by side, 1 = one full-width tile, 0 = a flat "unavailable" card. Coming Soon tiles
+/// stay in place, muted, with a "Coming Soon" pill instead of the promo badge.
 class _ServiceGrid extends StatelessWidget {
-  const _ServiceGrid({required this.services, required this.onTap});
-  final List<ServiceTile> services;
-  final void Function(ServiceTile) onTap;
+  const _ServiceGrid({
+    required this.services,
+    required this.hadServices,
+    required this.onTap,
+  });
+  final List<HomeService> services;
 
-  String _subtitle(AppLocalizations l10n, String lang, ServiceTile s) =>
-      serviceSubtitle(l10n, lang, s);
+  /// The server sent tiles at all (false = nothing to show and nothing to explain).
+  final bool hadServices;
+  final void Function(HomeService) onTap;
 
-  String _badge(AppLocalizations l10n, String lang, ServiceTile s) {
-    final fromServer = s.badge.resolve(lang);
+  String _badge(AppLocalizations l10n, String lang, HomeService s) {
+    if (s.comingSoon) return l10n.comingSoonBadge;
+    final fromServer = s.tile.badge.resolve(lang);
     if (fromServer.isNotEmpty) return fromServer;
-    return s.type == 'bike' ? l10n.badgeFastest : '';
+    return s.tile.type == 'bike' ? l10n.badgeFastest : '';
   }
 
   @override
   Widget build(BuildContext context) {
-    if (services.isEmpty) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
+    if (services.isEmpty) {
+      return hadServices
+          ? _ServicesUnavailableCard(text: l10n.servicesUnavailable)
+          : const SizedBox.shrink();
+    }
     final lang = Localizations.localeOf(context).languageCode;
+    Widget card(HomeService s, {bool wide = false}) => _ServiceTileCard(
+      type: s.tile.type,
+      label: s.tile.name,
+      subtitle: serviceSubtitle(l10n, lang, s.tile),
+      badge: _badge(l10n, lang, s),
+      comingSoon: s.comingSoon,
+      wide: wide,
+      onTap: () => onTap(s),
+    );
     return LayoutBuilder(
       builder: (context, c) {
         const gap = PrilaSpace.md;
-        final cols = c.maxWidth >= 640 ? 4 : 2;
-        final w = (c.maxWidth - gap * (cols - 1)) / cols;
-        return Wrap(
-          spacing: gap,
-          runSpacing: gap,
-          children: [
-            for (final s in services)
-              SizedBox(
-                width: w,
-                child: _ServiceTileCard(
-                  type: s.type,
-                  label: s.name,
-                  subtitle: _subtitle(l10n, lang, s),
-                  badge: _badge(l10n, lang, s),
-                  onTap: () => onTap(s),
+        final n = services.length;
+        switch (n) {
+          case 1:
+            return card(services[0], wide: true);
+          case 2:
+            return Row(
+              children: [
+                Expanded(child: card(services[0])),
+                const SizedBox(width: gap),
+                Expanded(child: card(services[1])),
+              ],
+            );
+          case 3:
+            return Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: card(services[0])),
+                    const SizedBox(width: gap),
+                    Expanded(child: card(services[1])),
+                  ],
                 ),
-              ),
-          ],
-        );
+                const SizedBox(height: 10),
+                card(services[2], wide: true),
+              ],
+            );
+          default:
+            final cols = c.maxWidth >= 640 ? 4 : 2;
+            final w = (c.maxWidth - gap * (cols - 1)) / cols;
+            return Wrap(
+              spacing: gap,
+              runSpacing: 10,
+              children: [
+                for (final s in services) SizedBox(width: w, child: card(s)),
+              ],
+            );
+        }
       },
     );
   }
 }
 
-/// Left: name (+ tiny badge) and muted subtitle. Bottom-right: 48px solid pastel tile.
-/// White card, 16px radius, 1px hairline border and a barely-there shadow. ~94px tall.
+/// Every service is hidden: one flat, centred card instead of an empty hole.
+class _ServicesUnavailableCard extends StatelessWidget {
+  const _ServicesUnavailableCard({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.prilaColors;
+    final style = Theme.of(context).textTheme;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: PrilaSpace.xl,
+        vertical: PrilaSpace.xxl,
+      ),
+      decoration: BoxDecoration(
+        color: c.bgPrimary,
+        borderRadius: BorderRadius.circular(PrilaRadius.card),
+        border: Border.all(color: c.borderNav),
+      ),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: style.bodyMedium?.copyWith(color: c.textSecondary),
+      ),
+    );
+  }
+}
+
+/// Fixed-height card so every tile in the grid lines up: 102px in the 2-column grid, 76px when it
+/// is the full-width tile. Text across the top, badge bottom-left, icon bottom-right (one baseline).
+/// White card, 16px radius, 1px hairline border and a barely-there shadow.
 class _ServiceTileCard extends StatelessWidget {
   const _ServiceTileCard({
     required this.type,
@@ -558,6 +860,8 @@ class _ServiceTileCard extends StatelessWidget {
     required this.subtitle,
     required this.badge,
     required this.onTap,
+    this.comingSoon = false,
+    this.wide = false,
   });
   final String type;
   final String label;
@@ -565,101 +869,159 @@ class _ServiceTileCard extends StatelessWidget {
   final String badge;
   final VoidCallback onTap;
 
+  /// Muted icon/subtitle and an amber "Coming Soon" pill in place of the promo badge.
+  final bool comingSoon;
+
+  /// Full-width tile (1 service, or the 3rd of 3): compact 76px.
+  final bool wide;
+
+  static const double tallHeight = 102;
+  static const double wideHeight = 76;
+
   @override
   Widget build(BuildContext context) {
     final c = context.prilaColors;
     final text = Theme.of(context).textTheme;
     final radius = BorderRadius.circular(PrilaRadius.card);
-    return Semantics(
-      button: true,
-      label: label,
-      excludeSemantics: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: c.bgPrimary,
-          borderRadius: radius,
-          border: Border.all(color: c.borderNav),
-          boxShadow: c.cardShadow,
+    final dim = comingSoon ? 0.72 : 1.0;
+
+    final icon = Opacity(
+      opacity: dim,
+      child: PrilaVehicleIcon.fromString(
+        type,
+        boxSize: 42,
+        iconSize: 29,
+        borderRadius: 11,
+      ),
+    );
+
+    final badgeWidget = badge.isEmpty
+        ? null
+        : comingSoon
+        ? ComingSoonPill(label: badge, radius: 7, vertical: 3, fontSize: 10.5)
+        : Container(
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+            decoration: BoxDecoration(
+              color: c.brandAccentSoft,
+              borderRadius: BorderRadius.circular(7),
+            ),
+            child: Text(
+              badge,
+              style: text.labelSmall?.copyWith(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: c.brandAccent,
+              ),
+            ),
+          );
+
+    final title = Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: text.titleSmall?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+    );
+    Widget sub(int lines) => Opacity(
+      opacity: dim,
+      child: Text(
+        subtitle,
+        maxLines: lines,
+        overflow: TextOverflow.ellipsis,
+        style: text.bodySmall?.copyWith(
+          fontSize: 12,
+          fontWeight: FontWeight.w400,
+          height: 1.25,
+          color: c.textSecondary,
         ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: radius,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 66),
-                child: Stack(
+      ),
+    );
+
+    final Widget content;
+    if (wide) {
+      // 84px: title (+ badge inline) and one subtitle line, icon centred on the right.
+      content = Row(
+        children: [
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: text.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (subtitle.isNotEmpty) ...[
-                          const SizedBox(height: 2),
-                          Padding(
-                            padding: const EdgeInsets.only(right: 54),
-                            child: Text(
-                              subtitle,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: text.bodySmall?.copyWith(
-                                fontWeight: FontWeight.w400,
-                              ),
-                            ),
-                          ),
-                        ],
-                        if (badge.isNotEmpty) ...[
-                          const SizedBox(height: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: c.brandAccentSoft,
-                              borderRadius: BorderRadius.circular(
-                                PrilaRadius.chip,
-                              ),
-                            ),
-                            child: Text(
-                              badge,
-                              style: text.labelSmall?.copyWith(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: c.brandAccent,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    Positioned(
-                      right: 0,
-                      bottom: 0,
-                      child: PrilaVehicleIcon.fromString(
-                        type,
-                        boxSize: 50,
-                        iconSize: 34,
-                      ),
-                    ),
+                    Flexible(child: title),
+                    if (badgeWidget != null) ...[
+                      const SizedBox(width: 8),
+                      badgeWidget,
+                    ],
                   ],
                 ),
+                if (subtitle.isNotEmpty) ...[const SizedBox(height: 2), sub(1)],
+              ],
+            ),
+          ),
+          const SizedBox(width: PrilaSpace.md),
+          icon,
+        ],
+      );
+    } else {
+      content = Stack(
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                title,
+                if (subtitle.isNotEmpty) ...[const SizedBox(height: 2), sub(1)],
+              ],
+            ),
+          ),
+          if (badgeWidget != null)
+            // Leaves 8px clear of the 42px icon; long labels shrink instead of colliding.
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 50,
+              child: Align(
+                alignment: Alignment.bottomLeft,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.bottomLeft,
+                  child: badgeWidget,
+                ),
+              ),
+            ),
+          Positioned(bottom: 0, right: 0, child: icon),
+        ],
+      );
+    }
+
+    return Semantics(
+      button: true,
+      label: comingSoon ? '$label, $badge' : label,
+      excludeSemantics: true,
+      child: SizedBox(
+        height: wide ? wideHeight : tallHeight,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: c.bgPrimary,
+            borderRadius: radius,
+            border: Border.all(color: c.borderNav),
+            boxShadow: c.cardShadow,
+          ),
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: radius,
+              child: Padding(
+                padding: wide
+                    ? const EdgeInsets.fromLTRB(12, 10, 12, 10)
+                    : const EdgeInsets.fromLTRB(12, 11, 10, 10),
+                child: content,
               ),
             ),
           ),
@@ -700,6 +1062,49 @@ class _ActiveRideCard extends StatelessWidget {
               ),
               Icon(LucideIcons.chevronRight, color: c.textOnDarkMuted),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LocationOffChip extends StatelessWidget {
+  const _LocationOffChip({required this.text, required this.onTap});
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.prilaColors;
+    final t = Theme.of(context).textTheme;
+    // Amber warning tint so it reads as an action to take, not as part of the search bar.
+    final fill = c.warnSoft;
+    final accent = c.warnAccent;
+    final ink = c.textPrimary;
+    return Semantics(
+      button: true,
+      label: text,
+      excludeSemantics: true,
+      child: Material(
+        color: fill,
+        shape: StadiumBorder(side: BorderSide(color: accent.withValues(alpha: 0.45))),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: PrilaSpace.lg),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(LucideIcons.locateOff, color: accent, size: 18),
+                  const SizedBox(width: PrilaSpace.sm),
+                  Flexible(child: Text(text, style: t.labelLarge?.copyWith(color: ink))),
+                ],
+              ),
+            ),
           ),
         ),
       ),

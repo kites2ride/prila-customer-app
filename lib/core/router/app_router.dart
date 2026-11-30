@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:customer/features/student/presentation/student_verification_screen.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/storage/secure_store.dart';
 import 'package:customer/features/account/presentation/account_feature_page.dart';
@@ -9,6 +10,7 @@ import 'package:customer/features/account/presentation/coming_soon_page.dart';
 import 'package:customer/features/account/presentation/saved_places_page.dart';
 import 'package:customer/features/account/presentation/settings_page.dart';
 import 'package:customer/features/profile/presentation/profile_page.dart';
+import 'package:customer/features/profile/presentation/profile_setup_page.dart';
 import 'package:customer/features/auth/data/auth_repository.dart';
 import 'package:customer/features/auth/presentation/otp_page.dart';
 import 'package:customer/features/auth/presentation/phone_login_page.dart';
@@ -48,11 +50,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           );
         },
       ),
+      GoRoute(path: '/profile-setup', builder: (_, __) => const ProfileSetupPage()),
       GoRoute(path: '/home', builder: (_, __) => const HomeShell()),
       GoRoute(path: '/notifications', builder: (_, __) => const NotificationsPage()),
       GoRoute(path: '/saved-places', builder: (_, __) => const SavedPlacesPage()),
       GoRoute(path: '/settings', builder: (_, __) => const SettingsPage()),
       GoRoute(path: '/profile', builder: (_, __) => const ProfilePage()),
+      GoRoute(path: '/student-verification', builder: (_, __) => const StudentVerificationScreen()),
       GoRoute(
         path: '/coming-soon/:id',
         redirect: (_, state) => ComingSoonPage.knows(state.pathParameters['id'] ?? '') ? null : '/home',

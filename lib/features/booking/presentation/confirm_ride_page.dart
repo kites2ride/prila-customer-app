@@ -1,6 +1,8 @@
 import 'dart:math';
+import 'package:customer/features/rides/domain/trip_format.dart';
 
 import 'package:flutter/material.dart';
+import 'package:customer/features/profile/data/account_profile.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -8,10 +10,13 @@ import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:customer/features/rides/domain/ride_view.dart';
 import 'package:customer/core/config/bootstrap_models.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
+import 'package:customer/core/config/service_config.dart';
 import 'package:customer/core/config/service_copy.dart';
 import 'package:customer/core/errors/app_failure.dart';
 import 'package:customer/core/location/location_service.dart';
+import 'package:customer/core/maps/animated_vehicle_markers.dart';
 import 'package:customer/core/maps/geo.dart';
+import 'package:customer/core/maps/vehicle_marker_factory.dart';
 import 'package:customer/core/maps/ring_pin.dart';
 import 'package:customer/core/layout/responsive.dart';
 import 'package:customer/core/theme/prila_theme.dart';
@@ -26,6 +31,8 @@ import 'package:customer/features/home/application/current_area.dart';
 import 'package:customer/features/places/data/places_repository.dart';
 import 'package:customer/features/places/domain/place.dart';
 import 'package:customer/features/rides/application/ride_session.dart';
+import 'package:customer/features/rides/application/nearby_pilots_poller.dart';
+import 'package:customer/features/rides/data/nearby_pilots_repository.dart';
 import 'package:customer/features/rides/data/ride_repository.dart';
 import 'package:customer/features/wallet/application/wallet_prefs.dart';
 import 'package:customer/features/wallet/data/wallet_repository.dart';
@@ -69,7 +76,8 @@ class _Failed extends _QuoteState {
   final bool offline;
 }
 
-class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage> {
+class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
+    with SingleTickerProviderStateMixin {
   /// Fixed pieces of the bottom sheet, used to dock the floating map buttons right above it.
   static const _footerH = 124.0;
 
@@ -81,6 +89,28 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage> {
   final _couponCtrl = TextEditingController();
   var _req = 0;
 
+  /// Idle vehicles of the selected service around the pickup (never other services').
+  late final AnimatedVehicleMarkerController _vehicles =
+      AnimatedVehicleMarkerController(
+        vsync: this,
+        onChanged: () {
+          if (mounted) setState(() {});
+        },
+      );
+  late final NearbyPilotsPoller _nearby = NearbyPilotsPoller(
+    fetch: (lat, lng, type) async {
+      final r = await ref
+          .read(nearbyPilotsRepositoryProvider)
+          .nearbyWithShakti(lat: lat, lng: lng, serviceType: type);
+      if (mounted) ref.read(shaktiNearbyCountProvider.notifier).state = r.$2;
+      return r.$1;
+    },
+    onResult: (pilots) {
+      if (mounted) _vehicles.update(pilots);
+    },
+  );
+  var _iconsReady = false;
+
   _QuoteState _stateOf(String type) => _quotes[type] ?? const _Loading();
 
   @override
@@ -88,11 +118,67 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage> {
     super.initState();
     // A promo code saved in Wallet is pre-filled; the server validates it with the estimate.
     _couponCtrl.text = ref.read(pendingCouponProvider) ?? '';
-    WidgetsBinding.instance.addPostFrameCallback((_) => _estimate());
+    // Shakti is per ride and OFF unless the rider just tapped "Try Shakti Again".
+    _shakti = ref.read(shaktiRequestProvider);
+    ref.read(shaktiRequestProvider.notifier).state = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // A stale phone may still list a service ops just hid: refresh first, then price what's left.
+      try {
+        await ref
+            .read(serviceConfigProvider.notifier)
+            .refresh()
+            .timeout(const Duration(milliseconds: 1200));
+      } catch (_) {}
+      if (!mounted || !_reconcileServices()) return;
+      _estimate();
+    });
+  }
+
+  /// Keeps the picker honest when ops hide / "Coming Soon" a service: the selection moves to one
+  /// that is still bookable. Returns false (and leaves the screen) when none are left.
+  bool _reconcileServices() {
+    if (!mounted) return false;
+    final d = ref.read(bookingDraftProvider);
+    final rows = _services(d);
+    if (rows.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).servicesUnavailable)),
+      );
+      if (context.canPop()) context.pop();
+      return false;
+    }
+    if (!rows.any((s) => s.type == d.serviceType)) {
+      final first = rows.first;
+      ref.read(bookingDraftProvider.notifier).setService(first.type, first.name);
+      _syncNearby(serviceChanged: true);
+    }
+    return true;
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Draw all four vehicle icons once, so switching service later is instant.
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    VehicleMarkerFactory.preload(dpr).then((_) {
+      if (mounted && !_iconsReady) setState(() => _iconsReady = true);
+    }, onError: (_) {});
+  }
+
+  /// (Re)starts the nearby-vehicle poll for the selected service. [serviceChanged] drops the old
+  /// service's vehicles at once so they never linger while the new list loads.
+  void _syncNearby({bool serviceChanged = false}) {
+    final d = ref.read(bookingDraftProvider);
+    final pickup = d.pickup;
+    if (pickup == null) return;
+    if (serviceChanged) _vehicles.clear();
+    _nearby.start(pickup.latLng, d.serviceType);
   }
 
   @override
   void dispose() {
+    _nearby.stop();
+    _vehicles.dispose();
     _couponCtrl.dispose();
     super.dispose();
   }
@@ -126,9 +212,14 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage> {
     final list = [...(cfg?.services ?? const <ServiceTile>[])]
       ..sort((a, b) => a.order.compareTo(b.order));
     // If the server sent none, show the chosen one so the screen is never empty.
-    return list.isEmpty
-        ? [ServiceTile(type: d.serviceType, name: d.serviceName, order: 0)]
-        : list;
+    if (list.isEmpty) {
+      return [ServiceTile(type: d.serviceType, name: d.serviceName, order: 0)];
+    }
+    // Only services riders can book right now: hidden and Coming Soon ones are not offered.
+    return [
+      for (final s in applyServiceConfig(list, ref.read(serviceConfigProvider).services))
+        if (!s.comingSoon) s.tile,
+    ];
   }
 
   /// Fetches a quote for [only] (retry of one row) or for every service at once.
@@ -141,11 +232,13 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage> {
       }
       if (!mounted) return;
       d = ref.read(bookingDraftProvider);
+      _fit(); // frame pickup + drop now, without waiting for the fare/route response
     }
     if (!d.routeReady) {
       if (mounted) context.pop();
       return;
     }
+    _syncNearby();
     final types = only != null
         ? [only]
         : _services(d).map((s) => s.type).toList();
@@ -221,7 +314,13 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage> {
     } catch (e) {
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
-      if (e is AppFailure && e.code == OutOfServiceState.code) {
+      if (e is AppFailure &&
+          (e.code == 'SERVICE_UNAVAILABLE' || e.code == 'SERVICE_COMING_SOON')) {
+        // Ops turned this service off after the quote: say so, then drop it from the picker.
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+        await ref.read(serviceConfigProvider.notifier).refresh();
+        _reconcileServices();
+      } else if (e is AppFailure && e.code == OutOfServiceState.code) {
         setState(() => _quotes[type] = _OutOfArea(e.message));
       } else if (e is AppFailure &&
           (e.code == 'QUOTE_EXPIRED' || e.code == 'QUOTE_USED')) {
@@ -383,9 +482,6 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage> {
     );
   }
 
-  /// Address pills on the pins. false = bare ring pins only.
-  static const _showPinNames = true;
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -393,57 +489,24 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage> {
     final d = ref.watch(bookingDraftProvider);
     final cfg = ref.watch(bootstrapProvider).valueOrNull;
     final lang = Localizations.localeOf(context).languageCode;
+    // Visibility changed while this screen is open (5s poll / resume): drop the service live.
+    ref.listen(serviceConfigProvider, (_, _) => _reconcileServices());
+    ref.watch(serviceConfigProvider);
     final rows = _services(d);
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final screen = MediaQuery.sizeOf(context);
     final safe = MediaQuery.paddingOf(context);
 
-    // Pills lean toward the middle of the route so neither runs off its screen edge. A mostly
-    // up-down route has no "middle" sideways, so there they spread apart instead.
-    final pLat = d.pickup?.lat ?? 0;
-    final pLng = d.pickup?.lng ?? 0;
-    final dx = ((pLng - (d.drop?.lng ?? 0)).abs()) * cos(pLat * pi / 180);
-    final dy = (pLat - (d.drop?.lat ?? 0)).abs();
-    final sideways = dx > dy * 0.6;
-    final pickupIsLeft = pLng <= (d.drop?.lng ?? 0);
-    final pickupReach = sideways
-        ? (pickupIsLeft ? PillReach.right : PillReach.left)
-        : PillReach.left;
-    final dropReach = sideways
-        ? (pickupIsLeft ? PillReach.left : PillReach.right)
-        : PillReach.right;
-
-    RingPin? ring(
-      PlacePoint? p,
-      Color color,
-      PillReach reach,
-      String fallback,
-    ) => p == null
-        ? null
-        : ref
-              .watch(
-                ringPinProvider(
-                  RingPinSpec(
-                    dpr: dpr,
-                    ring: color,
-                    label: _showPinNames
-                        ? (p.name.trim().isEmpty ? fallback : p.name)
-                        : null,
-                    reach: reach,
-                    pillColor: colors.bgPrimary,
-                    textColor: colors.textPrimary,
-                    mutedColor: colors.textMuted,
-                  ),
-                ),
-              )
-              .valueOrNull;
-    final pickupPin = ring(
-      d.pickup,
-      colors.pickupGreen,
-      pickupReach,
-      l10n.currentLocation,
-    );
-    final dropPin = ring(d.drop, colors.dropRed, dropReach, l10n.drop);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    RingPin? ring({required bool isPickup}) => ref
+        .watch(
+          ringPinProvider(
+            RingPinSpec(dpr: dpr, isPickup: isPickup, isDark: dark),
+          ),
+        )
+        .valueOrNull;
+    final pickupPin = d.pickup == null ? null : ring(isPickup: true);
+    final dropPin = d.drop == null ? null : ring(isPickup: false);
 
     final route = _routePoints();
     final sel = _stateOf(d.serviceType);
@@ -453,6 +516,10 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage> {
             true;
 
     final markers = <Marker>{
+      ..._vehicles.markers(
+        iconFor: (t) => VehicleMarkerFactory.cached(t, dpr),
+        zIndex: 0,
+      ),
       if (d.pickup != null && pickupPin != null)
         Marker(
           markerId: const MarkerId('pickup'),
@@ -478,7 +545,7 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage> {
           polylineId: const PolylineId('route'),
           points: route,
           width: 4,
-          color: colors.textPrimary, // Obsidian in light, white in dark
+          color: colors.textPrimary, // #0F172A in light, near-white in dark
           // Straight dashed line = estimate only (Google route unavailable).
           patterns: googleRoute
               ? const []
@@ -514,7 +581,8 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage> {
           Positioned.fill(
             bottom: sheetTop - 24,
             child: PrilaMap(
-              initialTarget: d.pickup?.latLng ?? kLaunchCityCenter,
+              // Recent-place tap has no pickup yet: open on the drop, not the default city centre.
+              initialTarget: d.pickup?.latLng ?? d.drop?.latLng ?? kLaunchCityCenter,
               initialZoom: 14,
               markers: markers,
               polylines: polylines,
@@ -635,6 +703,9 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage> {
                                                     svc.type,
                                                     svc.name,
                                                   );
+                                              _syncNearby(
+                                                serviceChanged: true,
+                                              );
                                               if (_stateOf(svc.type)
                                                   is _Failed) {
                                                 _estimate(only: svc.type);
@@ -810,16 +881,33 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage> {
             ],
           ),
         ],
-        if (flags['prila_shakti'] == true)
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: Text(l10n.prilaShakti, style: text.titleSmall),
-            subtitle: Text(l10n.prilaShaktiHint),
-            value: _shakti,
-            onChanged: (v) {
-              setState(() => _shakti = v);
-              _estimate();
-            },
+        // Strict Shakti: female riders only, OFF by default, opt-in per ride.
+        if (flags['prila_shakti'] == true &&
+            ref.watch(accountProfileProvider).valueOrNull?.isFemale == true)
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Text(l10n.shaktiToggleTitle, style: text.titleSmall)),
+                  Switch(
+                    value: _shakti,
+                    onChanged: (v) {
+                      setState(() => _shakti = v);
+                      _estimate();
+                    },
+                  ),
+                ],
+              ),
+              if (ref.watch(shaktiNearbyCountProvider) == 0)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: PrilaSpace.xs),
+                  child: Text(
+                    l10n.shaktiNoneNearby,
+                    style: text.bodySmall?.copyWith(color: context.prilaColors.textMuted),
+                  ),
+                ),
+            ],
           ),
       ],
     );
@@ -1094,7 +1182,7 @@ class _ServiceRow extends StatelessWidget {
           (st.quote['fare'] as Map?)?.cast<String, dynamic>() ?? const {};
       totalPaise = (fare['totalPaise'] as num?)?.toInt() ?? 0;
       discountPaise = (fare['discountPaise'] as num?)?.toInt();
-      fareText = '₹${(totalPaise / 100).round()}';
+      fareText = inrExact(totalPaise);
       // One value drives both: the minutes shown and the drop time. (Showing "1 min" but adding 0
       // seconds is what made a very short trip say "Drop <now>".)
       final sec = (st.quote['durationSec'] as num?)?.toInt() ?? 0;
@@ -1115,7 +1203,7 @@ class _ServiceRow extends StatelessWidget {
       trailing = const SkeletonBox(width: 48, height: 18);
     } else if (st is _Ready) {
       final original = (discountPaise ?? 0) > 0
-          ? '₹${((totalPaise + discountPaise!) / 100).round()}'
+          ? inrExact(totalPaise + discountPaise!)
           : null;
       trailing = Column(
         mainAxisSize: MainAxisSize.min,

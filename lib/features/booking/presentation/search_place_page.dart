@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/errors/app_failure.dart';
 import 'package:customer/core/location/location_service.dart';
+import 'package:customer/services/location_accuracy_service.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/location_pair_tile.dart';
 import 'package:customer/core/widgets/service_icon.dart';
@@ -543,8 +544,9 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
         text: l10n.locationOffTitle,
         action: l10n.turnOnLocation,
         onAction: () async {
-          await svc.openLocationSettings();
-          if (mounted) _useCurrentLocation();
+          // Google's one-tap "Turn on Location Accuracy" dialog (settings screen as the fallback).
+          final out = await ref.read(locationAccuracyServiceProvider).ensure();
+          if (mounted && out == AccuracyOutcome.enabled) _useCurrentLocation();
         },
       ),
       LocationDeniedForever() => _InlineNotice(

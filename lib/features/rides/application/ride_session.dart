@@ -3,6 +3,10 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:customer/features/rides/data/ride_repository.dart';
 
+/// True while the live-ride poll is failing (offline / timeout). The ride screen shows a quiet
+/// "Reconnecting…" banner; the next successful poll clears it. The last known ride stays on screen.
+final rideReconnectingProvider = StateProvider<bool>((ref) => false);
+
 /// Facade: REST is source of truth; polling keeps UI in sync (socket optional later).
 final rideSessionProvider =
     StateNotifierProvider<
@@ -36,6 +40,7 @@ class RideSessionController
   Future<void> watch(String rideId) async {
     _poll?.cancel();
     final gen = ++_watchGen;
+    _ref.read(rideReconnectingProvider.notifier).state = false;
 
     Future<void> tick() async {
       if (gen != _watchGen) return;
@@ -44,6 +49,7 @@ class RideSessionController
         if (gen != _watchGen || !mounted)
           return; // superseded while the request was in flight
         state = AsyncValue.data(ride);
+        _ref.read(rideReconnectingProvider.notifier).state = false;
         final status = ride['status'] as String?;
         if (status == null ||
             const {
@@ -56,7 +62,10 @@ class RideSessionController
             }.contains(status)) {
           _poll?.cancel();
         }
-      } catch (_) {}
+      } catch (_) {
+        // Keep the last known ride on screen and say so, instead of failing silently.
+        if (gen == _watchGen && mounted) _ref.read(rideReconnectingProvider.notifier).state = true;
+      }
     }
 
     await tick();
@@ -82,6 +91,7 @@ class RideSessionController
   @override
   void dispose() {
     _poll?.cancel();
+    // (the banner provider is app-scoped; a new session starts clean)
     super.dispose();
   }
 }

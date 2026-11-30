@@ -10,6 +10,7 @@ import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/errors/app_failure.dart';
 import 'package:customer/core/support/call_support.dart';
 import 'package:customer/core/widgets/prila_brand.dart';
+import 'package:customer/core/widgets/tilt_illustration.dart';
 import 'package:customer/features/auth/data/auth_repository.dart';
 import 'package:customer/l10n/app_localizations.dart';
 
@@ -110,7 +111,9 @@ class _PhoneLoginPageState extends ConsumerState<PhoneLoginPage> {
                   Positioned(
                     right: 12,
                     bottom: 0,
-                    child: SvgPicture.asset('assets/images/login_vehicles.svg', height: bannerHeight * 0.4, excludeFromSemantics: true),
+                    child: TiltIllustration(
+                      child: SvgPicture.asset('assets/images/login_vehicles.svg', height: bannerHeight * 0.4, excludeFromSemantics: true),
+                    ),
                   ),
                   SafeArea(
                     bottom: false,

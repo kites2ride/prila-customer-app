@@ -2,10 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:customer/core/maps/animated_vehicle_markers.dart';
 import 'package:customer/core/maps/geo.dart';
 import 'package:customer/core/maps/map_markers.dart';
+import 'package:customer/core/maps/vehicle_marker_factory.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/prila_map.dart';
+import 'package:customer/features/rides/application/nearby_pilots_poller.dart';
+import 'package:customer/features/rides/data/nearby_pilots_repository.dart';
 import 'package:customer/l10n/app_localizations.dart';
 
 /// Live ride map. Uses only data already in the ride (route from the estimate,
@@ -37,23 +41,39 @@ LatLng? _point(Object? geo) {
 }
 
 class _RideMapState extends ConsumerState<RideMap>
-    with SingleTickerProviderStateMixin {
-  /// Slightly shorter than the 2 s refresh so the marker never lags behind.
-  static const _glide = Duration(milliseconds: 1800);
+    with TickerProviderStateMixin {
+  static const _pilotId = 'assigned';
 
   GoogleMapController? _map;
-  late final AnimationController _anim = AnimationController(
-    vsync: this,
-    duration: _glide,
-  )..addListener(_onTick);
 
-  LatLng? _from;
-  LatLng? _to;
-  LatLng? _shown;
-  double _headingFrom = 0;
-  double _headingTo = 0;
-  double _heading = 0;
-  int _lastFrameMs = 0;
+  /// Glides the assigned pilot's marker (1.8 s, just under the 2 s refresh so it never lags).
+  late final AnimatedVehicleMarkerController _pilot =
+      AnimatedVehicleMarkerController(
+        vsync: this,
+        onChanged: () {
+          if (mounted) setState(() {});
+        },
+        onSettled: () {
+          if (mounted && _fittedFor == null) _fit();
+        },
+      );
+
+  /// Idle vehicles of the booked service, shown only while still searching.
+  late final AnimatedVehicleMarkerController _idle =
+      AnimatedVehicleMarkerController(
+        vsync: this,
+        onChanged: () {
+          if (mounted) setState(() {});
+        },
+      );
+  late final NearbyPilotsPoller _nearby = NearbyPilotsPoller(
+    fetch: (lat, lng, type) => ref
+        .read(nearbyPilotsRepositoryProvider)
+        .nearby(lat: lat, lng: lng, serviceType: type),
+    onResult: (pilots) {
+      if (mounted && _searching(_status)) _idle.update(pilots);
+    },
+  );
 
   var _programmaticMove = false;
   var _userMoved = false;
@@ -64,6 +84,7 @@ class _RideMapState extends ConsumerState<RideMap>
   static bool _searching(String? s) => s == 'searching' || s == 'requested';
   LatLng? get _pickup => _point((_ride['pickup'] as Map?)?['location']);
   LatLng? get _drop => _point((_ride['drop'] as Map?)?['location']);
+  LatLng? get _shown => _pilot.positionOf(_pilotId);
 
   List<LatLng> get _route {
     final enc = _ride['routePolyline'] as String?;
@@ -74,34 +95,35 @@ class _RideMapState extends ConsumerState<RideMap>
     return [?_pickup, ?_drop];
   }
 
+  /// The assigned pilot's own vehicle; falls back to the booked service.
+  String get _vehicleType => normalizeVehicleType(
+    (_ride['pilot'] as Map?)?['vehicleType'] ?? _ride['serviceType'],
+  );
+
   @override
   void initState() {
     super.initState();
-    final p = _point(_ride['lastPilotLocation']);
-    _shown = p;
-    _to = p;
+    _syncVehicles(initial: true);
+  }
+
+  var _iconsReady = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // Draw the vehicle icons once (cached app-wide); repaint when they are ready.
+    VehicleMarkerFactory.preload(MediaQuery.devicePixelRatioOf(context)).then(
+      (_) {
+        if (mounted && !_iconsReady) setState(() => _iconsReady = true);
+      },
+      onError: (_) {},
+    );
   }
 
   @override
   void didUpdateWidget(covariant RideMap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    final next = _point(_ride['lastPilotLocation']);
-    // Pilot cancelled → ride is searching again: drop the old pilot arrow at once.
-    if (_ride['pilotId'] == null || _searching(_status)) {
-      _anim.stop();
-      _shown = null;
-      _to = null;
-      _from = null;
-    } else if (next != null &&
-        (_to == null || Geo.distanceM(_to!, next) > 0.5)) {
-      _from = _shown ?? next;
-      _to = next;
-      _headingFrom = _heading;
-      // Only turn when the pilot actually moved (GPS jitter would spin the arrow).
-      if (Geo.distanceM(_from!, next) > 3)
-        _headingTo = Geo.bearing(_from!, next);
-      _anim.forward(from: 0);
-    }
+    _syncVehicles();
     if (_status != oldWidget.ride['status'] ||
         (widget.bottomInset - oldWidget.bottomInset).abs() > 40 ||
         widget.topInset != oldWidget.topInset) {
@@ -109,22 +131,46 @@ class _RideMapState extends ConsumerState<RideMap>
     }
   }
 
-  void _onTick() {
-    // ~25 fps is smooth for a map marker and keeps platform-channel traffic low.
-    final now = DateTime.now().millisecondsSinceEpoch;
-    if (now - _lastFrameMs < 40 && _anim.value < 1) return;
-    _lastFrameMs = now;
-    final t = Curves.easeInOut.transform(_anim.value);
-    setState(() {
-      _shown = Geo.lerp(_from!, _to!, t);
-      _heading = Geo.lerpAngle(_headingFrom, _headingTo, t);
-    });
-    if (_anim.value >= 1 && _fittedFor == null) _fit();
+  /// Searching → nearby idle vehicles. Pilot assigned → only that pilot's moving marker.
+  void _syncVehicles({bool initial = false}) {
+    final next = _point(_ride['lastPilotLocation']);
+    final assigned = _ride['pilotId'] != null && !_searching(_status);
+    if (!assigned) {
+      // Pilot cancelled → searching again: drop the old pilot marker at once.
+      _pilot.clear();
+      final pickup = _pickup;
+      final type = _ride['serviceType'];
+      if (_searching(_status) && pickup != null && type is String) {
+        _nearby.start(pickup, type);
+      } else {
+        _nearby.stop();
+        _idle.clear();
+      }
+      return;
+    }
+    _nearby.stop();
+    _idle.clear(); // a pilot is assigned: no idle vehicles any more
+    if (next != null) {
+      debugPrint(
+        '[CUSTOMER_GPS] received pilot pos: ${next.latitude}, ${next.longitude}, '
+        'heading: ${_ride['lastPilotHeading']}',
+      );
+      _pilot.update([
+        VehicleFix(
+          id: _pilotId,
+          position: next,
+          vehicleType: _vehicleType,
+          heading: (_ride['lastPilotHeading'] as num?)?.toDouble(),
+        ),
+      ]);
+    }
   }
 
   @override
   void dispose() {
-    _anim.dispose();
+    _nearby.stop();
+    _pilot.dispose();
+    _idle.dispose();
     super.dispose();
   }
 
@@ -174,6 +220,7 @@ class _RideMapState extends ConsumerState<RideMap>
           ),
         )
         .valueOrNull;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
     final s = _status;
     final showPilot =
         _shown != null &&
@@ -199,15 +246,16 @@ class _RideMapState extends ConsumerState<RideMap>
           icon: icons.drop,
           anchor: const Offset(0.5, 0.95),
         ),
-      if (icons != null && showPilot)
-        Marker(
-          markerId: const MarkerId('pilot'),
-          position: _shown!,
-          icon: icons.pilot,
-          rotation: _heading,
-          flat: true,
-          anchor: const Offset(0.5, 0.5),
-          zIndexInt: 3,
+      if (showPilot)
+        ..._pilot.markers(
+          iconFor: (t) => VehicleMarkerFactory.cached(t, dpr),
+          idPrefix: 'pilot_',
+          zIndex: 3,
+        ),
+      if (_searching(s))
+        ..._idle.markers(
+          iconFor: (t) => VehicleMarkerFactory.cached(t, dpr),
+          zIndex: 1,
         ),
     };
 

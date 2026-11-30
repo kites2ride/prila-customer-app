@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:customer/features/rides/domain/trip_format.dart';
+import 'package:customer/features/profile/data/account_profile.dart';
+import 'package:customer/core/widgets/slide_to_confirm.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +19,7 @@ import 'package:customer/features/account/presentation/account_icons.dart';
 import 'package:customer/features/auth/data/auth_repository.dart';
 import 'package:customer/features/profile/application/profile_controller.dart';
 import 'package:customer/features/push/data/devices_repository.dart';
+import 'package:customer/features/student/presentation/student_card.dart';
 import 'package:customer/features/wallet/data/wallet_repository.dart';
 import 'package:customer/features/wallet/domain/wallet_summary.dart';
 import 'package:customer/features/wallet/presentation/wallet_sheets.dart';
@@ -61,6 +65,35 @@ class AccountTab extends ConsumerWidget {
       }
     }
 
+    // SOS needs a deliberate slide: a pocket tap must never alert support and contacts.
+    Future<void> confirmSos() async {
+      final go = await showModalBottomSheet<bool>(
+        context: context,
+        showDragHandle: true,
+        builder: (ctx) => SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(l10n.sosSheetTitle, style: Theme.of(ctx).textTheme.titleLarge),
+                const SizedBox(height: 8),
+                Text(l10n.sosSheetBody, style: Theme.of(ctx).textTheme.bodyMedium),
+                const SizedBox(height: 20),
+                SlideToConfirm(
+                  danger: true,
+                  label: l10n.slideToSendSos,
+                  onConfirmed: () => Navigator.of(ctx).pop(true),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      if (go == true && context.mounted) await sos();
+    }
+
     final tileSections = sections.where((s) => s.layout == AccountLayout.tiles).toList();
     final otherSections = sections.where((s) => s.layout != AccountLayout.tiles).toList();
 
@@ -80,7 +113,23 @@ class AccountTab extends ConsumerWidget {
                   rating: summary.riderRating,
                   onTapAvatar: () => context.push('/profile'),
                 ),
-                const SizedBox(height: PrilaSpace.xl),
+                if (ref.watch(accountProfileProvider).valueOrNull?.isStudentEligible == true) ...[
+                  const SizedBox(height: PrilaSpace.sm),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(color: c.pickupGreenSoft, borderRadius: BorderRadius.circular(999)),
+                      child: Text(
+                        l10n.studentBadge,
+                        style: text.labelMedium?.copyWith(color: c.pickupGreen, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: PrilaSpace.lg),
+                const StudentCard(),
+                const SizedBox(height: PrilaSpace.lg),
 
                 // ── Quick actions 2×2 (Wallet / Rides live in the bottom bar) ─
                 Row(
@@ -100,7 +149,7 @@ class AccountTab extends ConsumerWidget {
                         icon: LucideIcons.shieldAlert,
                         label: l10n.safetySos,
                         emphasize: true,
-                        onTap: sos,
+                        onTap: confirmSos,
                       ),
                     ),
                   ],
@@ -110,7 +159,7 @@ class AccountTab extends ConsumerWidget {
                   children: [
                     Expanded(
                       child: _QuickCard(
-                        tint: 'violet',
+                        tint: 'slate',
                         icon: LucideIcons.bookmark,
                         label: l10n.savedPlaces,
                         onTap: () => context.push('/saved-places'),
@@ -131,11 +180,11 @@ class AccountTab extends ConsumerWidget {
 
                 // ── Growth cards ───────────────────────────────────────────
                 _GrowthCard(
-                  tint: 'violet',
+                  tint: 'slate',
                   icon: LucideIcons.gift,
                   title: l10n.inviteFriendsTitle,
                   subtitle: summary.referralRewardPaise != null
-                      ? l10n.inviteFriendsSub((summary.referralRewardPaise! / 100).round().toString())
+                      ? l10n.inviteFriendsSub(rupeesExact(summary.referralRewardPaise))
                       : l10n.inviteFriendsSubGeneric,
                   link: l10n.shareCode,
                   onTap: () => showInviteSheet(context, ref),
@@ -179,7 +228,7 @@ class AccountTab extends ConsumerWidget {
                       title: l10n.darkMode,
                       trailing: Switch(
                         value: mode == ThemeMode.dark,
-                        activeTrackColor: c.brandAccent,
+                        activeTrackColor: c.textPrimary,
                         onChanged: (_) => ref.read(themeModeProvider.notifier).toggle(),
                       ),
                       onTap: () => ref.read(themeModeProvider.notifier).toggle(),
@@ -239,7 +288,7 @@ Future<void> pickLanguage(BuildContext context, WidgetRef ref) {
       Widget option(String code, String label) => ListTile(
             minTileHeight: 56,
             title: Text(label, style: Theme.of(ctx).textTheme.titleSmall),
-            trailing: current == code ? Icon(LucideIcons.circleCheck, color: c.brandAccent) : Icon(LucideIcons.circle, color: c.borderStrong),
+            trailing: current == code ? Icon(LucideIcons.circleCheck, color: c.textPrimary) : Icon(LucideIcons.circle, color: c.borderStrong),
             onTap: () {
               ref.read(localeProvider.notifier).set(code);
               Navigator.of(ctx).pop();
@@ -284,7 +333,7 @@ class _ProfileHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.prilaColors;
     final text = Theme.of(context).textTheme;
-    final violet = c.serviceTint('violet');
+    final neutral = c.serviceTint('slate');
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -330,10 +379,10 @@ class _ProfileHeader extends StatelessWidget {
               height: 56,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: violet.fill,
-                border: Border.all(color: violet.border, width: 1.5),
+                color: neutral.fill,
+                border: Border.all(color: neutral.border, width: 1.5),
               ),
-              child: Icon(LucideIcons.user, size: 26, color: violet.icon),
+              child: Icon(LucideIcons.user, size: 26, color: neutral.icon),
             ),
           ),
         ),
@@ -474,7 +523,7 @@ class _GrowthCard extends StatelessWidget {
                       Text(subtitle, style: text.bodySmall?.copyWith(fontSize: 12.5, fontWeight: FontWeight.w400)),
                       if (link != null) ...[
                         const SizedBox(height: PrilaSpace.sm),
-                        Text(link!, style: text.labelMedium?.copyWith(fontWeight: FontWeight.w600, color: c.brandAccent)),
+                        Text(link!, style: text.labelMedium?.copyWith(fontWeight: FontWeight.w600, color: c.textPrimary)),
                       ],
                     ],
                   ),
@@ -578,7 +627,7 @@ class _TileGrid extends StatelessWidget {
               for (final i in items)
                 SizedBox(
                   width: w,
-                  child: _QuickCard(tint: 'violet', icon: accountIcon(i.icon), label: i.title.resolve(lang), onTap: () => onTap(i)),
+                  child: _QuickCard(tint: 'slate', icon: accountIcon(i.icon), label: i.title.resolve(lang), onTap: () => onTap(i)),
                 ),
             ],
           );
@@ -659,7 +708,7 @@ class _SectionView extends StatelessWidget {
             children: [
               for (final i in items)
                 _IconRow(
-                  tint: 'violet',
+                  tint: 'slate',
                   icon: accountIcon(i.icon),
                   title: i.title.resolve(lang),
                   subtitle: i.subtitle.resolve(lang).isEmpty ? null : i.subtitle.resolve(lang),

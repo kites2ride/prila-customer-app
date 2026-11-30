@@ -12,6 +12,8 @@ import 'package:customer/core/locale/locale_controller.dart';
 import 'package:customer/core/router/app_router.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/theme/theme_mode_controller.dart';
+import 'package:customer/features/push/customer_notification_service.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:customer/l10n/app_localizations.dart';
 
 Future<void> main() async {
@@ -20,6 +22,10 @@ Future<void> main() async {
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   AppEnv.assertSecureForRelease();
   await bootstrapCrashlytics();
+  // FCM background / killed-app handler (top level). No-op if Firebase is not configured.
+  try {
+    FirebaseMessaging.onBackgroundMessage(customerFirebaseMessagingBackgroundHandler);
+  } catch (_) {}
   runApp(const ProviderScope(child: PrilaCustomerApp()));
 }
 
