@@ -43,7 +43,10 @@ import 'package:customer/l10n/app_localizations.dart';
 /// Fares and route always come from the server (never computed in the app): one estimate per
 /// service is requested in parallel, the backend caches the route so Google is not called per row.
 class ConfirmRidePage extends ConsumerStatefulWidget {
-  const ConfirmRidePage({super.key, this.fromRecent = false});
+  const ConfirmRidePage({super.key, this.fromRecent = false, this.initialEstimate});
+
+  /// Estimate already fetched by Search for the selected service (skips that one re-request).
+  final Map<String, dynamic>? initialEstimate;
 
   /// Opened by tapping a recent place on Home (there is no search screen underneath to pop back to).
   final bool fromRecent;
@@ -88,6 +91,7 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
   var _payAt = PayAt.parcelDefault;
   final _couponCtrl = TextEditingController();
   var _req = 0;
+  String? _seedType; // service whose quote came from Search; skipped once by _estimate
 
   /// Idle vehicles of the selected service around the pickup (never other services').
   late final AnimatedVehicleMarkerController _vehicles =
@@ -121,6 +125,11 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
     // Shakti is per ride and OFF unless the rider just tapped "Try Shakti Again".
     _shakti = ref.read(shaktiRequestProvider);
     ref.read(shaktiRequestProvider.notifier).state = false;
+    final seed = widget.initialEstimate;
+    if (seed != null) {
+      _seedType = ref.read(bookingDraftProvider).serviceType;
+      _quotes[_seedType!] = _Ready(seed);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // A stale phone may still list a service ops just hid: refresh first, then price what's left.
       try {
@@ -239,9 +248,14 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
       return;
     }
     _syncNearby();
+    final seeded = only == null ? _seedType : null;
+    if (only == null) _seedType = null; // later refreshes re-request everything
     final types = only != null
         ? [only]
-        : _services(d).map((s) => s.type).toList();
+        : _services(d)
+              .map((s) => s.type)
+              .where((t) => t != seeded || _quotes[t] is! _Ready)
+              .toList();
     final req = only == null ? ++_req : _req;
     setState(() {
       for (final t in types) {
@@ -566,8 +580,10 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
     // Sheet = handle + (slim fare strip) + vehicle list, then the footer. It hugs its content but is
     // capped at 56% of the screen, so the map always keeps at least 44%.
     final footerH = footer == null ? safe.bottom : _footerH + safe.bottom;
-    final wanted =
-        22 + (hasFareNote ? 34 : 0) + 80 + (rows.length - 1) * 58 + 8;
+    final blocked = sel is _OutOfArea; // nothing bookable: hide the vehicle list
+    final wanted = blocked
+        ? 280.0
+        : 22 + (hasFareNote ? 34 : 0) + 80 + (rows.length - 1) * 58 + 8;
     final listH = wanted
         .clamp(120.0, max(120.0, screen.height * 0.56 - footerH))
         .toDouble();
@@ -674,7 +690,7 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  for (final svc in rows)
+                                  for (final svc in blocked ? const <ServiceTile>[] : rows)
                                     _ServiceRow(
                                       type: svc.type,
                                       name: svc.name,

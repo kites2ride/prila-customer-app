@@ -78,7 +78,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           end: state.uri.queryParameters['end'] == 'pickup' ? TripEnd.pickup : TripEnd.drop,
         ),
       ),
-      GoRoute(path: '/book/confirm', builder: (_, state) => ConfirmRidePage(fromRecent: state.extra == 'recent')),
+      GoRoute(path: '/book/confirm', builder: (_, state) => ConfirmRidePage(
+        fromRecent: state.extra == 'recent',
+        initialEstimate: state.extra is Map<String, dynamic> ? state.extra as Map<String, dynamic> : null,
+      )),
       GoRoute(
         path: '/ride/:id',
         builder: (_, state) => RideTrackingPage(rideId: state.pathParameters['id']!),

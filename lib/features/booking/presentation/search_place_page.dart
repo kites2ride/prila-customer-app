@@ -11,6 +11,10 @@ import 'package:customer/core/location/location_service.dart';
 import 'package:customer/services/location_accuracy_service.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/location_pair_tile.dart';
+import 'package:customer/core/widgets/out_of_service_state.dart';
+import 'package:customer/features/rides/data/nearby_pilots_repository.dart';
+import 'package:customer/features/rides/data/ride_repository.dart';
+import 'package:customer/features/wallet/application/wallet_prefs.dart';
 import 'package:customer/core/widgets/service_icon.dart';
 import 'package:customer/features/booking/application/booking_draft.dart';
 import 'package:customer/features/places/data/places_repository.dart';
@@ -49,6 +53,8 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
   LocationResult? _location;
   var _locating = false;
   var _advanced = false;
+  var _checking = false; // pre-navigation /rides/estimate in flight
+  String? _blockedMsg; // server's out-of-area message for the chosen drop
 
   @override
   void initState() {
@@ -223,6 +229,7 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
     setState(() {
       _results = const [];
       _issue = _SearchIssue.none;
+      _blockedMsg = null;
     });
     _sessionToken =
         PlacesRepository.newSessionToken(); // session ends on selection
@@ -277,12 +284,47 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
     }
   }
 
-  void _maybeAdvance() {
+  Future<void> _maybeAdvance() async {
     final d = ref.read(bookingDraftProvider);
     if (!d.routeReady || _advanced || !mounted) return;
-    _advanced = true;
+    _advanced = true; // also blocks double-taps while the check runs
     FocusScope.of(context).unfocus();
-    context.push('/book/confirm').then((_) {
+    setState(() {
+      _checking = true;
+      _blockedMsg = null;
+    });
+    Map<String, dynamic>? estimate;
+    try {
+      estimate = await ref
+          .read(rideRepositoryProvider)
+          .estimate(
+            serviceType: d.serviceType,
+            pickupLat: d.pickup!.lat,
+            pickupLng: d.pickup!.lng,
+            pickupName: d.pickup!.name,
+            pickupAddress: d.pickup!.address,
+            dropLat: d.drop!.lat,
+            dropLng: d.drop!.lng,
+            dropName: d.drop!.name,
+            dropAddress: d.drop!.address,
+            couponCode: ref.read(pendingCouponProvider),
+            shakti: ref.read(shaktiRequestProvider),
+          );
+    } catch (e) {
+      if (e is AppFailure && e.code == OutOfServiceState.code) {
+        if (!mounted) return;
+        setState(() {
+          _checking = false;
+          _blockedMsg = e.message;
+        });
+        _advanced = false;
+        return; // stay here so the rider can pick another drop
+      }
+      // Any other failure: let the confirm screen fetch and show its own retry.
+    }
+    if (!mounted) return;
+    setState(() => _checking = false);
+    context.push('/book/confirm', extra: estimate).then((_) {
       if (!mounted) return;
       _advanced = false;
       _syncFields(ref.read(bookingDraftProvider));
@@ -420,10 +462,36 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
               _onChanged('');
             },
           ),
-          if (_searching)
+          if (_searching || _checking)
             const LinearProgressIndicator(minHeight: 2)
           else
             const SizedBox(height: 2),
+          if (_blockedMsg != null)
+            Container(
+              margin: const EdgeInsets.fromLTRB(
+                PrilaSpace.lg,
+                PrilaSpace.sm,
+                PrilaSpace.lg,
+                PrilaSpace.sm,
+              ),
+              padding: const EdgeInsets.all(PrilaSpace.md),
+              decoration: BoxDecoration(
+                color: colors.dropRedSoft,
+                borderRadius: BorderRadius.circular(PrilaRadius.card),
+              ),
+              child: Row(
+                children: [
+                  Icon(LucideIcons.mapPinOff, color: colors.dropRed, size: 22),
+                  const SizedBox(width: PrilaSpace.md),
+                  Expanded(
+                    child: Text(
+                      _blockedMsg!,
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           Expanded(
             child: ListView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
