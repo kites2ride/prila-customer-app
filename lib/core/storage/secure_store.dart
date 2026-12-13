@@ -15,6 +15,11 @@ class SecureStore {
   static const bootstrapCacheKey = 'bootstrap_cache';
   static const permissionsDoneKey = 'permissions_done';
   static const profileDoneKey = 'profile_done';
+  /// '1' once the server says Basic Details are done, '0' while they are not. Missing = an older install
+  /// (the server still refuses bookings until the profile is complete).
+  static const profileCompletedKey = 'profile_completed';
+  /// '1' once the Student Perks showcase has been shown on this device (cleared on sign-out).
+  static const studentShowcaseSeenKey = 'student_showcase_seen';
   static const updatePromptedKey = 'update_prompted_build';
   static const riderProfileKey = 'rider_profile';
   static const memberSinceKey = 'member_since';
@@ -29,6 +34,8 @@ class SecureStore {
     await delete(accessTokenKey);
     await delete(refreshTokenKey);
     await delete(phoneKey);
+    await delete(profileCompletedKey);
+    await delete(studentShowcaseSeenKey);
     await delete(riderProfileKey);
     await delete(memberSinceKey);
     await delete(myPlacesCacheKey);

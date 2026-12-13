@@ -84,7 +84,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Free sources visible without typing; location denied explains what to do.
-    expect(find.text('Set location on map'), findsOneWidget);
+    expect(find.text('Set on map'), findsOneWidget);
     expect(find.text('MGM Hospital'), findsOneWidget);
     expect(find.text('Allow'), findsOneWidget);
 

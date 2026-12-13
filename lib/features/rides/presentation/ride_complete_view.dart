@@ -47,7 +47,8 @@ class RideCompleteView extends StatelessWidget {
     final totalPaise =
         ((fare['totalPaise'] ?? ride['fareTotalPaise']) as num?)?.toInt() ?? 0;
     final discountPaise = (fare['discountPaise'] as num?)?.toInt() ?? 0;
-    final code = (fare['couponCode'] as String?)?.trim();
+    // The ride's own coupon snapshot (fare.couponCode, or the top-level couponCode) names the code on the receipt.
+    final code = ((fare['couponCode'] ?? ride['couponCode']) as String?)?.trim();
     final lines = fareLines(fare);
     final upi = ride['paymentMethod']?.toString() == 'upi';
     final paid =

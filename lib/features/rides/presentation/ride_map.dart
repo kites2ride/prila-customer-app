@@ -6,6 +6,7 @@ import 'package:customer/core/maps/animated_vehicle_markers.dart';
 import 'package:customer/core/maps/geo.dart';
 import 'package:customer/core/maps/map_markers.dart';
 import 'package:customer/core/maps/vehicle_marker_factory.dart';
+import 'package:customer/core/motion/prila_motion.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/prila_map.dart';
 import 'package:customer/features/rides/application/nearby_pilots_poller.dart';
@@ -79,6 +80,48 @@ class _RideMapState extends ConsumerState<RideMap>
   var _userMoved = false;
   String? _fittedFor;
 
+  /// Radar ring around the pickup pin while we look for a pilot. A flat map circle that grows and fades
+  /// (no gradient). Quantised to 20 steps a cycle so the map only gets ~8 small updates a second.
+  static const _pulseSteps = 20;
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2400),
+  )..addListener(_onPulse);
+  var _pulseStep = 0;
+
+  void _onPulse() {
+    final step = (_pulse.value * _pulseSteps).floor();
+    if (step != _pulseStep && mounted) setState(() => _pulseStep = step);
+  }
+
+  /// Start / stop the ring with the searching state. Reduced motion: one static ring, no loop.
+  void _syncPulse() {
+    final on = _searching(_status) && _pickup != null;
+    if (on && !_pulse.isAnimating && !PrilaMotion.reduced(context)) {
+      _pulse.repeat();
+    } else if (!on && (_pulse.isAnimating || _pulseStep != 0)) {
+      _pulse.stop();
+      _pulseStep = 0;
+    }
+  }
+
+  Set<Circle> _pulseCircles(Color color) {
+    final p = _pickup;
+    if (p == null || !_searching(_status)) return const {};
+    final t = PrilaMotion.reduced(context) ? 0.5 : Curves.easeOut.transform(_pulseStep / _pulseSteps);
+    return {
+      Circle(
+        circleId: const CircleId('pickup_pulse'),
+        center: p,
+        radius: 25 + 175 * t, // metres: 25 → 200
+        fillColor: color.withValues(alpha: 0.16 * (1 - t)),
+        strokeColor: color.withValues(alpha: 0.55 * (1 - t)),
+        strokeWidth: 2,
+        zIndex: 0,
+      ),
+    };
+  }
+
   Map<String, dynamic> get _ride => widget.ride;
   String? get _status => _ride['status'] as String?;
   static bool _searching(String? s) => s == 'searching' || s == 'requested';
@@ -112,6 +155,7 @@ class _RideMapState extends ConsumerState<RideMap>
   void didChangeDependencies() {
     super.didChangeDependencies();
     // Draw the vehicle icons once (cached app-wide); repaint when they are ready.
+    _syncPulse();
     VehicleMarkerFactory.preload(MediaQuery.devicePixelRatioOf(context)).then(
       (_) {
         if (mounted && !_iconsReady) setState(() => _iconsReady = true);
@@ -124,6 +168,7 @@ class _RideMapState extends ConsumerState<RideMap>
   void didUpdateWidget(covariant RideMap oldWidget) {
     super.didUpdateWidget(oldWidget);
     _syncVehicles();
+    _syncPulse();
     if (_status != oldWidget.ride['status'] ||
         (widget.bottomInset - oldWidget.bottomInset).abs() > 40 ||
         widget.topInset != oldWidget.topInset) {
@@ -169,6 +214,7 @@ class _RideMapState extends ConsumerState<RideMap>
   @override
   void dispose() {
     _nearby.stop();
+    _pulse.dispose();
     _pilot.dispose();
     _idle.dispose();
     super.dispose();
@@ -236,15 +282,15 @@ class _RideMapState extends ConsumerState<RideMap>
         Marker(
           markerId: const MarkerId('pickup'),
           position: _pickup!,
-          icon: icons.pickup,
-          anchor: const Offset(0.5, 0.95),
+          icon: icons.pickupDot,
+          anchor: const Offset(0.5, 0.5),
         ),
       if (icons != null && _drop != null)
         Marker(
           markerId: const MarkerId('drop'),
           position: _drop!,
-          icon: icons.drop,
-          anchor: const Offset(0.5, 0.95),
+          icon: icons.dropSquare,
+          anchor: const Offset(0.5, 0.5),
         ),
       if (showPilot)
         ..._pilot.markers(
@@ -266,6 +312,7 @@ class _RideMapState extends ConsumerState<RideMap>
             initialTarget: _shown ?? _pickup ?? kLaunchCityCenter,
             initialZoom: 15,
             markers: markers,
+            circles: _pulseCircles(colors.brandAccent),
             polylines: {
               if (route.length >= 2)
                 Polyline(

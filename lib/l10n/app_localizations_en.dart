@@ -194,6 +194,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get statusCancelled => 'Cancelled';
 
   @override
+  String get findingYourPilot => 'Finding your pilot';
+
+  @override
+  String get searchStatusContacting => 'Contacting nearby pilots…';
+
+  @override
+  String get searchStatusClosest => 'Checking who\'s closest to you…';
+
+  @override
+  String get searchStatusAlmost => 'Almost there…';
+
+  @override
+  String get estimatedFare => 'Estimated fare';
+
+  @override
   String get searchingPilots => 'Looking for nearby pilots';
 
   @override
@@ -270,6 +285,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setOnMap => 'Set location on map';
+
+  @override
+  String get setOnMapShort => 'Set on map';
 
   @override
   String get savedHome => 'Home';
@@ -529,8 +547,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get prilaCredits => 'Prila Credits';
 
   @override
-  String get creditsHint =>
-      'Earned from referrals & cashback • Auto-applies on rides';
+  String get creditsHint => 'Auto-applies from referrals & cashback';
 
   @override
   String get paymentMethods => 'Payment methods';
@@ -539,19 +556,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get upiScanPay => 'UPI Scan and Pay';
 
   @override
-  String get upiScanPayHint => 'Pay driver via any UPI app';
+  String get upiScanPayHint => 'Pay pilot via any UPI app';
 
   @override
   String get cashHint => 'Pay directly after ride';
 
   @override
-  String get promotionsReferrals => 'Promotions & Referrals';
+  String get creditsHistoryLink => 'History';
 
   @override
-  String get promotions => 'Promotions';
+  String get walletDefault => 'Default';
 
   @override
-  String get addPromoCode => 'Add promo code';
+  String get couponsSub => 'Offers & discounts for your rides';
+
+  @override
+  String get addCouponSub => 'Enter a coupon for ride discounts';
+
+  @override
+  String get couponsReferrals => 'Coupons & Referrals';
+
+  @override
+  String get coupons => 'Coupons';
+
+  @override
+  String get addCouponCode => 'Add coupon code';
 
   @override
   String get addReferralCode => 'Add referral code';
@@ -569,13 +598,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get applyCode => 'Apply Code';
 
   @override
-  String get noPromos => 'No promotions right now. Check back soon.';
+  String get noCouponsNow => 'No coupons available right now';
 
   @override
   String get promoSaved => 'Code saved. It is applied when you book.';
 
   @override
-  String get promoNotAvailable => 'Promo codes are not available yet.';
+  String get promoNotAvailable => 'Coupons are not available yet.';
 
   @override
   String get referralApplied => 'Referral code added.';
@@ -622,10 +651,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get referralSoon => 'Your invite code will appear here soon.';
 
   @override
-  String get activePromosTitle => 'You have active promos';
-
-  @override
-  String get activePromosSub =>
+  String get couponsAutoSub =>
       'We\'ll automatically apply the one that saves you the most';
 
   @override
@@ -635,7 +661,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get earnTitle => 'Earn by driving or delivering';
 
   @override
-  String get earnSub => 'Join as a Prila Captain';
+  String get earnSub => 'Join as a Prila Pilot';
 
   @override
   String get languageTitle => 'Choose language';
@@ -1114,6 +1140,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noThanks => 'No, thanks';
 
   @override
+  String get locationGpsOffBanner =>
+      'Location is off · Tap to enable for accurate pickup';
+
+  @override
+  String get locationPermissionBanner =>
+      'Location permission off · Tap to allow';
+
+  @override
   String get locationOffBanner => 'Location is off • Tap to turn on';
 
   @override
@@ -1166,6 +1200,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get justNow => 'now';
 
   @override
+  String get profileChangeNumber => 'Wrong number? Log out';
+
+  @override
   String get profileSetupSubtitle => 'A few details and you\'re ready to ride.';
 
   @override
@@ -1187,6 +1224,41 @@ class AppLocalizationsEn extends AppLocalizations {
   String get studentUnlocked => 'Student coupons unlocked!';
 
   @override
+  String get shakthiBikeName => 'Prila Shakthi Bike';
+
+  @override
+  String get shakthiAutoName => 'Prila Shakthi Auto';
+
+  @override
+  String get shakthiSwitchTitle => 'Prila Shakthi';
+
+  @override
+  String get shakthiSwitchOff =>
+      'Any nearby pilot · switch on for women pilots only';
+
+  @override
+  String get shakthiTagline => 'Women pilots only · same fare';
+
+  @override
+  String get shakthiUnavailable => 'No Shakthi pilots online right now';
+
+  @override
+  String get shakthiDisclaimerBody =>
+      'Shakthi rides are strictly for women passengers; pilots may cancel without penalty if a male rider boards alone.';
+
+  @override
+  String get shakthiDisclaimerConfirm => 'I understand, book Shakthi';
+
+  @override
+  String get shakthiDisclaimerCancel => 'Cancel';
+
+  @override
+  String get cancelReasonPilotMismatch => 'Pilot does not match photo / gender';
+
+  @override
+  String get cancelReasonPilotMismatchNote => '₹0 fee · Instant safety review';
+
+  @override
   String get shaktiToggleTitle => 'Shakti • Female Captain Only';
 
   @override
@@ -1205,11 +1277,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shaktiCaptainBadge => 'Shakti Captain';
 
   @override
-  String get studentPerksTitle => 'Student Perks / Verify College ID';
+  String get studentPerksTitle => 'Student Perks';
 
   @override
-  String get studentNoneSub =>
-      'Upload your College ID to unlock student coupons';
+  String get studentNoneSub => 'Verify your College ID for exclusive offers';
 
   @override
   String get studentPendingPill => 'Under Review';
@@ -1337,4 +1408,340 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get welcomeAboard => 'You\'re all set';
+
+  @override
+  String get studentPromptTitle =>
+      'College student? Unlock exclusive ride offers';
+
+  @override
+  String get studentPromptBody =>
+      'Verify your College ID once and get student ride offers.';
+
+  @override
+  String get uploadCollegeId => 'Upload College ID';
+
+  @override
+  String get notNow => 'Not now';
+
+  @override
+  String get ridePinLabel => 'Ride PIN';
+
+  @override
+  String get ridePinCaption => 'Your personal ride PIN';
+
+  @override
+  String get rideOtpLabel => 'Ride OTP';
+
+  @override
+  String get perkFreeRidePill => '1 FREE RIDE · up to ₹40';
+
+  @override
+  String get perkRoutePickup => 'College Gate';
+
+  @override
+  String get perkRouteDrop => 'Town Center';
+
+  @override
+  String get perkRegularFare => '₹35';
+
+  @override
+  String get perkStudentFare => 'Student ₹25';
+
+  @override
+  String get perkVerifiedPill => 'Verified';
+
+  @override
+  String get perkSkipForNow => 'Skip for now';
+
+  @override
+  String get couponApplyRow => 'Apply coupon';
+
+  @override
+  String get couponSheetTitle => 'Apply coupon';
+
+  @override
+  String get couponEnterCode => 'Enter coupon code';
+
+  @override
+  String couponOffersAvailable(String n) {
+    return '$n offers available';
+  }
+
+  @override
+  String couponBestOffer(String amount, String code) {
+    return 'Save $amount with $code';
+  }
+
+  @override
+  String couponSave(String amount) {
+    return 'Save $amount';
+  }
+
+  @override
+  String couponPill(String code, String amount) {
+    return '$code · -$amount';
+  }
+
+  @override
+  String get couponRemove => 'Remove coupon';
+
+  @override
+  String get couponNoOffers => 'No coupons available for this trip right now';
+
+  @override
+  String couponClearedNote(String code, String reason) {
+    return '$code was removed: $reason';
+  }
+
+  @override
+  String get couponStackingHint => 'A discount is already applied to this fare';
+
+  @override
+  String couponMinFareTag(String amount) {
+    return 'Min fare $amount';
+  }
+
+  @override
+  String get couponShakthiTag => 'Prila Shakthi only';
+
+  @override
+  String get couponErrDisabled => 'Coupons are not available right now.';
+
+  @override
+  String get couponErrInvalid => 'This coupon code is not valid.';
+
+  @override
+  String get couponErrNotStarted => 'This coupon is not active yet.';
+
+  @override
+  String get couponErrExpired => 'This coupon has expired.';
+
+  @override
+  String get couponErrExhausted => 'This coupon has been fully claimed.';
+
+  @override
+  String get couponErrNotToday => 'This coupon is not valid today.';
+
+  @override
+  String get couponErrNotApplicable =>
+      'This coupon is not valid for this trip.';
+
+  @override
+  String get couponErrMinFare =>
+      'This fare is below the minimum for this coupon.';
+
+  @override
+  String get couponErrShakthiOnly =>
+      'This coupon is for Prila Shakthi rides. Choose Prila Shakthi to use it.';
+
+  @override
+  String get couponErrStudentsOnly =>
+      'This coupon is for verified students only.';
+
+  @override
+  String get couponErrAudience =>
+      'This coupon isn\'t available for your account.';
+
+  @override
+  String get couponErrUserLimit => 'You have already used this coupon.';
+
+  @override
+  String get couponErrDailyLimit =>
+      'You have reached today\'s limit for this coupon. Try again tomorrow.';
+
+  @override
+  String get couponErrStacking =>
+      'A discount is already applied to this fare, so a coupon can\'t be added.';
+
+  @override
+  String get couponErrGeneric => 'That coupon didn\'t work. Try another one.';
+
+  @override
+  String get close => 'Close';
+
+  @override
+  String get refresh => 'Refresh';
+
+  @override
+  String get bookNow => 'Book now';
+
+  @override
+  String get couponDetails => 'Details';
+
+  @override
+  String get bookWithCoupon => 'Book with this coupon';
+
+  @override
+  String get couponsMultipleTitle => 'You have multiple coupons';
+
+  @override
+  String get couponWaitingTitle => 'You have a coupon waiting';
+
+  @override
+  String couponHeadline(String discount, String scope) {
+    return '$discount off $scope';
+  }
+
+  @override
+  String couponHeadlineAny(String discount) {
+    return '$discount off your rides';
+  }
+
+  @override
+  String couponScopeService(String service) {
+    return '$service rides';
+  }
+
+  @override
+  String get couponScopeShakthi => 'Prila Shakthi rides';
+
+  @override
+  String couponPercentOff(String value) {
+    return '$value%';
+  }
+
+  @override
+  String couponMetaLeft(String n) {
+    return '$n left';
+  }
+
+  @override
+  String couponMetaLeftToday(String n) {
+    return '$n left today';
+  }
+
+  @override
+  String couponMetaUpTo(String amount) {
+    return 'Up to $amount off';
+  }
+
+  @override
+  String couponUseBy(String date) {
+    return 'Use by $date';
+  }
+
+  @override
+  String couponEveryDay(String days) {
+    return 'Every $days (IST)';
+  }
+
+  @override
+  String couponWeekday(String day) {
+    String _temp0 = intl.Intl.selectLogic(day, {
+      'd0': 'Sunday',
+      'd1': 'Monday',
+      'd2': 'Tuesday',
+      'd3': 'Wednesday',
+      'd4': 'Thursday',
+      'd5': 'Friday',
+      'd6': 'Saturday',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get couponStudentsOnly => 'Verified students only';
+
+  @override
+  String get couponNewUsersOnly => 'New riders only';
+
+  @override
+  String get couponTermMinFare => 'Minimum fare';
+
+  @override
+  String get couponTermMaxDiscount => 'Maximum discount';
+
+  @override
+  String get couponTermServices => 'Valid on';
+
+  @override
+  String get couponTermCities => 'Valid in';
+
+  @override
+  String get couponTermPayment => 'Payment';
+
+  @override
+  String get couponTermUses => 'Your uses left';
+
+  @override
+  String get couponTermValidity => 'Validity';
+
+  @override
+  String get couponTermFor => 'For';
+
+  @override
+  String get couponAllServices => 'All services';
+
+  @override
+  String get couponAllCities => 'All cities';
+
+  @override
+  String get couponAnyPayment => 'Cash or UPI';
+
+  @override
+  String get couponNoMinFare => 'No minimum';
+
+  @override
+  String get couponNoLimit => 'No limit';
+
+  @override
+  String get couponNoEnd => 'No end date';
+
+  @override
+  String get couponAllRiders => 'All riders';
+
+  @override
+  String get couponTapToCopy => 'Tap to copy';
+
+  @override
+  String couponAutoPill(String code, String amount) {
+    return '$code · Auto-applied (-$amount)';
+  }
+
+  @override
+  String get couponChange => 'Change';
+
+  @override
+  String couponTicketGet(String offer) {
+    return 'Get $offer';
+  }
+
+  @override
+  String get couponTicketDetails => 'Coupon details';
+
+  @override
+  String get couponsAutoNote =>
+      'Best eligible coupon auto-applies when you book';
+
+  @override
+  String couponsAvailable(int count) {
+    return 'Available coupons ($count)';
+  }
+
+  @override
+  String couponValidTill(String date) {
+    return 'Valid till $date';
+  }
+
+  @override
+  String get couponsTermsNote => 'All terms & conditions apply';
+
+  @override
+  String couponOff(String amount) {
+    return '$amount off';
+  }
+
+  @override
+  String couponAppliedAuto(String code, String amount) {
+    return '$code · Auto-applied · Saving $amount';
+  }
+
+  @override
+  String couponAppliedManual(String code, String amount) {
+    return '$code · Saving $amount';
+  }
+
+  @override
+  String get couponRemoveShort => 'Remove';
 }

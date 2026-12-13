@@ -34,6 +34,8 @@ dependencies:
   firebase_crashlytics: ^5.4.1
   lucide_icons_flutter: ^4.0.3
   flutter_svg: ^2.5.0
+  flutter_animate: ^4.5.2
+  rive: ^0.14.11
 
 dev_dependencies:
   flutter_test:
@@ -50,6 +52,8 @@ flutter:
     - assets/images/login_vehicles.svg
     - assets/icons/vehicles/
     - assets/map_styles/
+    - assets/rive/
+    - assets/images/student_perks/
   fonts:
     - family: PlusJakartaSans
       fonts:

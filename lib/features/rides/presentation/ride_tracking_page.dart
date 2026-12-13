@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:customer/core/widgets/rive_hero.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/errors/app_failure.dart';
 import 'package:customer/core/layout/responsive.dart';
+import 'package:customer/core/motion/prila_motion.dart';
+import 'package:customer/core/motion/prila_tactile.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/empty_error_states.dart';
 import 'package:customer/core/widgets/flip_card.dart';
@@ -13,6 +16,9 @@ import 'package:customer/core/widgets/pilot_info_card.dart';
 import 'package:customer/core/widgets/prila_button.dart';
 import 'package:customer/features/booking/application/booking_draft.dart';
 import 'package:customer/features/places/domain/place.dart';
+import 'package:customer/features/places/domain/place_display.dart';
+import 'package:customer/core/widgets/searching_widgets.dart';
+import 'package:customer/core/widgets/service_icon.dart';
 import 'package:customer/features/rides/domain/fare_boost.dart';
 import 'package:customer/features/push/data/devices_repository.dart';
 import 'package:customer/features/rides/application/ride_session.dart';
@@ -101,6 +107,7 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
             context,
             rideId: widget.rideId,
             feePaise: (ride?['cancelFeePaise'] as num?)?.toInt() ?? 0,
+            shakthi: ride?['shakthiRequested'] == true,
             // The pilot's number is never sent to the rider app today, so the button only shows if the API adds one.
             onCallCaptain: phone.isEmpty
                 ? null
@@ -247,12 +254,49 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
     }
   }
 
+  /// One medium haptic when the Captain arrives and when the trip completes. Only for a change we watched
+  /// happen (same ride, live status before), never when opening a ride that is already arrived / finished.
+  void _buzzOnMilestone(
+    Map<String, dynamic>? before,
+    Map<String, dynamic>? now,
+  ) {
+    final from = before?['status'] as String?;
+    final to = now?['status'] as String?;
+    if (from == null || to == null || from == to || before?['id'] != now?['id'])
+      return;
+    if (kTerminalRideStatuses.contains(from)) return;
+    if (to == 'pilot_arrived' || to == 'completed' || to == 'paid')
+      HapticFeedback.mediumImpact();
+  }
+
+  /// Sheet content groups that morph into each other. Assigned → on the way is one group, so the
+  /// panel does not flash for every small status step.
+  static String? _serviceName(AppLocalizations l10n, Object? type) =>
+      switch (type) {
+        'bike' => l10n.vehicleBike,
+        'auto' => l10n.vehicleAuto,
+        'parcel' => l10n.vehicleParcel,
+        'logistics' => l10n.vehicleLogistics,
+        _ => null,
+      };
+
+  static String _phase(String? status, bool searching) {
+    if (searching) return 'searching';
+    return switch (status) {
+      'pilot_assigned' || 'pilot_arriving' => 'assigned',
+      'pilot_arrived' => 'arrived',
+      'in_progress' => 'trip',
+      _ => status ?? 'none',
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final async = ref.watch(rideSessionProvider);
-    ref.listen(rideSessionProvider, (_, next) {
+    ref.listen(rideSessionProvider, (prev, next) {
       final r = next.valueOrNull;
+      _buzzOnMilestone(prev?.valueOrNull, r);
       if (r != null &&
           r['status'] == 'no_pilot_found' &&
           r['shakti'] == true &&
@@ -268,6 +312,9 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
     final ride = async.valueOrNull;
     final status = ride?['status'] as String?;
     final otp = ride?['startOtp'] as String?;
+    final perRideOtp =
+        ref.watch(bootstrapProvider).valueOrNull?.differentRideOtpPerRide ??
+        false;
     final fare = (ride?['fare'] as Map?)?.cast<String, dynamic>();
     final terminal = const {
       'completed',
@@ -306,11 +353,16 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
             },
           )
         : null;
-    final closeButton = _FloatingCircleButton(
-      tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
-      icon: LucideIcons.x,
-      onPressed: () => _leave(ride),
-    );
+    // Leaving keeps the ride running (Home resumes it), so this is a back arrow, never an X that looks like
+    // "cancel". While searching it is hidden: the sheet's Cancel ride is the one place to quit, and system
+    // Back still asks Keep searching / Cancel ride.
+    final closeButton = isSearching
+        ? null
+        : _FloatingCircleButton(
+            tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+            icon: LucideIcons.arrowLeft,
+            onPressed: () => _leave(ride),
+          );
 
     // Back = same as the X: while searching it asks Keep searching / Cancel ride; otherwise it leaves
     // the screen and the ride keeps running (Home resumes it). Never exits the app when opened with go().
@@ -320,6 +372,8 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
         if (!didPop) _leave(ride);
       },
       child: Scaffold(
+        // Cancel-reason sheet keyboard must not resize the live map every frame.
+        resizeToAvoidBottomInset: false,
         body: Stack(
           children: [
             Positioned.fill(
@@ -360,6 +414,10 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
                         : null,
                     reassigned: reassigned,
                     otp: otp,
+                    otpLabel: perRideOtp
+                        ? l10n.rideOtpLabel
+                        : l10n.ridePinLabel,
+                    otpCaption: perRideOtp ? null : l10n.ridePinCaption,
                     fare: fare,
                     fareText: fareText,
                     payAt: payAt,
@@ -367,16 +425,23 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
                     pilot: (pilot != null && !isSearching && !terminal)
                         ? pilot
                         : null,
-                    pickup: stripPlusCode(
+                    pickup: PlaceDisplay.title(
                       (ride?['pickup'] as Map?)?['name']?.toString() ?? '—',
                     ),
-                    drop: stripPlusCode(
+                    drop: PlaceDisplay.title(
                       (ride?['drop'] as Map?)?['name']?.toString() ?? '—',
                     ),
+                    serviceType: ride?['serviceType']?.toString(),
+                    serviceName: _serviceName(l10n, ride?['serviceType']),
+                    paymentMethod: ride?['paymentMethod']?.toString(),
                     actions: [
                       if (canCancel)
                         PrilaButton(
-                          kind: PrilaButtonKind.destructive,
+                          // Searching: a quiet outlined button so the focus stays on matching. Still one tap.
+                          kind: isSearching
+                              ? PrilaButtonKind.secondary
+                              : PrilaButtonKind.destructive,
+                          minHeight: isSearching ? 46 : 54,
                           label: l10n.cancelRide,
                           onPressed: _busy ? null : () => _cancel(ride),
                         ),
@@ -415,11 +480,12 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
                                   topInset: topPad + 56,
                                 ),
                               ),
-                              Positioned(
-                                left: 12,
-                                top: topPad + 8,
-                                child: closeButton,
-                              ),
+                              if (closeButton != null)
+                                Positioned(
+                                  left: 12,
+                                  top: topPad + 8,
+                                  child: closeButton,
+                                ),
                               if (shareButton != null)
                                 Positioned(
                                   right: 12,
@@ -454,7 +520,12 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
                           ),
                         ),
                       ),
-                      Positioned(left: 12, top: topPad + 8, child: closeButton),
+                      if (closeButton != null)
+                        Positioned(
+                          left: 12,
+                          top: topPad + 8,
+                          child: closeButton,
+                        ),
                       if (shareButton != null)
                         Positioned(
                           right: 12,
@@ -467,7 +538,10 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
                         bottom: 0,
                         child: _FloatingSheet(
                           maxHeight: size.height * 0.62,
-                          child: panel,
+                          child: _PhaseSwitcher(
+                            phase: _phase(status, isSearching),
+                            child: panel,
+                          ),
                         ),
                       ),
                     ],
@@ -574,24 +648,53 @@ class _FloatingSheet extends StatelessWidget {
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: maxHeight),
           child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const SizedBox(height: 10),
-                Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: c.borderStrong,
-                    borderRadius: BorderRadius.circular(2),
+            // Height follows the content smoothly when the ride moves to the next state.
+            child: AnimatedSize(
+              duration: PrilaMotion.normal,
+              curve: PrilaMotion.curve,
+              alignment: Alignment.topCenter,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 10),
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: c.borderStrong,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
-                ),
-                child,
-              ],
+                  child,
+                ],
+              ),
             ),
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Cross-fades the ride panel when the ride moves to a new phase (searching → assigned → arrived → trip).
+/// Fast (180 ms), fade only. The incoming panel sits on top and is tappable at once, so Cancel / SOS never wait.
+class _PhaseSwitcher extends StatelessWidget {
+  const _PhaseSwitcher({required this.phase, required this.child});
+  final String phase;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (PrilaMotion.reduced(context)) return child;
+    return AnimatedSwitcher(
+      duration: PrilaMotion.fast,
+      switchInCurve: PrilaMotion.curve,
+      switchOutCurve: PrilaMotion.curve,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.topCenter,
+        children: [...previous, ?current],
+      ),
+      child: KeyedSubtree(key: ValueKey(phase), child: child),
     );
   }
 }
@@ -605,6 +708,8 @@ class RidePanel extends StatelessWidget {
     required this.isSearching,
     required this.reassigned,
     required this.otp,
+    this.otpLabel,
+    this.otpCaption,
     required this.fare,
     required this.fareText,
     required this.payAt,
@@ -615,7 +720,15 @@ class RidePanel extends StatelessWidget {
     required this.actions,
     this.message,
     this.boostBar,
+    this.serviceType,
+    this.serviceName,
+    this.paymentMethod,
   });
+
+  /// Booked service (icon + name pill on the searching header) and how the rider pays.
+  final String? serviceType;
+  final String? serviceName;
+  final String? paymentMethod;
 
   final String statusLabel;
   final String? etaText;
@@ -628,6 +741,10 @@ class RidePanel extends StatelessWidget {
   final Widget? boostBar;
   final bool reassigned;
   final String? otp;
+
+  /// "Ride PIN" / "Ride OTP" (admin mode). Null → the generic share-OTP sentence.
+  final String? otpLabel;
+  final String? otpCaption;
   final Map<String, dynamic>? fare;
   final String fareText;
   final PayAt? payAt;
@@ -676,12 +793,46 @@ class RidePanel extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
-                child: Semantics(
-                  header: true,
-                  liveRegion: true,
-                  child: Text(statusLabel, style: text.titleLarge),
-                ),
+                child: isSearching
+                    ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Semantics(
+                            header: true,
+                            liveRegion: true,
+                            child: Text(
+                              l10n.findingYourPilot,
+                              style: text.titleLarge,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          RotatingStatusText(
+                            messages: [
+                              l10n.searchStatusContacting,
+                              l10n.searchStatusClosest,
+                              l10n.searchStatusAlmost,
+                            ],
+                            style: text.bodyMedium?.copyWith(
+                              color: c.textSecondary,
+                            ),
+                          ),
+                        ],
+                      )
+                    : Semantics(
+                        header: true,
+                        liveRegion: true,
+                        child: Text(statusLabel, style: text.titleLarge),
+                      ),
               ),
+              if (isSearching && serviceType != null && serviceName != null)
+                Padding(
+                  padding: const EdgeInsets.only(left: PrilaSpace.sm),
+                  child: _ServicePill(
+                    icon: serviceIcon(serviceType!),
+                    label: serviceName!,
+                    tint: c.serviceTint(serviceType!),
+                  ),
+                ),
               if (etaText != null)
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -692,9 +843,16 @@ class RidePanel extends StatelessWidget {
                     color: c.brandDark,
                     borderRadius: BorderRadius.circular(PrilaRadius.pill),
                   ),
-                  child: Text(
-                    etaText!,
-                    style: text.titleSmall?.copyWith(color: c.textOnDark),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const PrilaPulseDot(size: 6), // live ETA
+                      const SizedBox(width: 2),
+                      Text(
+                        etaText!,
+                        style: text.titleSmall?.copyWith(color: c.textOnDark),
+                      ),
+                    ],
                   ),
                 ),
             ],
@@ -711,29 +869,15 @@ class RidePanel extends StatelessWidget {
             boostBar!,
           ],
           if (isSearching) ...[
-            const SizedBox(height: PrilaSpace.sm),
-            Text(
-              l10n.searchingPilots,
-              style: text.bodyMedium?.copyWith(color: c.textSecondary),
+            // assets/rive/searching.riv (optional hero). Nothing shows if it is missing; the bar below stays.
+            const RiveHero(
+              asset: 'assets/rive/searching.riv',
+              fallback: SizedBox.shrink(),
+              loadedHeight: 96,
             ),
             const SizedBox(height: PrilaSpace.md),
-            // Isolated repaint: this bar animates forever, the rest of the sheet must not repaint with it.
-            // Reduced motion (system "remove animations"): show a static bar instead of the endless sweep.
-            ExcludeSemantics(
-              child: RepaintBoundary(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: MediaQuery.disableAnimationsOf(context)
-                        ? 0.35
-                        : null,
-                    minHeight: 4,
-                    color: c.brandAccent,
-                    backgroundColor: c.borderDefault,
-                  ),
-                ),
-              ),
-            ),
+            // Isolated repaint inside; static under reduce-motion.
+            const PrilaSweepBar(),
           ],
           if (pilot != null) ...[
             const SizedBox(height: PrilaSpace.md),
@@ -741,7 +885,12 @@ class RidePanel extends StatelessWidget {
           ],
           if (hasOtp) ...[
             const SizedBox(height: PrilaSpace.md),
-            _OtpFlipCard(otp: otp!, pilot: pilot, otpLabel: l10n.shareOtp),
+            _OtpFlipCard(
+              otp: otp!,
+              pilot: pilot,
+              otpLabel: otpLabel ?? l10n.shareOtp,
+              otpCaption: otpCaption,
+            ),
           ],
           const SizedBox(height: PrilaSpace.md),
           // Route + fare share one flat card so the sheet stays short.
@@ -771,37 +920,70 @@ class RidePanel extends StatelessWidget {
                     ),
                     child: Divider(height: 1, color: c.borderDefault),
                   ),
-                  Semantics(
-                    container: true,
-                    label: payAt == null
-                        ? '${l10n.fare}: $fareText'
-                        : (payAt == PayAt.pickup
-                              ? l10n.payAtPickupLine(fareText)
-                              : l10n.payAtDropLine(fareText)),
-                    excludeSemantics: true,
-                    child: Row(
-                      children: [
-                        Icon(
-                          LucideIcons.banknote,
-                          size: 20,
-                          color: c.pickupGreen,
-                        ),
-                        const SizedBox(width: PrilaSpace.sm),
-                        Expanded(
-                          child: Text(
-                            payAt == null
-                                ? l10n.fare
-                                : (payAt == PayAt.pickup
-                                      ? l10n.payAtPickupLine(fareText)
-                                      : l10n.payAtDropLine(fareText)),
-                            style: text.bodyMedium,
+                  if (isSearching && payAt == null)
+                    Semantics(
+                      container: true,
+                      label: '${l10n.estimatedFare}: $fareText',
+                      excludeSemantics: true,
+                      child: Row(
+                        children: [
+                          _PayBadge(upi: paymentMethod == 'upi'),
+                          const SizedBox(width: PrilaSpace.sm),
+                          Expanded(
+                            child: Text(
+                              l10n.estimatedFare,
+                              style: text.bodyMedium?.copyWith(
+                                color: c.textSecondary,
+                              ),
+                            ),
                           ),
-                        ),
-                        if (payAt == null)
-                          Text(fareText, style: text.titleLarge),
-                      ],
+                          PrilaAnimatedAmount(
+                            paise: (fare!['totalPaise'] as num?)?.toInt() ?? 0,
+                            format: inrExact,
+                            style: text.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    Semantics(
+                      container: true,
+                      label: payAt == null
+                          ? '${l10n.fare}: $fareText'
+                          : (payAt == PayAt.pickup
+                                ? l10n.payAtPickupLine(fareText)
+                                : l10n.payAtDropLine(fareText)),
+                      excludeSemantics: true,
+                      child: Row(
+                        children: [
+                          Icon(
+                            LucideIcons.banknote,
+                            size: 20,
+                            color: c.pickupGreen,
+                          ),
+                          const SizedBox(width: PrilaSpace.sm),
+                          Expanded(
+                            child: Text(
+                              payAt == null
+                                  ? l10n.fare
+                                  : (payAt == PayAt.pickup
+                                        ? l10n.payAtPickupLine(fareText)
+                                        : l10n.payAtDropLine(fareText)),
+                              style: text.bodyMedium,
+                            ),
+                          ),
+                          if (payAt == null)
+                            PrilaAnimatedAmount(
+                              paise:
+                                  (fare!['totalPaise'] as num?)?.toInt() ?? 0,
+                              format: inrExact,
+                              style: text.titleLarge,
+                            ),
+                        ],
+                      ),
                     ),
-                  ),
                 ],
                 if (shakti) ...[
                   const SizedBox(height: PrilaSpace.sm),
@@ -918,10 +1100,12 @@ class _OtpFlipCard extends StatefulWidget {
     required this.otp,
     required this.pilot,
     required this.otpLabel,
+    this.otpCaption,
   });
   final String otp;
   final Map<String, dynamic>? pilot;
   final String otpLabel;
+  final String? otpCaption;
 
   @override
   State<_OtpFlipCard> createState() => _OtpFlipCardState();
@@ -1019,7 +1203,95 @@ class _OtpFlipCardState extends State<_OtpFlipCard> {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: canFlip ? () => setState(() => _flipped = !_flipped) : null,
-        child: FlipCard(front: front, back: back, flipped: _flipped),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FlipCard(front: front, back: back, flipped: _flipped),
+            if (widget.otpCaption != null && !_flipped)
+              Padding(
+                padding: const EdgeInsets.only(
+                  top: PrilaSpace.xs,
+                  left: PrilaSpace.xs,
+                ),
+                child: Text(
+                  widget.otpCaption!,
+                  style: text.labelSmall?.copyWith(color: c.textMuted),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Cash / UPI badge next to "Estimated fare".
+class _PayBadge extends StatelessWidget {
+  const _PayBadge({required this.upi});
+  final bool upi;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final c = context.prilaColors;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: c.bgSecondary,
+        borderRadius: BorderRadius.circular(PrilaRadius.pill),
+        border: Border.all(color: c.borderDefault),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            upi ? LucideIcons.smartphone : LucideIcons.banknote,
+            size: 14,
+            color: upi ? c.textPrimary : c.pickupGreen,
+          ),
+          const SizedBox(width: 5),
+          Text(
+            upi ? l10n.payUpi : l10n.cash,
+            style: Theme.of(context).textTheme.labelMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Booked service (vehicle icon + name) in a tinted pill.
+class _ServicePill extends StatelessWidget {
+  const _ServicePill({
+    required this.icon,
+    required this.label,
+    required this.tint,
+  });
+  final IconData icon;
+  final String label;
+  final ({Color fill, Color border, Color icon}) tint;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: tint.fill,
+        borderRadius: BorderRadius.circular(PrilaRadius.pill),
+        border: Border.all(color: tint.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18, color: tint.icon),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelLarge
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ],
       ),
     );
   }

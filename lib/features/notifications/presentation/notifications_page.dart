@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:customer/core/motion/prila_motion.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/empty_error_states.dart';
 import 'package:customer/features/notifications/application/notification_inbox.dart';
@@ -170,11 +171,11 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
                     children: [
                       if (today.isNotEmpty) ...[
                         _SectionLabel(l10n.groupToday),
-                        for (final n in today) _NotificationTile(n: n, onTap: () => _open(n)),
+                        for (final (i, n) in today.indexed) _NotificationTile(n: n, onTap: () => _open(n)).prilaEnter(context, index: i),
                       ],
                       if (earlier.isNotEmpty) ...[
                         _SectionLabel(l10n.groupEarlier),
-                        for (final n in earlier) _NotificationTile(n: n, onTap: () => _open(n)),
+                        for (final (i, n) in earlier.indexed) _NotificationTile(n: n, onTap: () => _open(n)).prilaEnter(context, index: i + today.length),
                       ],
                     ],
                   ),

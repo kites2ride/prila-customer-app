@@ -7,6 +7,16 @@ import 'package:customer/features/rides/data/ride_repository.dart';
 /// "Reconnecting…" banner; the next successful poll clears it. The last known ride stays on screen.
 final rideReconnectingProvider = StateProvider<bool>((ref) => false);
 
+/// Ride statuses after which nothing more happens: polling stops and Home must not show an "Active ride".
+const kTerminalRideStatuses = {
+  'completed',
+  'paid',
+  'cancelled_by_rider',
+  'cancelled_by_pilot',
+  'cancelled_by_system',
+  'no_pilot_found',
+};
+
 /// Facade: REST is source of truth; polling keeps UI in sync (socket optional later).
 final rideSessionProvider =
     StateNotifierProvider<
@@ -33,6 +43,19 @@ class RideSessionController
     }
   }
 
+  /// App back from background: pick up a ride cancelled / completed (or started) while we were away.
+  /// A ride we already hold is re-read by id, so the tracking screen shows its final state (rate, cancelled…)
+  /// instead of vanishing; with nothing held, ask the server for the rider's active ride.
+  Future<void> resync() async {
+    final cur = state.valueOrNull;
+    if (cur == null) return refreshActive();
+    final status = cur['status'] as String?;
+    if (status == null || kTerminalRideStatuses.contains(status)) return; // already final; the screen owns it
+    final id = cur['id'] as String?;
+    if (id == null) return refreshActive();
+    await watch(id);
+  }
+
   /// Bumped on every watch(); a poll tick from an older watch (e.g. a previous, already
   /// cancelled ride) must never write state or keep a timer alive.
   int _watchGen = 0;
@@ -51,15 +74,7 @@ class RideSessionController
         state = AsyncValue.data(ride);
         _ref.read(rideReconnectingProvider.notifier).state = false;
         final status = ride['status'] as String?;
-        if (status == null ||
-            const {
-              'completed',
-              'paid',
-              'cancelled_by_rider',
-              'cancelled_by_pilot',
-              'cancelled_by_system',
-              'no_pilot_found',
-            }.contains(status)) {
+        if (status == null || kTerminalRideStatuses.contains(status)) {
           _poll?.cancel();
         }
       } catch (_) {

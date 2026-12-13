@@ -31,6 +31,7 @@ class PrilaMap extends ConsumerStatefulWidget {
     this.initialZoom = 15,
     this.markers = const {},
     this.polylines = const {},
+    this.circles = const {},
     this.padding = EdgeInsets.zero,
     this.myLocationEnabled = false,
     this.gesturesEnabled = true,
@@ -45,6 +46,9 @@ class PrilaMap extends ConsumerStatefulWidget {
   final double initialZoom;
   final Set<Marker> markers;
   final Set<Polyline> polylines;
+
+  /// Flat shapes on the map (for example the pickup pulse ring).
+  final Set<Circle> circles;
   final EdgeInsets padding;
   final bool myLocationEnabled;
   final bool gesturesEnabled;
@@ -119,6 +123,7 @@ class _PrilaMapState extends ConsumerState<PrilaMap> {
           style: styles == null ? null : (dark ? styles.dark : styles.light),
           markers: widget.markers,
           polylines: widget.polylines,
+          circles: widget.circles,
           padding: widget.padding,
           myLocationEnabled: widget.myLocationEnabled,
           liteModeEnabled: widget.lite && !kIsWeb && Platform.isAndroid,

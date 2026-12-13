@@ -1,4 +1,5 @@
 import 'package:dio/dio.dart';
+import 'package:customer/features/coupons/application/seen_coupons.dart';
 import 'package:customer/features/push/topic_subscription.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -41,7 +42,9 @@ class AuthRepository {
       await _store.write(SecureStore.accessTokenKey, data['accessToken'] as String);
       await _store.write(SecureStore.refreshTokenKey, data['refreshToken'] as String);
       await _store.write(SecureStore.phoneKey, phone);
-      return data['isNewUser'] == true;
+      // A new login is incomplete until the server says otherwise.
+      await _store.write(SecureStore.profileCompletedKey, data['profileCompleted'] == true ? '1' : '0');
+      return data['isNewUser'] == true || data['profileCompleted'] != true;
     } catch (e) {
       throw mapDioError(e);
     }
@@ -65,6 +68,7 @@ class AuthRepository {
     // Stop city pushes for whoever signs in next on this phone (non-fatal, never blocks logout).
     await TopicSubscription(_store).clear();
     await _store.clearSession();
+    await SeenCouponsStore.clear(); // the next rider on this phone starts with nothing seen
   }
 }
 

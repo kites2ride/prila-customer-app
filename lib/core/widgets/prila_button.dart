@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:customer/core/motion/prila_tactile.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 
 enum PrilaButtonKind {
@@ -60,7 +61,9 @@ class PrilaButton extends StatelessWidget {
       enabled: enabled,
       label: label,
       excludeSemantics: true,
-      child: Material(
+      child: PrilaPressScale(
+        enabled: enabled,
+        child: Material(
         color: bg,
         borderRadius: BorderRadius.circular(
           pill ? PrilaRadius.pill : PrilaRadius.button,
@@ -128,6 +131,7 @@ class PrilaButton extends StatelessWidget {
               ),
             ),
           ),
+        ),
         ),
       ),
     );

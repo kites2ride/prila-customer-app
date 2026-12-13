@@ -12,10 +12,17 @@ class MapMarkerIcons {
     required this.pickup,
     required this.drop,
     required this.pilot,
+    required this.pickupDot,
+    required this.dropSquare,
   });
   final BitmapDescriptor pickup;
   final BitmapDescriptor drop;
   final BitmapDescriptor pilot;
+
+  /// Flat, compact markers for the live ride map. Anchor both at (0.5, 0.5): the pickup dot sits exactly
+  /// at the centre of the radar pulse ring.
+  final BitmapDescriptor pickupDot;
+  final BitmapDescriptor dropSquare;
 
   static Future<MapMarkerIcons> build({
     required double dpr,
@@ -27,12 +34,55 @@ class MapMarkerIcons {
       _pin(dpr, pickupColor),
       _pin(dpr, dropColor),
       _pilotArrow(dpr, pilotColor),
+      _dot(dpr, pickupColor),
+      _square(dpr, dropColor),
     ]);
     return MapMarkerIcons(
       pickup: results[0],
       drop: results[1],
       pilot: results[2],
+      pickupDot: results[3],
+      dropSquare: results[4],
     );
+  }
+
+  /// Flat circle: white ring, solid colour core, no shadow. 24×24 logical px.
+  static Future<BitmapDescriptor> _dot(double dpr, Color color) async {
+    const s = 24.0;
+    final rec = ui.PictureRecorder();
+    final c = Canvas(rec)..scale(dpr);
+    c.drawCircle(const Offset(s / 2, s / 2), 11, Paint()..color = Colors.white);
+    c.drawCircle(const Offset(s / 2, s / 2), 8, Paint()..color = color);
+    return _toDescriptor(rec, s, s, dpr);
+  }
+
+  /// Flat rounded square (drop): white ring, solid colour core, small white centre. 26×26 logical px.
+  static Future<BitmapDescriptor> _square(double dpr, Color color) async {
+    const s = 26.0;
+    final rec = ui.PictureRecorder();
+    final c = Canvas(rec)..scale(dpr);
+    c.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(1, 1, s - 2, s - 2),
+        const Radius.circular(7),
+      ),
+      Paint()..color = Colors.white,
+    );
+    c.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(4, 4, s - 8, s - 8),
+        const Radius.circular(5),
+      ),
+      Paint()..color = color,
+    );
+    c.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(10, 10, s - 20, s - 20),
+        const Radius.circular(2),
+      ),
+      Paint()..color = Colors.white,
+    );
+    return _toDescriptor(rec, s, s, dpr);
   }
 
   /// Teardrop pin, 36×46 logical px, anchor at the tip.

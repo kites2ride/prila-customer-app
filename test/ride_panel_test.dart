@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:customer/core/widgets/searching_widgets.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/features/rides/presentation/ride_tracking_page.dart';
 import 'package:customer/l10n/app_localizations.dart';
@@ -103,10 +104,15 @@ void main() {
       ),
     );
     await t.pump();
-    final bar = t.widget<LinearProgressIndicator>(
-      find.byType(LinearProgressIndicator),
+    expect(find.byType(PrilaSweepBar), findsOneWidget);
+    // Static: no AnimatedBuilder driving the bar under reduce-motion.
+    expect(
+      find.descendant(
+        of: find.byType(PrilaSweepBar),
+        matching: find.byType(AnimatedBuilder),
+      ),
+      findsNothing,
     );
-    expect(bar.value, isNotNull);
     // pumpAndSettle would time out if something kept animating.
     await t.pumpAndSettle();
   });

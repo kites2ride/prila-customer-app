@@ -1,10 +1,18 @@
+import 'dart:async';
 import 'dart:math';
+
+import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:customer/core/motion/prila_tactile.dart';
+
+import 'package:customer/core/motion/prila_motion.dart';
 import 'package:customer/features/rides/domain/trip_format.dart';
 
 import 'package:flutter/material.dart';
 import 'package:customer/features/profile/data/account_profile.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:go_router/go_router.dart';
+import 'package:customer/core/storage/secure_store.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:customer/features/rides/domain/ride_view.dart';
@@ -28,6 +36,11 @@ import 'package:customer/core/widgets/prila_map.dart';
 import 'package:customer/features/booking/application/booking_draft.dart';
 import 'package:customer/features/booking/domain/fare_reasons.dart';
 import 'package:customer/features/home/application/current_area.dart';
+import 'package:customer/features/booking/presentation/coupon_sheet.dart';
+import 'package:customer/features/coupons/application/coupon_providers.dart';
+import 'package:customer/features/coupons/application/trip_coupon.dart';
+import 'package:customer/features/coupons/data/coupon_repository.dart';
+import 'package:customer/features/coupons/domain/coupon_messages.dart';
 import 'package:customer/features/places/data/places_repository.dart';
 import 'package:customer/features/places/domain/place.dart';
 import 'package:customer/features/rides/application/ride_session.dart';
@@ -35,15 +48,18 @@ import 'package:customer/features/rides/application/nearby_pilots_poller.dart';
 import 'package:customer/features/rides/data/nearby_pilots_repository.dart';
 import 'package:customer/features/rides/data/ride_repository.dart';
 import 'package:customer/features/wallet/application/wallet_prefs.dart';
-import 'package:customer/features/wallet/data/wallet_repository.dart';
-import 'package:customer/features/wallet/domain/wallet_summary.dart';
 import 'package:customer/l10n/app_localizations.dart';
+import 'package:customer/core/widgets/location_status_banner.dart';
 
 /// quote_ready: route on the map + a server fare for EVERY service + one "Book" button.
 /// Fares and route always come from the server (never computed in the app): one estimate per
 /// service is requested in parallel, the backend caches the route so Google is not called per row.
 class ConfirmRidePage extends ConsumerStatefulWidget {
-  const ConfirmRidePage({super.key, this.fromRecent = false, this.initialEstimate});
+  const ConfirmRidePage({
+    super.key,
+    this.fromRecent = false,
+    this.initialEstimate,
+  });
 
   /// Estimate already fetched by Search for the selected service (skips that one re-request).
   final Map<String, dynamic>? initialEstimate;
@@ -87,11 +103,50 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
   GoogleMapController? _map;
   final _quotes = <String, _QuoteState>{}; // by service type
   var _booking = false;
+
+  /// A Prila Shakthi row is the chosen option for the selected service (bike / auto).
   var _shakti = false;
+
+  /// Server's `shakthiAvailability` (a woman rider in a Shakthi city): is any women pilot online per vehicle?
+  Map<String, bool> _shakthiAvail = const {};
+  static const _disclaimerKey = 'shakthi_disclaimer_seen';
   var _payAt = PayAt.parcelDefault;
-  final _couponCtrl = TextEditingController();
   var _req = 0;
-  String? _seedType; // service whose quote came from Search; skipped once by _estimate
+
+  // ── Coupons (admin-managed; every number comes from the server) ──
+  /// The code the server accepted, and the trip facts ([_couponFor]) it was accepted for. It only counts as
+  /// applied while those still match the quote on screen.
+  CouponQuote? _coupon;
+  String? _couponFor;
+
+  /// A code saved in Wallet: validated once, as soon as a quote is ready.
+  String? _pendingCode;
+
+  /// Brief inline reason shown after a coupon was dropped on its own.
+  String? _couponNote;
+  Timer? _noteTimer;
+
+  /// The coupon in effect was picked by the app (best saving), not by the rider.
+  var _couponAuto = false;
+
+  /// The rider removed the auto-applied coupon: leave it off for this quote (until the route / service / fare
+  /// changes) or until they pick one.
+  var _autoOff = false;
+  String? _routeKey;
+
+  /// Codes the server refused for the trip on screen / when booking: never auto-applied again here.
+  final _autoSkip = <String>{};
+  final _autoBad = <String>{};
+
+  /// Offers for the trip on screen (`GET /coupons/available`).
+  List<CouponOffer> _offers = const [];
+
+  /// Trip facts the offers / coupon were last checked against ("type|payment|shakthi|farePaise").
+  String? _couponCtx;
+  var _couponReq = 0;
+  var _offersReq = 0;
+  String?
+  _seedType; // service whose quote came from Search; skipped once by _estimate
 
   /// Idle vehicles of the selected service around the pickup (never other services').
   late final AnimatedVehicleMarkerController _vehicles =
@@ -115,13 +170,26 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
   );
   var _iconsReady = false;
 
+  void _readShakthiAvailability(Map<String, dynamic> quote) {
+    final a = quote['shakthiAvailability'];
+    if (a is Map) {
+      _shakthiAvail = {
+        for (final e in a.entries) e.key.toString(): e.value == true,
+      };
+    } else {
+      // The server only sends this when Shakthi is on for the pickup city and the rider is allowed.
+      _shakthiAvail = const {};
+      _shakti = false;
+    }
+  }
+
   _QuoteState _stateOf(String type) => _quotes[type] ?? const _Loading();
 
   @override
   void initState() {
     super.initState();
-    // A promo code saved in Wallet is pre-filled; the server validates it with the estimate.
-    _couponCtrl.text = ref.read(pendingCouponProvider) ?? '';
+    // A code saved in Wallet is validated once when the first quote is ready (never at estimate time).
+    _pendingCode = ref.read(pendingCouponProvider);
     // Shakti is per ride and OFF unless the rider just tapped "Try Shakti Again".
     _shakti = ref.read(shaktiRequestProvider);
     ref.read(shaktiRequestProvider.notifier).state = false;
@@ -129,6 +197,8 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
     if (seed != null) {
       _seedType = ref.read(bookingDraftProvider).serviceType;
       _quotes[_seedType!] = _Ready(seed);
+      _readShakthiAvailability(seed);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _syncCoupon());
     }
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       // A stale phone may still list a service ops just hid: refresh first, then price what's left.
@@ -141,6 +211,46 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
       if (!mounted || !_reconcileServices()) return;
       _estimate();
     });
+    // Admin can flip Prila Shakthi for the city while this screen is open: re-read availability quietly
+    // (no loading flicker, quotes untouched) so the switch appears / disappears without leaving the screen.
+    _shakthiPoll = Timer.periodic(
+      const Duration(seconds: 10),
+      (_) => _pollShakthiAvailability(),
+    );
+  }
+
+  Timer? _shakthiPoll;
+  var _shakthiPolling = false;
+
+  Future<void> _pollShakthiAvailability() async {
+    final d = ref.read(bookingDraftProvider);
+    if (_shakthiPolling || _booking || !d.routeReady) return;
+    if (d.serviceType != 'bike' && d.serviceType != 'auto') return;
+    _shakthiPolling = true;
+    try {
+      final q = await ref
+          .read(rideRepositoryProvider)
+          .estimate(
+            serviceType: d.serviceType,
+            pickupLat: d.pickup!.lat,
+            pickupLng: d.pickup!.lng,
+            pickupName: d.pickup!.name,
+            pickupAddress: d.pickup!.address,
+            dropLat: d.drop!.lat,
+            dropLng: d.drop!.lng,
+            dropName: d.drop!.name,
+            dropAddress: d.drop!.address,
+            shakthi: false,
+          );
+      if (!mounted) return;
+      final had = _shakthiAvail.isNotEmpty;
+      setState(() => _readShakthiAvailability(q));
+      if (had != _shakthiAvail.isNotEmpty) _fit();
+    } catch (_) {
+      // Quiet: the next tick retries.
+    } finally {
+      _shakthiPolling = false;
+    }
   }
 
   /// Keeps the picker honest when ops hide / "Coming Soon" a service: the selection moves to one
@@ -151,14 +261,18 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
     final rows = _services(d);
     if (rows.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(AppLocalizations.of(context).servicesUnavailable)),
+        SnackBar(
+          content: Text(AppLocalizations.of(context).servicesUnavailable),
+        ),
       );
       if (context.canPop()) context.pop();
       return false;
     }
     if (!rows.any((s) => s.type == d.serviceType)) {
       final first = rows.first;
-      ref.read(bookingDraftProvider.notifier).setService(first.type, first.name);
+      ref
+          .read(bookingDraftProvider.notifier)
+          .setService(first.type, first.name);
       _syncNearby(serviceChanged: true);
     }
     return true;
@@ -186,9 +300,10 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
 
   @override
   void dispose() {
+    _shakthiPoll?.cancel();
     _nearby.stop();
     _vehicles.dispose();
-    _couponCtrl.dispose();
+    _noteTimer?.cancel();
     super.dispose();
   }
 
@@ -226,7 +341,10 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
     }
     // Only services riders can book right now: hidden and Coming Soon ones are not offered.
     return [
-      for (final s in applyServiceConfig(list, ref.read(serviceConfigProvider).services))
+      for (final s in applyServiceConfig(
+        list,
+        ref.read(serviceConfigProvider).services,
+      ))
         if (!s.comingSoon) s.tile,
     ];
   }
@@ -262,9 +380,6 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
         _quotes[t] = const _Loading();
       }
     });
-    final coupon = _couponCtrl.text.trim().isEmpty
-        ? null
-        : _couponCtrl.text.trim();
     await Future.wait(
       types.map((t) async {
         try {
@@ -280,11 +395,13 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
                 dropLng: d.drop!.lng,
                 dropName: d.drop!.name,
                 dropAddress: d.drop!.address,
-                couponCode: coupon,
-                shakti: _shakti,
+                // Only the selected service can be a Shakthi quote; the fare is identical either way.
+                shakthi: _shakti && t == d.serviceType,
               );
           if (!mounted || req != _req) return; // a newer round is in flight
+          _readShakthiAvailability(q);
           setState(() => _quotes[t] = _Ready(q));
+          _syncCoupon();
           _fit();
         } catch (e) {
           if (!mounted || req != _req) return;
@@ -304,12 +421,302 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
     );
   }
 
+  /// First Shakthi booking on this phone: one plain-language reminder, shown once.
+  Future<bool> _confirmShakthiDisclaimer() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getBool(_disclaimerKey) == true) return true;
+    if (!mounted) return false;
+    final l10n = AppLocalizations.of(context);
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            PrilaSpace.xl,
+            0,
+            PrilaSpace.xl,
+            PrilaSpace.xl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                l10n.shakthiDisclaimerBody,
+                style: Theme.of(ctx).textTheme.bodyLarge,
+              ),
+              const SizedBox(height: PrilaSpace.xl),
+              PrilaButton(
+                pill: true,
+                minHeight: 50,
+                label: l10n.shakthiDisclaimerConfirm,
+                onPressed: () => Navigator.of(ctx).pop(true),
+              ),
+              TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                ),
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: Text(l10n.shakthiDisclaimerCancel),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (ok == true) await prefs.setBool(_disclaimerKey, true);
+    return ok == true;
+  }
+
+  /// Rider picked the regular or the Shakthi row of a service. The server needs a quote with the matching
+  /// Shakthi flag, so the selected service is priced again when the choice changes (same fare either way).
+  void _pick(ServiceTile svc, {required bool shakthi}) {
+    final d = ref.read(bookingDraftProvider);
+    final sameService = svc.type == d.serviceType;
+    final changed = _shakti != shakthi;
+    final otherServiceHadShakthi = !sameService && _shakti;
+    setState(() => _shakti = shakthi);
+    if (!sameService) {
+      ref.read(bookingDraftProvider.notifier).setService(svc.type, svc.name);
+      _syncNearby(serviceChanged: true);
+      _fit(); // bike and cab may take different roads
+    }
+    final q = _stateOf(svc.type);
+    final quoteIsShakthi = q is _Ready && q.quote['shakthiRequested'] == true;
+    if (q is _Failed ||
+        quoteIsShakthi != shakthi ||
+        (changed && sameService) ||
+        otherServiceHadShakthi) {
+      _estimate(only: svc.type);
+    }
+    _syncCoupon();
+  }
+
+  // ───────────────────────── Coupons ─────────────────────────
+
+  Map<String, dynamic> _fareOf(_QuoteState s) => s is _Ready
+      ? ((s.quote['fare'] as Map?)?.cast<String, dynamic>() ?? const {})
+      : const {};
+
+  /// Facts of the selected service's quote, or null while it is loading / stale (Shakthi switch not yet priced).
+  TripFacts? _couponTrip() {
+    final d = ref.read(bookingDraftProvider);
+    final s = _stateOf(d.serviceType);
+    if (s is! _Ready) return null;
+    final shakthi = s.quote['shakthiRequested'] == true;
+    if (shakthi != _shakti) return null;
+    final fare = (_fareOf(s)['totalPaise'] as num?)?.toInt() ?? 0;
+    return TripFacts(type: d.serviceType, farePaise: fare, shakthi: shakthi);
+  }
+
+  /// The coupon in effect: only while the quote on screen is the one it was validated for.
+  CouponQuote? get _activeCoupon {
+    final c = _coupon;
+    if (c == null) return null;
+    return _couponTrip()?.key == _couponFor ? c : null;
+  }
+
+  void _note(String code, Object error) {
+    final l10n = AppLocalizations.of(context);
+    _noteTimer?.cancel();
+    _couponNote = l10n.couponClearedNote(code, couponErrorMessage(l10n, error));
+    _noteTimer = Timer(const Duration(seconds: 8), () {
+      if (mounted) setState(() => _couponNote = null);
+    });
+  }
+
+  /// Re-checks the coupon (and refreshes the offers) whenever the service, Shakthi choice, payment method or
+  /// the quote's fare changed. A coupon the server no longer accepts is cleared with a short reason.
+  void _syncCoupon() {
+    if (!mounted) return;
+    if (!ref.read(couponsEnabledProvider)) {
+      if (_coupon != null || _pendingCode != null || _offers.isNotEmpty || _couponNote != null) {
+        setState(() {
+          _coupon = null;
+          _couponFor = null;
+          _pendingCode = null;
+          _couponNote = null;
+          _couponAuto = false;
+          _offers = const [];
+          _couponCtx = null;
+        });
+      }
+      return;
+    }
+    final trip = _couponTrip();
+    if (trip == null || trip.key == _couponCtx) return;
+    _couponCtx = trip.key;
+    final dr = ref.read(bookingDraftProvider);
+    final rk = '${dr.pickup?.lat},${dr.pickup?.lng}>${dr.drop?.lat},${dr.drop?.lng}';
+    if (rk != _routeKey) {
+      _routeKey = rk;
+      _autoBad.clear(); // new route: codes the server refused at booking get another chance
+    }
+    // New quote (route, service, Shakthi or fare changed): a removed auto coupon is evaluated again.
+    _autoOff = false;
+    _autoSkip.clear();
+    final fare = _fareOf(_stateOf(trip.type));
+    if (couponStackingBlocked(fare)) {
+      _couponReq++;
+      _offersReq++;
+      setState(() {
+        _coupon = null;
+        _couponFor = null;
+        _couponAuto = false;
+        _pendingCode = null;
+        _offers = const [];
+      });
+      return;
+    }
+    _loadOffers(trip);
+    final code = _coupon?.code ?? _pendingCode;
+    if (code != null) _revalidate(code, trip);
+  }
+
+  Future<void> _loadOffers(TripFacts trip) async {
+    final req = ++_offersReq;
+    List<CouponOffer> list;
+    try {
+      list = await ref
+          .read(couponRepositoryProvider)
+          .available(
+            citySlug: ref.read(bootstrapProvider).valueOrNull?.citySlug,
+            serviceType: trip.type,
+            paymentMethod: kBookingPaymentMethod,
+            farePaise: trip.farePaise,
+            shakthiRequested: trip.shakthi,
+          );
+    } catch (_) {
+      list = const [];
+    }
+    if (!mounted || req != _offersReq) return;
+    setState(() => _offers = list);
+    _maybeAutoApply(trip);
+  }
+
+  /// Nothing picked by the rider: apply the offer the server says saves the most for this fare. The saving
+  /// shown is the one `POST /coupons/validate` returns; the app never works out a discount itself.
+  Future<void> _maybeAutoApply(TripFacts trip) async {
+    if (!mounted || !ref.read(couponsEnabledProvider)) return;
+    if (_autoOff || _coupon != null || _pendingCode != null || trip.key != _couponCtx) return;
+    final best = bestAutoOffer(_offers, skip: {..._autoSkip, ..._autoBad});
+    if (best == null) return;
+    final req = ++_couponReq;
+    final result = await checkCoupon(
+      ref.read(couponRepositoryProvider),
+      best.code,
+      trip,
+      citySlug: ref.read(bootstrapProvider).valueOrNull?.citySlug,
+    );
+    if (!mounted || req != _couponReq || trip.key != _couponCtx) return;
+    if (_autoOff || _coupon != null || _pendingCode != null) return;
+    switch (result) {
+      case CouponKept(:final quote):
+        setState(() {
+          _coupon = quote;
+          _couponFor = trip.key;
+          _couponAuto = true;
+        });
+      case CouponUnchecked():
+        _couponCtx = null; // retry on the next change
+      case CouponCleared():
+        _autoSkip.add(best.code);
+        _maybeAutoApply(trip); // next best, if any
+    }
+  }
+
+  Future<void> _revalidate(String code, TripFacts trip) async {
+    final req = ++_couponReq;
+    final result = await checkCoupon(
+      ref.read(couponRepositoryProvider),
+      code,
+      trip,
+      citySlug: ref.read(bootstrapProvider).valueOrNull?.citySlug,
+    );
+    if (!mounted || req != _couponReq || trip.key != _couponCtx) return;
+    // Was the code being re-checked the one the app applied itself?
+    final wasAuto = _couponAuto && _coupon?.code == code;
+    switch (result) {
+      case CouponKept(:final quote):
+        setState(() {
+          _coupon = quote;
+          _couponFor = trip.key;
+          _couponAuto = wasAuto;
+          _pendingCode = null;
+          if (!wasAuto) _couponNote = null;
+        });
+      case CouponUnchecked():
+        _couponCtx = null; // try again on the next change; meanwhile the full fare is shown
+      case CouponCleared(:final failure):
+        _autoSkip.add(code);
+        setState(() {
+          _coupon = null;
+          _couponFor = null;
+          _couponAuto = false;
+          _pendingCode = null;
+          // The rider's own pick gets a short reason; a code the app chose itself is replaced silently.
+          if (!wasAuto) _note(code, failure);
+        });
+        _maybeAutoApply(trip); // fall back to the best eligible coupon
+    }
+  }
+
+  /// Sheet "Apply": returns null when accepted, else the failure to show.
+  Future<Object?> _tryApply(String code) async {
+    final trip = _couponTrip();
+    if (trip == null) return const UnknownFailure();
+    final result = await checkCoupon(
+      ref.read(couponRepositoryProvider),
+      code,
+      trip,
+      citySlug: ref.read(bootstrapProvider).valueOrNull?.citySlug,
+    );
+    if (!mounted) return null;
+    switch (result) {
+      case CouponKept(:final quote):
+        _couponReq++;
+        setState(() {
+          _coupon = quote;
+          _couponFor = trip.key;
+          _couponCtx = trip.key;
+          _couponAuto = false;
+          _autoOff = false;
+          _pendingCode = null;
+          _couponNote = null;
+        });
+        HapticFeedback.selectionClick();
+        return null;
+      case CouponCleared(:final failure):
+        return failure;
+      case CouponUnchecked():
+        return const NetworkFailure();
+    }
+  }
+
+  void _removeCoupon() {
+    _couponReq++;
+    setState(() {
+      _coupon = null;
+      _couponFor = null;
+      _couponAuto = false;
+      _autoOff = true; // respect the removal: no re-apply until the route changes or the rider picks one
+      _pendingCode = null;
+      _couponNote = null;
+    });
+    ref.read(pendingCouponProvider.notifier).state = null;
+  }
+
   Future<void> _book() async {
     final type = ref.read(bookingDraftProvider).serviceType;
     final s = _stateOf(type);
     if (s is! _Ready || _booking) return;
     final quoteId = s.quote['quoteId'] as String?;
     if (quoteId == null) return;
+    // The quote on screen must be the Shakthi one when a Shakthi row is chosen (and only then).
+    if ((s.quote['shakthiRequested'] == true) != _shakti) return;
+    if (_shakti && !await _confirmShakthiDisclaimer()) return;
+    if (!mounted) return;
     setState(() => _booking = true);
     try {
       final ride = await ref
@@ -319,23 +726,53 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
             // One key per quote: double taps / retries can never create two rides.
             idempotencyKey: 'book-$quoteId',
             payAt: type == 'parcel' ? _payAt.json : null,
+            couponCode: _activeCoupon?.code,
           );
       final id = ride['id'] as String?;
       ref.read(pendingCouponProvider.notifier).state = null;
+      HapticFeedback.mediumImpact(); // booked
       await ref.read(rideSessionProvider.notifier).refreshActive();
       ref.invalidate(myPlacesProvider);
       if (id != null && mounted) context.go('/ride/$id');
     } catch (e) {
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
+      if (e is AppFailure && e.code == 'PROFILE_INCOMPLETE') {
+        // The server says Basic Details are unfinished: back to the form, no booking.
+        await ref.read(secureStoreProvider).write(SecureStore.profileCompletedKey, '0');
+        if (mounted) context.go('/profile-setup');
+        return;
+      }
       if (e is AppFailure &&
-          (e.code == 'SERVICE_UNAVAILABLE' || e.code == 'SERVICE_COMING_SOON')) {
+          (e.code == 'SERVICE_UNAVAILABLE' ||
+              e.code == 'SERVICE_COMING_SOON')) {
         // Ops turned this service off after the quote: say so, then drop it from the picker.
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(e.message)));
         await ref.read(serviceConfigProvider.notifier).refresh();
         _reconcileServices();
       } else if (e is AppFailure && e.code == OutOfServiceState.code) {
         setState(() => _quotes[type] = _OutOfArea(e.message));
+      } else if (e is AppFailure &&
+          (e.code == 'COUPONS_DISABLED' ||
+              (e.code?.startsWith('COUPON_') ?? false))) {
+        // The server refused the coupon at booking (limit taken, paused, ...). Nothing was booked:
+        // drop it, say why, and let the rider book at the shown full fare.
+        final code = _coupon?.code ?? '';
+        _couponReq++;
+        if (code.isNotEmpty) _autoBad.add(code);
+        setState(() {
+          _coupon = null;
+          _couponFor = null;
+          _couponAuto = false;
+          _pendingCode = null;
+          _note(code, e);
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(couponErrorMessage(l10n, e))),
+        );
+        _couponCtx = null;
+        _syncCoupon();
       } else if (e is AppFailure &&
           (e.code == 'QUOTE_EXPIRED' || e.code == 'QUOTE_USED')) {
         await _estimate(); // fares may have changed — show the fresh ones, rider taps again
@@ -478,20 +915,19 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
   }
 
   void _openOffers() {
+    if (_couponTrip() == null) return;
+    setState(() => _couponNote = null);
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       showDragHandle: true,
-      builder: (ctx) => _OffersSheet(
-        couponsEnabled:
-            ref.read(bootstrapProvider).valueOrNull?.flags['coupons'] == true,
-        applied: _couponCtrl.text.trim(),
-        onApply: (code) {
-          _couponCtrl.text = code ?? '';
-          ref.read(pendingCouponProvider.notifier).state = code;
-          Navigator.of(ctx).pop();
-          _estimate(); // the server re-prices every service with the code
-        },
+      builder: (ctx) => CouponSheet(
+        offers: _offers,
+        appliedCode: _activeCoupon?.code,
+        appliedSaving: _activeCoupon == null ? null : inrExact(_activeCoupon!.discountPaise),
+        appliedAuto: _couponAuto,
+        onApply: _tryApply,
+        onRemove: _removeCoupon,
       ),
     );
   }
@@ -506,7 +942,16 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
     // Visibility changed while this screen is open (5s poll / resume): drop the service live.
     ref.listen(serviceConfigProvider, (_, _) => _reconcileServices());
     ref.watch(serviceConfigProvider);
+    // Coupons switched off (or on) while this screen is open: the coupon UI follows at once.
+    final couponsOn = ref.watch(couponsEnabledProvider);
+    ref.listen(couponsEnabledProvider, (_, _) => _syncCoupon());
     final rows = _services(d);
+    // One Prila Shakthi switch for women riders on Bike / Auto. The server decides per pickup city (admin
+    // switch, rider blocked) by sending `shakthiAvailability` with every estimate, so the admin ON/OFF is live here.
+    final shakthiOffered =
+        _shakthiAvail.isNotEmpty &&
+        ref.watch(accountProfileProvider).valueOrNull?.isFemale == true &&
+        (d.serviceType == 'bike' || d.serviceType == 'auto');
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final screen = MediaQuery.sizeOf(context);
     final safe = MediaQuery.paddingOf(context);
@@ -576,14 +1021,27 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
     final hasFareNote = fareReasonsFrom(fareMap).isNotEmpty;
     final flags = cfg?.flags ?? const <String, bool>{};
     final footer = _footerCta(l10n, d, sel);
+    final activeCoupon = couponsOn ? _activeCoupon : null;
+    final couponBlocked = couponStackingBlocked(fareMap);
+    // The applied coupon lives only in the footer's coupon cell (and its sheet); here just the short
+    // "your coupon was removed because..." note can appear under the list.
+    final couponLine = couponsOn && sel is _Ready && _couponNote != null;
 
     // Sheet = handle + (slim fare strip) + vehicle list, then the footer. It hugs its content but is
     // capped at 56% of the screen, so the map always keeps at least 44%.
     final footerH = footer == null ? safe.bottom : _footerH + safe.bottom;
-    final blocked = sel is _OutOfArea; // nothing bookable: hide the vehicle list
+    final blocked =
+        sel is _OutOfArea; // nothing bookable: hide the vehicle list
     final wanted = blocked
         ? 280.0
-        : 22 + (hasFareNote ? 34 : 0) + 80 + (rows.length - 1) * 58 + 8;
+        : 22 +
+              (hasFareNote ? 34 : 0) +
+              80 +
+              (rows.length - 1) * 58 +
+              (shakthiOffered ? 72 : 0) +
+              (couponLine ? 56 : 0) +
+              12 +
+              8;
     final listH = wanted
         .clamp(120.0, max(120.0, screen.height * 0.56 - footerH))
         .toDouble();
@@ -592,13 +1050,16 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
     final fastest = _fastestType(rows);
 
     return Scaffold(
+      // Keyboard (from a sheet above) must not resize the map platform view every frame.
+      resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
           Positioned.fill(
             bottom: sheetTop - 24,
             child: PrilaMap(
               // Recent-place tap has no pickup yet: open on the drop, not the default city centre.
-              initialTarget: d.pickup?.latLng ?? d.drop?.latLng ?? kLaunchCityCenter,
+              initialTarget:
+                  d.pickup?.latLng ?? d.drop?.latLng ?? kLaunchCityCenter,
               initialZoom: 14,
               markers: markers,
               polylines: polylines,
@@ -610,6 +1071,13 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
                 _fit();
               },
             ),
+          ),
+          // Non-blocking GPS / permission strip; booking stays usable without it.
+          Positioned(
+            left: 16,
+            right: 16,
+            top: safe.top + 72,
+            child: const LocationStatusBanner(),
           ),
           // Floating controls, docked 12 above the sheet.
           Positioned(
@@ -684,13 +1152,30 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
                             ),
                           Expanded(
                             child: SingleChildScrollView(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                              ),
+                              // Top inset so the selected (first) vehicle card is never clipped by the handle area.
+                              padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
-                                  for (final svc in blocked ? const <ServiceTile>[] : rows)
+                                  if (shakthiOffered && !blocked)
+                                    _ShakthiSwitch(
+                                      on: _shakti,
+                                      note:
+                                          _shakthiAvail[d.serviceType] == false
+                                          ? l10n.shakthiUnavailable
+                                          : null,
+                                      onChanged: (v) => _pick(
+                                        rows.firstWhere(
+                                          (r) => r.type == d.serviceType,
+                                        ),
+                                        shakthi: v,
+                                      ),
+                                    ),
+                                  for (final (i, svc)
+                                      in (blocked
+                                              ? const <ServiceTile>[]
+                                              : rows)
+                                          .indexed) ...[
                                     _ServiceRow(
                                       type: svc.type,
                                       name: svc.name,
@@ -707,29 +1192,23 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
                                           : null,
                                       selected: svc.type == d.serviceType,
                                       state: _stateOf(svc.type),
+                                      coupon: svc.type == d.serviceType
+                                          ? activeCoupon
+                                          : null,
                                       onTap: svc.type == d.serviceType
                                           ? null
-                                          : () {
-                                              ref
-                                                  .read(
-                                                    bookingDraftProvider
-                                                        .notifier,
-                                                  )
-                                                  .setService(
-                                                    svc.type,
-                                                    svc.name,
-                                                  );
-                                              _syncNearby(
-                                                serviceChanged: true,
-                                              );
-                                              if (_stateOf(svc.type)
-                                                  is _Failed) {
-                                                _estimate(only: svc.type);
-                                              }
-                                              _fit(); // bike and cab may take different roads
-                                            },
-                                    ),
+                                          : () => _pick(
+                                              svc,
+                                              shakthi:
+                                                  _shakti &&
+                                                  (svc.type == 'bike' ||
+                                                      svc.type == 'auto'),
+                                            ),
+                                    ).prilaEnter(context, index: i),
+                                  ],
                                   _details(context, l10n, d, sel, flags),
+                                  if (couponLine)
+                                    CouponNote(note: _couponNote!),
                                   const SizedBox(height: PrilaSpace.lg),
                                 ],
                               ),
@@ -740,10 +1219,17 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
                     ),
                     if (footer != null)
                       _Footer(
-                        applied: _appliedCode(sel),
+                        offers: !couponsOn
+                            ? null
+                            : _OffersEntry(
+                                label: _offersLabel(l10n, activeCoupon),
+                                applied: activeCoupon != null,
+                                onTap: couponBlocked || sel is! _Ready
+                                    ? null
+                                    : _openOffers,
+                              ),
                         upi: ref.watch(paymentPrefProvider) == PaymentPref.upi,
                         onPayment: _openPayment,
-                        onOffers: _openOffers,
                         cta: footer,
                       )
                     else
@@ -758,14 +1244,10 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
     );
   }
 
-  /// The promo code in effect: only when the server actually discounted this quote.
-  String? _appliedCode(_QuoteState s) {
-    final code = _couponCtrl.text.trim();
-    if (code.isEmpty || s is! _Ready) return null;
-    final discount =
-        ((s.quote['fare'] as Map?)?['discountPaise'] as num?)?.toInt() ?? 0;
-    return discount > 0 ? code.toUpperCase() : null;
-  }
+  /// Text of the footer's coupon cell: "₹30 off" once a coupon is in the fare, otherwise just "Coupons".
+  /// (The code, "Auto-applied" and Remove live in the coupon sheet, never in this half-width cell.)
+  String _offersLabel(AppLocalizations l10n, CouponQuote? applied) =>
+      applied != null ? l10n.couponOff(inrExact(applied.discountPaise)) : l10n.coupons;
 
   /// The quickest passenger service by the server's trip time; null when it cannot be told apart.
   String? _fastestType(List<ServiceTile> rows) {
@@ -897,34 +1379,6 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
             ],
           ),
         ],
-        // Strict Shakti: female riders only, OFF by default, opt-in per ride.
-        if (flags['prila_shakti'] == true &&
-            ref.watch(accountProfileProvider).valueOrNull?.isFemale == true)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(child: Text(l10n.shaktiToggleTitle, style: text.titleSmall)),
-                  Switch(
-                    value: _shakti,
-                    onChanged: (v) {
-                      setState(() => _shakti = v);
-                      _estimate();
-                    },
-                  ),
-                ],
-              ),
-              if (ref.watch(shaktiNearbyCountProvider) == 0)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: PrilaSpace.xs),
-                  child: Text(
-                    l10n.shaktiNoneNearby,
-                    style: text.bodySmall?.copyWith(color: context.prilaColors.textMuted),
-                  ),
-                ),
-            ],
-          ),
       ],
     );
   }
@@ -1010,19 +1464,58 @@ class _AddStopPill extends StatelessWidget {
   }
 }
 
+/// What the footer's coupon half shows (`null` entry = coupons off, nothing shown).
+class _OffersEntry {
+  const _OffersEntry({required this.label, required this.applied, required this.onTap});
+  final String label;
+  final bool applied;
+
+  /// null = shown but disabled (a discount is already in the fare, or no quote yet).
+  final VoidCallback? onTap;
+}
+
+/// Public only so tests can render it. A short reason under the vehicle list when the rider's own coupon was
+/// dropped (e.g. "BIKE30 was removed: not valid for this trip."). The applied coupon itself is NOT shown here:
+/// it appears once, in the footer's coupon cell, and is managed in the coupon sheet.
+class CouponNote extends StatelessWidget {
+  const CouponNote({super.key, required this.note});
+  final String note;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.prilaColors;
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(top: PrilaSpace.sm),
+      child: Row(
+        key: const ValueKey('coupon-note'),
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Icon(LucideIcons.info, size: 16, color: c.textMuted),
+          ),
+          const SizedBox(width: 8),
+          Expanded(child: Text(note, style: text.bodySmall?.copyWith(color: c.textSecondary))),
+        ],
+      ),
+    );
+  }
+}
+
 /// Elevated sticky footer: [Payment ›  |  % Offers ›] split row, then the pill Book button.
 class _Footer extends StatelessWidget {
   const _Footer({
-    required this.applied,
+    required this.offers,
     required this.upi,
     required this.onPayment,
-    required this.onOffers,
     required this.cta,
   });
-  final String? applied;
+
+  /// null = coupons are off: the entry is not shown at all.
+  final _OffersEntry? offers;
   final bool upi;
   final VoidCallback onPayment;
-  final VoidCallback onOffers;
   final Widget cta;
 
   @override
@@ -1049,7 +1542,7 @@ class _Footer extends StatelessWidget {
             children: [
               // Two equal halves; each chevron sits right beside its own text.
               SizedBox(
-                height: 46,
+                height: 48,
                 child: Row(
                   children: [
                     Expanded(
@@ -1091,6 +1584,7 @@ class _Footer extends StatelessWidget {
                         ),
                       ),
                     ),
+                    if (offers != null) ...[
                     SizedBox(
                       height: 20,
                       child: VerticalDivider(
@@ -1102,48 +1596,47 @@ class _Footer extends StatelessWidget {
                     Expanded(
                       child: Semantics(
                         button: true,
-                        label: applied ?? l10n.offers,
+                        enabled: offers!.onTap != null,
+                        label: offers!.label,
                         excludeSemantics: true,
-                        child: InkWell(
-                          onTap: onOffers,
+                        child: PrilaPressable(
+                          key: const ValueKey('footer-coupon'),
+                          onTap: offers!.onTap,
                           child: Padding(
                             padding: const EdgeInsets.only(left: 16, right: 16),
                             child: Row(
                               children: [
                                 Icon(
-                                  applied == null
-                                      ? LucideIcons.percent
-                                      : LucideIcons.circleCheck,
+                                  offers!.applied ? LucideIcons.badgeCheck : LucideIcons.tag,
                                   size: 18,
-                                  color: applied == null
-                                      ? c.textPrimary
-                                      : c.pickupGreen,
+                                  color: offers!.onTap == null
+                                      ? c.textMuted
+                                      : (offers!.applied ? c.pickupGreen : c.textPrimary),
                                 ),
                                 const SizedBox(width: 8),
-                                Flexible(
+                                // Expanded: the label takes all the room before the chevron (no dead gap, no cut-off code).
+                                Expanded(
                                   child: Text(
-                                    applied ?? l10n.offers,
+                                    offers!.label,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: label?.copyWith(
-                                      color: applied == null
-                                          ? null
-                                          : c.pickupGreen,
+                                      fontWeight: offers!.applied ? FontWeight.w700 : null,
+                                      color: offers!.onTap == null
+                                          ? c.textMuted
+                                          : (offers!.applied ? c.pickupGreen : null),
                                     ),
                                   ),
                                 ),
-                                const Spacer(),
-                                Icon(
-                                  LucideIcons.chevronRight,
-                                  size: 18,
-                                  color: c.textMuted,
-                                ),
+                                const SizedBox(width: 4),
+                                Icon(LucideIcons.chevronRight, size: 16, color: c.textMuted),
                               ],
                             ),
                           ),
                         ),
                       ),
                     ),
+                    ],
                   ],
                 ),
               ),
@@ -1172,7 +1665,12 @@ class _ServiceRow extends StatelessWidget {
     required this.selected,
     required this.state,
     required this.onTap,
+    this.coupon,
   });
+
+  /// Server-accepted coupon for this row (selected service only): shows the struck-through original fare
+  /// and the server's final fare.
+  final CouponQuote? coupon;
   final String type;
   final String name;
   final String tagline;
@@ -1198,6 +1696,7 @@ class _ServiceRow extends StatelessWidget {
           (st.quote['fare'] as Map?)?.cast<String, dynamic>() ?? const {};
       totalPaise = (fare['totalPaise'] as num?)?.toInt() ?? 0;
       discountPaise = (fare['discountPaise'] as num?)?.toInt();
+      if (coupon != null) totalPaise = coupon!.finalFarePaise;
       fareText = inrExact(totalPaise);
       // One value drives both: the minutes shown and the drop time. (Showing "1 min" but adding 0
       // seconds is what made a very short trip say "Drop <now>".)
@@ -1218,9 +1717,11 @@ class _ServiceRow extends StatelessWidget {
     if (st is _Loading) {
       trailing = const SkeletonBox(width: 48, height: 18);
     } else if (st is _Ready) {
-      final original = (discountPaise ?? 0) > 0
-          ? inrExact(totalPaise + discountPaise!)
-          : null;
+      final original = coupon != null
+          ? inrExact(coupon!.originalFarePaise)
+          : ((discountPaise ?? 0) > 0
+                ? inrExact(totalPaise + discountPaise!)
+                : null);
       trailing = Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
@@ -1234,7 +1735,8 @@ class _ServiceRow extends StatelessWidget {
                 decoration: TextDecoration.lineThrough,
               ),
             ),
-          Text(fareText!, style: fareStyle),
+          // Rolls to the new fare when the service or a coupon changes (tabular digits, no jitter).
+          PrilaAnimatedAmount(paise: totalPaise, format: inrExact, style: fareStyle),
         ],
       );
     } else {
@@ -1325,35 +1827,39 @@ class _ServiceRow extends StatelessWidget {
     return Semantics(
       selected: selected,
       button: true,
+      enabled: true,
       label: [name, ?fareText, ?meta].join(', '),
       excludeSemantics: true,
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: selected ? c.brandDark : Colors.transparent,
-            width: 1.2,
-          ),
-        ),
-        child: Material(
-          color: Colors.transparent,
-          borderRadius: BorderRadius.circular(14),
-          child: InkWell(
-            onTap: onTap,
+      child: Opacity(
+        opacity: 1,
+        child: Container(
+          decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: selected ? 11 : 9,
-              ),
-              child: Row(
-                children: [
-                  PrilaVehicleImage(type: type, width: 48, height: 34),
-                  const SizedBox(width: 12),
-                  Expanded(child: column),
-                  const SizedBox(width: 12),
-                  trailing,
-                ],
+            border: Border.all(
+              color: selected ? c.brandDark : Colors.transparent,
+              width: 1.2,
+            ),
+          ),
+          child: Material(
+            color: Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+            child: PrilaPressable(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: selected ? 11 : 9,
+                ),
+                child: Row(
+                  children: [
+                    PrilaVehicleImage(type: type, width: 48, height: 34),
+                    const SizedBox(width: 12),
+                    Expanded(child: column),
+                    const SizedBox(width: 12),
+                    trailing,
+                  ],
+                ),
               ),
             ),
           ),
@@ -1426,106 +1932,6 @@ class _ChoiceTile extends StatelessWidget {
                 ],
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Promo picker: type a code or tap one saved in Wallet. The server decides if it is valid.
-class _OffersSheet extends ConsumerStatefulWidget {
-  const _OffersSheet({
-    required this.couponsEnabled,
-    required this.applied,
-    required this.onApply,
-  });
-  final bool couponsEnabled;
-  final String applied;
-  final void Function(String? code) onApply;
-
-  @override
-  ConsumerState<_OffersSheet> createState() => _OffersSheetState();
-}
-
-class _OffersSheetState extends ConsumerState<_OffersSheet> {
-  late final _ctrl = TextEditingController(text: widget.applied);
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final c = context.prilaColors;
-    final text = Theme.of(context).textTheme;
-    final promos =
-        ref.watch(walletSummaryProvider).valueOrNull?.promos ??
-        const <PromoOffer>[];
-    return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            PrilaSpace.lg,
-            0,
-            PrilaSpace.lg,
-            PrilaSpace.lg,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(l10n.offersTitle, style: text.titleLarge),
-              const SizedBox(height: PrilaSpace.md),
-              if (widget.couponsEnabled) ...[
-                TextField(
-                  controller: _ctrl,
-                  textCapitalization: TextCapitalization.characters,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: (v) =>
-                      widget.onApply(v.trim().isEmpty ? null : v.trim()),
-                  decoration: InputDecoration(
-                    labelText: l10n.couponCode,
-                    suffixIcon: TextButton(
-                      onPressed: () => widget.onApply(
-                        _ctrl.text.trim().isEmpty ? null : _ctrl.text.trim(),
-                      ),
-                      child: Text(l10n.apply),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: PrilaSpace.md),
-              ],
-              if (promos.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: PrilaSpace.md),
-                  child: Text(
-                    l10n.noOffers,
-                    style: text.bodyMedium?.copyWith(color: c.textMuted),
-                  ),
-                )
-              else
-                for (final p in promos)
-                  ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(LucideIcons.percent, color: c.textPrimary),
-                    title: Text(p.code, style: text.titleSmall),
-                    subtitle: Text(p.title),
-                    onTap: () => widget.onApply(p.code),
-                  ),
-              if (widget.applied.isNotEmpty) ...[
-                const SizedBox(height: PrilaSpace.sm),
-                PrilaButton(
-                  kind: PrilaButtonKind.secondary,
-                  label: l10n.removeOffer,
-                  onPressed: () => widget.onApply(null),
-                ),
-              ],
-            ],
           ),
         ),
       ),
@@ -1662,6 +2068,50 @@ class _FareStrip extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Women riders: one switch. ON = only women pilots are offered the ride; OFF = any nearby pilot.
+class _ShakthiSwitch extends StatelessWidget {
+  const _ShakthiSwitch({required this.on, required this.onChanged, this.note});
+  final bool on;
+  final String? note;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.prilaColors;
+    final l10n = AppLocalizations.of(context);
+    final text = Theme.of(context).textTheme;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: c.bgSecondary,
+        borderRadius: BorderRadius.circular(PrilaRadius.card),
+        border: Border.all(color: on ? c.textPrimary : c.borderDefault),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  l10n.shakthiSwitchTitle,
+                  style: text.titleSmall?.copyWith(color: c.textPrimary),
+                ),
+                Text(
+                  on ? (note ?? l10n.shakthiTagline) : l10n.shakthiSwitchOff,
+                  style: text.bodySmall?.copyWith(color: c.textSecondary),
+                ),
+              ],
+            ),
+          ),
+          Switch(value: on, onChanged: onChanged),
+        ],
       ),
     );
   }

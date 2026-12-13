@@ -9,17 +9,20 @@ import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/errors/app_failure.dart';
 import 'package:customer/core/location/location_service.dart';
 import 'package:customer/services/location_accuracy_service.dart';
+import 'package:customer/core/motion/prila_motion.dart';
+import 'package:customer/core/motion/prila_tactile.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/location_pair_tile.dart';
 import 'package:customer/core/widgets/out_of_service_state.dart';
 import 'package:customer/features/rides/data/nearby_pilots_repository.dart';
 import 'package:customer/features/rides/data/ride_repository.dart';
-import 'package:customer/features/wallet/application/wallet_prefs.dart';
 import 'package:customer/core/widgets/service_icon.dart';
 import 'package:customer/features/booking/application/booking_draft.dart';
 import 'package:customer/features/places/data/places_repository.dart';
 import 'package:customer/features/places/domain/place.dart';
+import 'package:customer/features/places/domain/place_display.dart';
 import 'package:customer/l10n/app_localizations.dart';
+import 'package:customer/core/widgets/location_status_banner.dart';
 
 /// set_route: choose pickup + drop. Free sources first (current location, saved,
 /// recents, ops landmarks); Google only when typing and local results are thin.
@@ -94,6 +97,9 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
         : (d.pickup?.name ?? '');
     _dropCtrl.text = d.drop?.name ?? '';
   }
+
+  bool get _isResumed =>
+      WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
 
   AppLocalizations? get _l10nOrNull =>
       mounted ? AppLocalizations.of(context) : null;
@@ -307,8 +313,7 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
             dropLng: d.drop!.lng,
             dropName: d.drop!.name,
             dropAddress: d.drop!.address,
-            couponCode: ref.read(pendingCouponProvider),
-            shakti: ref.read(shaktiRequestProvider),
+            shakthi: ref.read(shaktiRequestProvider),
           );
     } catch (e) {
       if (e is AppFailure && e.code == OutOfServiceState.code) {
@@ -331,11 +336,16 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
     });
   }
 
-  Future<void> _openMap() async {
+  Future<void> _openMap({SavedLabel? saveAs}) async {
     FocusScope.of(context).unfocus();
-    final ok = await context.push<bool>('/book/map?end=${_active.name}');
+    final end = _active;
+    final ok = await context.push<bool>('/book/map?end=${end.name}');
     if (ok != true || !mounted) return;
     final d = ref.read(bookingDraftProvider);
+    if (saveAs != null) {
+      final picked = end == TripEnd.pickup ? d.pickup : d.drop;
+      if (picked != null) _saveLabel(saveAs, picked);
+    }
     _syncFields(d);
     if (_active == TripEnd.pickup && d.drop == null) {
       _dropFocus.requestFocus();
@@ -369,12 +379,18 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
       ),
     );
     if (label == null || !mounted) return;
+    await _saveLabel(label, p);
+  }
+
+  Future<void> _saveLabel(SavedLabel label, PlacePoint p) async {
+    final l10n = AppLocalizations.of(context);
     try {
       await ref.read(placesRepositoryProvider).save(label, p);
       ref.invalidate(myPlacesProvider);
-      if (mounted)
+      if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text(l10n.savedPlaceDone)));
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -418,27 +434,22 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
               .take(3)
               .toList()
         : const <PlacePoint>[];
+    final recentsShown = [
+      for (final r in mine.recents)
+        if (!mine.saved.any((s) => s.place.sameSpot(r))) r,
+    ];
     final hasGoogle = _results.any((r) => r.source == SuggestionSource.google);
 
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 0,
-        title: Row(
-          children: [
-            Icon(
-              serviceIcon(draft.serviceType),
-              size: 22,
-              color: colors.textPrimary,
-            ),
-            const SizedBox(width: 8),
-            Flexible(
-              child: Text(
-                draft.serviceName,
-                overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-            ),
-          ],
+        title: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: _ServicePill(
+            icon: serviceIcon(draft.serviceType),
+            label: draft.serviceName,
+            tint: colors.serviceTint(draft.serviceType),
+          ),
         ),
       ),
       body: Column(
@@ -461,6 +472,9 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
               _ctrl.clear();
               _onChanged('');
             },
+          ),
+          const LocationStatusBanner(
+            margin: EdgeInsets.fromLTRB(PrilaSpace.lg, 0, PrilaSpace.lg, PrilaSpace.sm),
           ),
           if (_searching || _checking)
             const LinearProgressIndicator(minHeight: 2)
@@ -498,37 +512,26 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
               children: [
                 if (_active == TripEnd.pickup || draft.pickup == null)
                   _locationRow(l10n),
-                _ActionRow(
-                  icon: LucideIcons.locateFixed,
-                  title: l10n.setOnMap,
-                  onTap: _openMap,
-                ),
-                const Divider(height: 1),
+                _QuickActions(
+                  onMap: () => _openMap(),
+                  home: mine.savedFor(SavedLabel.home),
+                  work: mine.savedFor(SavedLabel.work),
+                  onSaved: (label, saved) => saved != null
+                      ? _choose(saved.place)
+                      : _openMap(saveAs: label),
+                ).prilaEnter(context),
                 if (!typing) ...[
-                  for (final s in mine.saved)
+                  if (recentsShown.isNotEmpty) _SectionLabel(l10n.recentPlaces),
+                  for (final (i, r) in recentsShown.indexed)
                     _PlaceRow(
-                      icon: s.label == SavedLabel.home
-                          ? LucideIcons.house
-                          : LucideIcons.briefcase,
-                      title: s.label == SavedLabel.home
-                          ? l10n.savedHome
-                          : l10n.savedWork,
-                      subtitle: s.place.address.isNotEmpty
-                          ? s.place.address
-                          : s.place.name,
-                      onTap: () => _choose(s.place),
+                      index: i,
+                      icon: LucideIcons.history,
+                      title: r.name,
+                      subtitle: r.address,
+                      onTap: () => _choose(r),
+                      onSave: () => _saveAs(r),
+                      saveTooltip: l10n.saveAsHome,
                     ),
-                  if (mine.recents.isNotEmpty) _SectionLabel(l10n.recentPlaces),
-                  for (final r in mine.recents)
-                    if (!mine.saved.any((s) => s.place.sameSpot(r)))
-                      _PlaceRow(
-                        icon: LucideIcons.history,
-                        title: r.name,
-                        subtitle: r.address,
-                        onTap: () => _choose(r),
-                        onSave: () => _saveAs(r),
-                        saveTooltip: l10n.saveAsHome,
-                      ),
                 ] else ...[
                   for (final p in localMatches)
                     _PlaceRow(
@@ -539,6 +542,7 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
                     ),
                   for (var i = 0; i < _results.length; i++)
                     _PlaceRow(
+                      index: i,
                       icon: _results[i].source == SuggestionSource.landmark
                           ? LucideIcons.star
                           : LucideIcons.mapPin,
@@ -612,6 +616,7 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
         text: l10n.locationOffTitle,
         action: l10n.turnOnLocation,
         onAction: () async {
+          if (!mounted || !_isResumed) return; // explicit tap, foreground only
           // Google's one-tap "Turn on Location Accuracy" dialog (settings screen as the fallback).
           final out = await ref.read(locationAccuracyServiceProvider).ensure();
           if (mounted && out == AccuracyOutcome.enabled) _useCurrentLocation();
@@ -621,7 +626,9 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
         icon: LucideIcons.mapPinOff,
         text: l10n.locationNeeded,
         action: l10n.openSettings,
-        onAction: svc.openAppSettings,
+        onAction: () {
+          if (mounted && _isResumed) svc.openAppSettings();
+        },
       ),
       LocationDenied() => _InlineNotice(
         icon: LucideIcons.mapPinOff,
@@ -677,8 +684,9 @@ class _RouteInputs extends StatelessWidget {
       ),
       padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
       decoration: BoxDecoration(
-        color: colors.bgSecondary,
-        borderRadius: BorderRadius.circular(PrilaRadius.input),
+        color: colors.bgElevated,
+        borderRadius: BorderRadius.circular(PrilaRadius.card),
+        border: Border.all(color: colors.borderDefault),
       ),
       child: Row(
         children: [
@@ -700,7 +708,7 @@ class _RouteInputs extends StatelessWidget {
                   l10n.searchPickupHint,
                   active == TripEnd.pickup,
                 ),
-                Divider(height: 1, color: colors.borderDefault),
+                const SizedBox(height: 2),
                 _field(
                   context,
                   dropCtrl,
@@ -711,11 +719,31 @@ class _RouteInputs extends StatelessWidget {
               ],
             ),
           ),
-          IconButton(
-            tooltip: l10n.swapPlaces,
-            onPressed: onSwap,
-            icon: const Icon(LucideIcons.arrowUpDown),
+          Tooltip(
+            message: l10n.swapPlaces,
+            child: Opacity(
+              opacity: onSwap == null ? 0.4 : 1,
+              child: PrilaPressable(
+                onTap: onSwap,
+                borderRadius: BorderRadius.circular(PrilaRadius.pill),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: colors.bgPrimary,
+                    border: Border.all(color: colors.borderDefault),
+                  ),
+                  child: Icon(
+                    LucideIcons.arrowUpDown,
+                    size: 18,
+                    color: colors.textPrimary,
+                  ),
+                ),
+              ),
+            ),
           ),
+          const SizedBox(width: 4),
         ],
       ),
     );
@@ -728,28 +756,42 @@ class _RouteInputs extends StatelessWidget {
     String hint,
     bool isActive,
   ) {
-    return TextField(
-      controller: c,
-      focusNode: f,
-      onChanged: onChanged,
-      textInputAction: TextInputAction.search,
-      style: Theme.of(context).textTheme.titleSmall
-          ?.copyWith(fontWeight: isActive ? FontWeight.w600 : FontWeight.w500),
-      decoration: InputDecoration(
-        hintText: hint,
-        filled: false,
-        border: InputBorder.none,
-        enabledBorder: InputBorder.none,
-        focusedBorder: InputBorder.none,
-        isDense: true,
-        contentPadding: const EdgeInsets.symmetric(vertical: 14),
-        suffixIcon: isActive && c.text.isNotEmpty
-            ? IconButton(
-                icon: const Icon(LucideIcons.x, size: 20),
-                onPressed: onClear,
-                tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
-              )
-            : null,
+    final colors = context.prilaColors;
+    return AnimatedContainer(
+      duration: PrilaMotion.fast,
+      decoration: BoxDecoration(
+        color: isActive ? colors.bgPrimary : Colors.transparent,
+        borderRadius: BorderRadius.circular(PrilaRadius.chip),
+        border: Border.all(
+          color: isActive ? colors.borderStrong : Colors.transparent,
+        ),
+      ),
+      padding: const EdgeInsets.only(left: 8),
+      child: TextField(
+        controller: c,
+        focusNode: f,
+        onChanged: onChanged,
+        textInputAction: TextInputAction.search,
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+          fontWeight: isActive ? FontWeight.w600 : FontWeight.w500,
+        ),
+        decoration: InputDecoration(
+          hintText: hint,
+          filled: false,
+          border: InputBorder.none,
+          enabledBorder: InputBorder.none,
+          focusedBorder: InputBorder.none,
+          isDense: true,
+          contentPadding: const EdgeInsets.symmetric(vertical: 14),
+          suffixIcon: isActive && c.text.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(LucideIcons.x, size: 20),
+                  onPressed: onClear,
+                  tooltip: MaterialLocalizations.of(context)
+                      .deleteButtonTooltip,
+                )
+              : null,
+        ),
       ),
     );
   }
@@ -795,6 +837,7 @@ class _PlaceRow extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.index = 0,
     this.onSave,
     this.saveTooltip,
     this.busy = false,
@@ -803,6 +846,7 @@ class _PlaceRow extends StatelessWidget {
   final String title;
   final String subtitle;
   final VoidCallback onTap;
+  final int index;
   final VoidCallback? onSave;
   final String? saveTooltip;
   final bool busy;
@@ -810,37 +854,66 @@ class _PlaceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.prilaColors;
-    return ListTile(
-      minTileHeight: 64,
-      leading: CircleAvatar(
-        radius: 20,
-        backgroundColor: colors.bgSecondary,
-        child: Icon(icon, size: 20, color: colors.textSecondary),
-      ),
-      title: Text(
-        title,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.titleSmall,
-      ),
-      subtitle: subtitle.isEmpty
-          ? null
-          : Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: busy
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : onSave != null
-          ? IconButton(
-              icon: const Icon(LucideIcons.bookmarkPlus),
-              tooltip: saveTooltip,
-              onPressed: onSave,
-            )
-          : null,
+    final text = Theme.of(context).textTheme;
+    final shownTitle = PlaceDisplay.title(title);
+    final shownSub = PlaceDisplay.subtitle(subtitle);
+    return PrilaPressable(
       onTap: busy ? null : onTap,
-    );
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 64),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: PrilaSpace.lg,
+            vertical: 8,
+          ),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 20,
+                backgroundColor: colors.bgSecondary,
+                child: Icon(icon, size: 20, color: colors.textSecondary),
+              ),
+              const SizedBox(width: PrilaSpace.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      shownTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleSmall,
+                    ),
+                    if (shownSub.isNotEmpty)
+                      Text(
+                        shownSub,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall?.copyWith(
+                          color: colors.textSecondary,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (busy)
+                const SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else if (onSave != null)
+                IconButton(
+                  icon: const Icon(LucideIcons.bookmarkPlus),
+                  tooltip: saveTooltip,
+                  onPressed: onSave,
+                ),
+            ],
+          ),
+        ),
+      ),
+    ).prilaEnter(context, index: index);
   }
 }
 
@@ -851,11 +924,140 @@ class _SectionLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+      padding: const EdgeInsets.fromLTRB(PrilaSpace.lg, 12, PrilaSpace.lg, 2),
       child: Text(
         text,
-        style: Theme.of(context).textTheme.titleSmall
-            ?.copyWith(color: context.prilaColors.textMuted),
+        style: Theme.of(context).textTheme.labelMedium?.copyWith(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: context.prilaColors.textSecondary,
+        ),
+      ),
+    );
+  }
+}
+
+/// Service title (icon + bold label) in a tinted pill next to the back button.
+class _ServicePill extends StatelessWidget {
+  const _ServicePill({
+    required this.icon,
+    required this.label,
+    required this.tint,
+  });
+  final IconData icon;
+  final String label;
+  final ({Color fill, Color border, Color icon}) tint;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: tint.fill,
+        borderRadius: BorderRadius.circular(PrilaRadius.pill),
+        border: Border.all(color: tint.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18, color: tint.icon),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.titleSmall
+                  ?.copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// `Set on map` + Home / Work chips. A saved chip routes straight there; an empty one opens the map
+/// picker and saves the picked spot under that label.
+class _QuickActions extends StatelessWidget {
+  const _QuickActions({
+    required this.onMap,
+    required this.home,
+    required this.work,
+    required this.onSaved,
+  });
+  final VoidCallback onMap;
+  final SavedPlace? home;
+  final SavedPlace? work;
+  final void Function(SavedLabel label, SavedPlace? saved) onSaved;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(
+        horizontal: PrilaSpace.lg,
+        vertical: 4,
+      ),
+      child: Row(
+        children: [
+          _Chip(
+            icon: LucideIcons.locateFixed,
+            label: l10n.setOnMapShort,
+            onTap: onMap,
+          ),
+          const SizedBox(width: PrilaSpace.sm),
+          _Chip(
+            icon: LucideIcons.house,
+            label: l10n.savedHome,
+            onTap: () => onSaved(SavedLabel.home, home),
+          ),
+          const SizedBox(width: PrilaSpace.sm),
+          _Chip(
+            icon: LucideIcons.briefcase,
+            label: l10n.savedWork,
+            onTap: () => onSaved(SavedLabel.work, work),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip({required this.icon, required this.label, required this.onTap});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.prilaColors;
+    final radius = BorderRadius.circular(PrilaRadius.pill);
+    return PrilaPressable(
+      onTap: onTap,
+      borderRadius: radius,
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: BoxDecoration(
+          color: colors.bgPrimary,
+          borderRadius: radius,
+          border: Border.all(color: colors.borderDefault),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 16, color: colors.textPrimary),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: Theme.of(context).textTheme.labelLarge
+                  ?.copyWith(fontWeight: FontWeight.w600),
+            ),
+          ],
+        ),
       ),
     );
   }

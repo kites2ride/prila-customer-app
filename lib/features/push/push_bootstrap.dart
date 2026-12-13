@@ -11,6 +11,7 @@ import 'package:customer/features/push/customer_notification_service.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/features/notifications/application/notification_inbox.dart' show loadPromoOptIn;
 import 'package:customer/features/push/data/devices_repository.dart';
+import 'package:customer/features/profile/data/account_profile.dart' show accountProfileProvider;
 import 'package:customer/features/push/topic_subscription.dart';
 
 var _listenersWired = false;
@@ -51,6 +52,7 @@ Future<void> bootstrapPush(ProviderContainer ref) async {
     final router = ref.read(appRouterProvider);
 
     void open(Map<String, dynamic> data) {
+      ref.invalidate(accountProfileProvider); // e.g. student approval: never show a stale status
       router.push(customerRouteFromData(data) ?? '/notifications');
     }
 
@@ -63,6 +65,7 @@ Future<void> bootstrapPush(ProviderContainer ref) async {
     // Foreground: FCM draws nothing itself, so show it - unless the rider is already on that ride.
     FirebaseMessaging.onMessage.listen((m) {
       ref.invalidate(unreadNotificationsProvider);
+      ref.invalidate(accountProfileProvider); // student approved/rejected etc. changes the profile
       final path = router.routerDelegate.currentConfiguration.uri.path;
       if (shouldSuppressForeground(
         type: m.data['type']?.toString(),

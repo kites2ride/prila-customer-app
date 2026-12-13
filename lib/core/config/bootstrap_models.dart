@@ -1,3 +1,4 @@
+import 'package:customer/features/student/domain/perk_slide.dart';
 import 'package:customer/features/account/domain/account_menu.dart';
 
 class BootstrapConfig {
@@ -14,6 +15,7 @@ class BootstrapConfig {
     required this.services,
     required this.cityName,
     this.cityTopic,
+    this.shakthiEnabled = false,
     required this.acceptTimeoutSec,
     this.boostStepPaise = 1000,
     this.boostMaxPaise = 0,
@@ -35,6 +37,12 @@ class BootstrapConfig {
     this.minSignupAge = 17,
     this.studentMinAge = 17,
     this.studentMaxAge = 21,
+    this.studentOffersEnabled = true,
+    this.studentPromptMaxAge = 24,
+    this.studentPerkSlides = defaultPerkSlides,
+    this.differentRideOtpPerRide = false,
+    this.couponsEnabled = false,
+    this.citySlug,
   });
 
   final int version;
@@ -51,6 +59,9 @@ class BootstrapConfig {
 
   /// FCM topic for this city and app (`city_<slug>_customer`), built by the server. Null = none.
   final String? cityTopic;
+
+  /// Prila Shakthi (women-only rides) is switched on for this city by ops.
+  final bool shakthiEnabled;
   final int acceptTimeoutSec;
 
   /// "Raise your fare": step and total cap in paise, from the server's dispatch config.
@@ -87,6 +98,25 @@ class BootstrapConfig {
   final int minSignupAge;
   final int studentMinAge;
   final int studentMaxAge;
+
+  /// Admin switch for student discounts + the College ID prompt (existing verified students are kept server-side).
+  final bool studentOffersEnabled;
+
+  /// The College ID prompt shows to riders younger than this. Never hardcode it.
+  final int studentPromptMaxAge;
+
+  /// Student Perks showcase slides (server-driven, max 4). Never empty.
+  final List<StudentPerkSlide> studentPerkSlides;
+
+  /// false = one fixed personal Ride PIN per rider; true = a new Ride OTP every booking.
+  final bool differentRideOtpPerRide;
+
+  /// Master switch for admin-managed coupons (Growth → Coupons). false = no coupon UI anywhere.
+  /// The server also rejects every coupon call with COUPONS_DISABLED while it is off.
+  final bool couponsEnabled;
+
+  /// The rider's city slug (server-sent), passed to the coupon endpoints. Null when unknown.
+  final String? citySlug;
 
   factory BootstrapConfig.safeDefaults() => const BootstrapConfig(
     version: 0,
@@ -127,6 +157,7 @@ class BootstrapConfig {
     final area = (json['serviceArea'] as Map?)?.cast<String, dynamic>();
     final age = (json['age'] as Map?)?.cast<String, dynamic>() ?? {};
     int ageOf(String k, int d) => age[k] is num ? (age[k] as num).toInt() : d;
+    final offers = (json['customerOffers'] as Map?)?.cast<String, dynamic>() ?? {};
     return BootstrapConfig(
       version: (json['version'] as num?)?.toInt() ?? 0,
       maintenanceEnabled: maintenance['enabled'] == true,
@@ -145,6 +176,7 @@ class BootstrapConfig {
           .toList(),
       cityName: city?['name'] as String?,
       cityTopic: ((json['topics'] as Map?)?['city'] as String?),
+      shakthiEnabled: city?['shakthiEnabled'] == true,
       acceptTimeoutSec: (matching['acceptTimeoutSec'] as num?)?.toInt() ?? 15,
       boostStepPaise:
           matching['boostStepPaise'] is num &&
@@ -191,10 +223,33 @@ class BootstrapConfig {
       minSignupAge: ageOf('minSignupAge', 17),
       studentMinAge: ageOf('studentMinAge', 17),
       studentMaxAge: ageOf('studentMaxAge', 21),
+      studentOffersEnabled: offers['studentOffersEnabled'] != false,
+      studentPromptMaxAge: offers['studentPromptMaxAge'] is num
+          ? (offers['studentPromptMaxAge'] as num).toInt()
+          : 24,
+      studentPerkSlides: () {
+        final parsed = parsePerkSlides(offers['studentPerkSlides']);
+        return parsed.isEmpty ? defaultPerkSlides : parsed;
+      }(),
+      differentRideOtpPerRide: offers['differentRideOtpPerRide'] == true,
+      // Top-level, and also inside customerOffers: either one switches the coupon UI on.
+      couponsEnabled:
+          json['couponsEnabled'] == true || offers['couponsEnabled'] == true,
+      citySlug: (city?['slug'] as String?)?.trim().isEmpty ?? true
+          ? null
+          : (city!['slug'] as String).trim(),
     );
   }
 
   Map<String, dynamic> toJson() => {
+    'customerOffers': {
+      'studentOffersEnabled': studentOffersEnabled,
+      'studentPromptMaxAge': studentPromptMaxAge,
+      'studentPerkSlides': studentPerkSlides.map((e) => e.toJson()).toList(),
+      'differentRideOtpPerRide': differentRideOtpPerRide,
+      'couponsEnabled': couponsEnabled,
+    },
+    'couponsEnabled': couponsEnabled,
     'age': {
       'minSignupAge': minSignupAge,
       'studentMinAge': studentMinAge,
@@ -215,6 +270,8 @@ class BootstrapConfig {
     'languages': languages,
     'city': {
       'name': cityName,
+      'slug': citySlug,
+      'shakthiEnabled': shakthiEnabled,
       'services': services.map((e) => e.toJson()).toList(),
     },
     'topics': {'city': cityTopic},

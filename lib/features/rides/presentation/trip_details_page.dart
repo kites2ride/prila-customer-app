@@ -101,6 +101,7 @@ class _TripDetailsPageState extends ConsumerState<TripDetailsPage> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
       child: Scaffold(
+        resizeToAvoidBottomInset: false,
         backgroundColor: c.bgPrimary,
         body: SafeArea(
           child: Column(

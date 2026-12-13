@@ -6,6 +6,10 @@ final rideRepositoryProvider = Provider<RideRepository>(
   (ref) => RideRepository(ref.watch(dioProvider)),
 );
 
+/// The payment method every ride is recorded with (the Wallet UPI choice is display-only for now).
+/// Coupon checks use the same value so what is validated is what the server evaluates at booking.
+const kBookingPaymentMethod = 'cash';
+
 class RideRepository {
   RideRepository(this._dio);
   final Dio _dio;
@@ -20,8 +24,7 @@ class RideRepository {
     required String dropName,
     String pickupAddress = '',
     String dropAddress = '',
-    String? couponCode,
-    bool shakti = false,
+    bool shakthi = false,
   }) async {
     try {
       final res = await _dio.post<Map<String, dynamic>>(
@@ -40,9 +43,8 @@ class RideRepository {
             'name': dropName,
             if (dropAddress.isNotEmpty) 'address': _clip(dropAddress),
           },
-          if (couponCode != null) 'couponCode': couponCode,
-          'shakti': shakti,
-          'paymentMethod': 'cash',
+          'shakthiRequested': shakthi,
+          'paymentMethod': kBookingPaymentMethod,
         },
       );
       return res.data ?? {};
@@ -57,6 +59,7 @@ class RideRepository {
     required String quoteId,
     required String idempotencyKey,
     String? payAt,
+    String? couponCode,
   }) async {
     try {
       final res = await _dio.post<Map<String, dynamic>>(
@@ -64,8 +67,10 @@ class RideRepository {
         data: {
           'quoteId': quoteId,
           'idempotencyKey': idempotencyKey,
-          'paymentMethod': 'cash',
+          'paymentMethod': kBookingPaymentMethod,
           'payAt': ?payAt, // parcels only: 'pickup' | 'drop'
+          // An admin coupon the server validated for this trip; it re-checks and reserves it at booking.
+          'couponCode': ?couponCode,
         },
       );
       return res.data ?? {};

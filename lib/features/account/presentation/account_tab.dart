@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:customer/core/motion/prila_motion.dart';
 import 'package:customer/features/rides/domain/trip_format.dart';
 import 'package:customer/features/profile/data/account_profile.dart';
 import 'package:customer/core/widgets/slide_to_confirm.dart';
@@ -17,6 +18,7 @@ import 'package:customer/features/account/domain/account_menu.dart';
 import 'package:customer/features/account/presentation/account_actions.dart';
 import 'package:customer/features/account/presentation/account_icons.dart';
 import 'package:customer/features/auth/data/auth_repository.dart';
+import 'package:customer/features/coupons/application/coupon_providers.dart';
 import 'package:customer/features/profile/application/profile_controller.dart';
 import 'package:customer/features/push/data/devices_repository.dart';
 import 'package:customer/features/student/presentation/student_card.dart';
@@ -44,9 +46,14 @@ class AccountTab extends ConsumerWidget {
     final locale = ref.watch(localeProvider);
     final cfg = ref.watch(bootstrapProvider).valueOrNull;
     final flags = cfg?.flags ?? const <String, bool>{};
+    final studentOn = cfg?.studentOffersEnabled ?? true;
     final lang = Localizations.localeOf(context).languageCode;
     final sections = (cfg?.account ?? AccountMenu.empty).sections;
     final summary = ref.watch(walletSummaryProvider).valueOrNull ?? WalletSummary.empty;
+    // Coupons master switch: off = no coupon card. The count is the server's list for this rider.
+    final couponsOn = ref.watch(couponsEnabledProvider);
+    final offerCount = couponsOn ? (ref.watch(availableCouponsProvider).valueOrNull?.length ?? 0) : 0;
+    final couponCount = couponsOn ? (offerCount > 0 ? offerCount : summary.promos.length) : 0;
     final phone = ref.watch(riderPhoneProvider).valueOrNull;
     final profile = ref.watch(riderProfileProvider);
 
@@ -100,7 +107,7 @@ class AccountTab extends ConsumerWidget {
     return SafeArea(
       bottom: false,
       child: ListView(
-        padding: EdgeInsets.fromLTRB(PrilaSpace.lg, PrilaSpace.lg, PrilaSpace.lg, 120),
+        padding: EdgeInsets.fromLTRB(PrilaSpace.lg, PrilaSpace.lg, PrilaSpace.lg, PrilaSpace.lg + context.navBottomSpace + MediaQuery.paddingOf(context).bottom),
         children: [
           PrilaMaxWidth(
             child: Column(
@@ -112,8 +119,8 @@ class AccountTab extends ConsumerWidget {
                   phone: phone,
                   rating: summary.riderRating,
                   onTapAvatar: () => context.push('/profile'),
-                ),
-                if (ref.watch(accountProfileProvider).valueOrNull?.isStudentEligible == true) ...[
+                ).prilaEnter(context),
+                if (studentOn && ref.watch(accountProfileProvider).valueOrNull?.isStudentEligible == true) ...[
                   const SizedBox(height: PrilaSpace.sm),
                   Align(
                     alignment: Alignment.centerLeft,
@@ -128,8 +135,10 @@ class AccountTab extends ConsumerWidget {
                   ),
                 ],
                 const SizedBox(height: PrilaSpace.lg),
-                const StudentCard(),
-                const SizedBox(height: PrilaSpace.lg),
+                if (studentOn) ...[
+                  const StudentCard().prilaEnter(context, index: 1),
+                  const SizedBox(height: PrilaSpace.lg),
+                ],
 
                 // ── Quick actions 2×2 (Wallet / Rides live in the bottom bar) ─
                 Row(
@@ -189,15 +198,15 @@ class AccountTab extends ConsumerWidget {
                   link: l10n.shareCode,
                   onTap: () => showInviteSheet(context, ref),
                 ),
-                // Only when the server really has promos for this rider (never a made-up claim).
-                if (summary.promos.isNotEmpty) ...[
+                // Only when the server really has coupons for this rider (never a made-up claim).
+                if (couponsOn && couponCount > 0) ...[
                   const SizedBox(height: PrilaSpace.md),
                   _GrowthCard(
                     tint: 'pink',
                     icon: LucideIcons.percent,
-                    title: l10n.activePromosTitle,
-                    subtitle: l10n.activePromosSub,
-                    onTap: () => onSelectTab(2),
+                    title: couponCount > 1 ? l10n.couponsMultipleTitle : l10n.couponWaitingTitle,
+                    subtitle: l10n.couponsAutoSub,
+                    onTap: () => context.push('/coupons'),
                   ),
                 ],
 
@@ -414,7 +423,7 @@ class _Group extends StatelessWidget {
           ],
         ],
       ),
-    );
+    ).prilaEnter(context, index: 2);
   }
 }
 

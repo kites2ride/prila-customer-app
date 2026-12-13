@@ -21,7 +21,10 @@ enum CancelReason {
   unreachable('CAPTAIN_UNREACHABLE', captainFault: true),
   wrongLocation('WRONG_LOCATION'),
   planChanged('PLAN_CHANGED'),
-  other('OTHER');
+  other('OTHER'),
+
+  /// Shakthi rides only: free, ends the ride and sends the Captain to an instant safety review.
+  pilotMismatch('PILOT_IDENTITY_MISMATCH', captainFault: true);
 
   const CancelReason(this.code, {this.captainFault = false, this.canRematch = false});
   final String code;
@@ -41,6 +44,7 @@ enum CancelReason {
     wrongLocation => l10n.cancelReasonWrongLocation,
     planChanged => l10n.cancelReasonPlanChanged,
     other => l10n.cancelReasonOther,
+    pilotMismatch => l10n.cancelReasonPilotMismatch,
   };
 }
 
@@ -69,6 +73,7 @@ Future<CancelOutcome> showCancelAssignedSheet(
   required int feePaise,
   VoidCallback? onEditLocations,
   VoidCallback? onCallCaptain,
+  bool shakthi = false,
 }) async {
   final out = await showModalBottomSheet<CancelOutcome>(
     context: context,
@@ -82,6 +87,7 @@ Future<CancelOutcome> showCancelAssignedSheet(
       feePaise: feePaise,
       onEditLocations: onEditLocations,
       onCallCaptain: onCallCaptain,
+      shakthi: shakthi,
     ),
   );
   return out ?? CancelOutcome.none;
@@ -175,18 +181,24 @@ class _CancelAssignedSheet extends ConsumerStatefulWidget {
     required this.feePaise,
     this.onEditLocations,
     this.onCallCaptain,
+    this.shakthi = false,
   });
   final String rideId;
   final int feePaise;
   final VoidCallback? onEditLocations;
   final VoidCallback? onCallCaptain;
+  final bool shakthi;
 
   @override
   ConsumerState<_CancelAssignedSheet> createState() => _CancelAssignedSheetState();
 }
 
 class _CancelAssignedSheetState extends ConsumerState<_CancelAssignedSheet> {
-  static const _order = CancelReason.values;
+  /// The mismatch reason exists only on Shakthi rides.
+  List<CancelReason> get _order => [
+    for (final r in CancelReason.values)
+      if (r != CancelReason.pilotMismatch || widget.shakthi) r,
+  ];
   CancelReason? _reason;
   final _otherCtrl = TextEditingController();
   var _busy = false;
@@ -279,6 +291,7 @@ class _CancelAssignedSheetState extends ConsumerState<_CancelAssignedSheet> {
                     for (var i = 0; i < _order.length; i++) ...[
                       _ReasonRow(
                         label: _order[i].label(l10n),
+                        note: _order[i] == CancelReason.pilotMismatch ? l10n.cancelReasonPilotMismatchNote : null,
                         selected: _order[i] == reason,
                         onTap: _busy ? null : () => setState(() => _reason = _order[i]),
                       ),
@@ -405,8 +418,9 @@ class _Nudge extends StatelessWidget {
 }
 
 class _ReasonRow extends StatelessWidget {
-  const _ReasonRow({required this.label, required this.selected, required this.onTap});
+  const _ReasonRow({required this.label, required this.selected, required this.onTap, this.note});
   final String label;
+  final String? note;
   final bool selected;
   final VoidCallback? onTap;
 
@@ -429,12 +443,19 @@ class _ReasonRow extends StatelessWidget {
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: PrilaSpace.md),
-                  child: Text(
-                    label,
-                    style: text.titleSmall?.copyWith(
-                      fontSize: 15,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: text.titleSmall?.copyWith(
+                          fontSize: 15,
+                          fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                        ),
+                      ),
+                      if (note != null)
+                        Text(note!, style: text.bodySmall?.copyWith(fontSize: 12.5, color: c.pickupGreen)),
+                    ],
                   ),
                 ),
               ),

@@ -124,6 +124,44 @@ class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
   }
 }
 
+/// Loading placeholder shaped like a ride-history row (vehicle tile, two text lines, fare).
+class TripListSkeleton extends StatelessWidget {
+  const TripListSkeleton({super.key, this.rows = 6});
+  final int rows;
+
+  @override
+  Widget build(BuildContext context) {
+    return ExcludeSemantics(
+      child: ListView.builder(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: PrilaSpace.lg, vertical: PrilaSpace.md),
+        itemCount: rows,
+        itemBuilder: (_, i) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: PrilaSpace.md),
+          child: Row(
+            children: [
+              const SkeletonBox(width: 52, height: 52, radius: 14),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FractionallySizedBox(widthFactor: 0.7 - (i % 3) * 0.1, child: const SkeletonBox(height: 14)),
+                    const SizedBox(height: 8),
+                    const FractionallySizedBox(widthFactor: 0.45, child: SkeletonBox(height: 11)),
+                  ],
+                ),
+              ),
+              const SizedBox(width: PrilaSpace.md),
+              const SkeletonBox(width: 48, height: 16),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Generic loading placeholder: one tall block then a few text lines.
 class ShimmerLoader extends StatelessWidget {
   const ShimmerLoader({super.key, this.lines = 4});

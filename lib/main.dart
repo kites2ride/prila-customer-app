@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:rive/rive.dart' show RiveNative;
 import 'package:customer/core/config/app_env.dart';
 import 'package:customer/core/firebase/crashlytics_bootstrap.dart';
 import 'package:customer/core/locale/locale_controller.dart';
@@ -22,6 +23,10 @@ Future<void> main() async {
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   AppEnv.assertSecureForRelease();
   await bootstrapCrashlytics();
+  // Once, for the Splash and Searching heroes. If the native lib can't load, RiveHero shows the Flutter fallback.
+  try {
+    await RiveNative.init();
+  } catch (_) {}
   // FCM background / killed-app handler (top level). No-op if Firebase is not configured.
   try {
     FirebaseMessaging.onBackgroundMessage(customerFirebaseMessagingBackgroundHandler);

@@ -3,14 +3,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:customer/core/theme/prila_theme.dart';
+import 'package:customer/features/coupons/application/coupon_providers.dart';
+import 'package:customer/features/coupons/data/coupon_repository.dart';
 import 'package:customer/features/wallet/application/wallet_prefs.dart';
 import 'package:customer/features/wallet/data/wallet_repository.dart';
 import 'package:customer/features/wallet/domain/wallet_summary.dart';
 import 'package:customer/features/wallet/presentation/wallet_tab.dart';
 import 'package:customer/l10n/app_localizations.dart';
 
-Widget host(Widget child, {WalletSummary summary = WalletSummary.empty, Locale locale = const Locale('en')}) => ProviderScope(
-      overrides: [walletSummaryProvider.overrideWith((ref) async => summary)],
+Widget host(
+  Widget child, {
+  WalletSummary summary = WalletSummary.empty,
+  Locale locale = const Locale('en'),
+  List<Override> extra = const [],
+}) =>
+    ProviderScope(
+      overrides: [walletSummaryProvider.overrideWith((ref) async => summary), ...extra],
       child: MaterialApp(
         theme: PrilaTheme.light(),
         locale: locale,
@@ -70,18 +78,25 @@ void main() {
         await tester.pumpWidget(host(const WalletTab(), locale: locale));
         await tester.pump();
         expect(tester.takeException(), isNull);
-        expect(find.text('₹0.00'), findsOneWidget);
+        expect(find.text('₹0'), findsOneWidget);
       });
     }
   }
 
-  testWidgets('credits show the server balance with two decimals; promo count pill appears', (tester) async {
+  testWidgets('credits show the server balance (paise only when non-zero); coupon count pill appears', (tester) async {
     tester.view.physicalSize = const Size(390, 1200);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(host(
       const WalletTab(),
-      summary: const WalletSummary(creditsPaise: 12550, promos: [PromoOffer(code: 'PRILA15', title: 'Zero surge'), PromoOffer(code: 'FIRST100', title: 'First ride')]),
+      summary: const WalletSummary(creditsPaise: 12550),
+      // The count comes from the new Coupons API (GET /coupons/available), not the legacy wallet promos.
+      extra: [
+        couponsEnabledProvider.overrideWithValue(true),
+        availableCouponsProvider.overrideWith(
+          (ref) async => const [CouponOffer(code: 'WELCOME50', title: 'Welcome'), CouponOffer(code: 'SHAKTHI50', title: 'Wednesday Shakthi')],
+        ),
+      ],
     ));
     await tester.pump();
     expect(find.text('₹125.50'), findsOneWidget);

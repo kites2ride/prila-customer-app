@@ -452,6 +452,36 @@ abstract class AppLocalizations {
   /// **'Cancelled'**
   String get statusCancelled;
 
+  /// No description provided for @findingYourPilot.
+  ///
+  /// In en, this message translates to:
+  /// **'Finding your pilot'**
+  String get findingYourPilot;
+
+  /// No description provided for @searchStatusContacting.
+  ///
+  /// In en, this message translates to:
+  /// **'Contacting nearby pilots…'**
+  String get searchStatusContacting;
+
+  /// No description provided for @searchStatusClosest.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking who\'s closest to you…'**
+  String get searchStatusClosest;
+
+  /// No description provided for @searchStatusAlmost.
+  ///
+  /// In en, this message translates to:
+  /// **'Almost there…'**
+  String get searchStatusAlmost;
+
+  /// No description provided for @estimatedFare.
+  ///
+  /// In en, this message translates to:
+  /// **'Estimated fare'**
+  String get estimatedFare;
+
   /// No description provided for @searchingPilots.
   ///
   /// In en, this message translates to:
@@ -607,6 +637,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Set location on map'**
   String get setOnMap;
+
+  /// No description provided for @setOnMapShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Set on map'**
+  String get setOnMapShort;
 
   /// No description provided for @savedHome.
   ///
@@ -1085,7 +1121,7 @@ abstract class AppLocalizations {
   /// No description provided for @creditsHint.
   ///
   /// In en, this message translates to:
-  /// **'Earned from referrals & cashback • Auto-applies on rides'**
+  /// **'Auto-applies from referrals & cashback'**
   String get creditsHint;
 
   /// No description provided for @paymentMethods.
@@ -1103,7 +1139,7 @@ abstract class AppLocalizations {
   /// No description provided for @upiScanPayHint.
   ///
   /// In en, this message translates to:
-  /// **'Pay driver via any UPI app'**
+  /// **'Pay pilot via any UPI app'**
   String get upiScanPayHint;
 
   /// No description provided for @cashHint.
@@ -1112,23 +1148,47 @@ abstract class AppLocalizations {
   /// **'Pay directly after ride'**
   String get cashHint;
 
-  /// No description provided for @promotionsReferrals.
+  /// No description provided for @creditsHistoryLink.
   ///
   /// In en, this message translates to:
-  /// **'Promotions & Referrals'**
-  String get promotionsReferrals;
+  /// **'History'**
+  String get creditsHistoryLink;
 
-  /// No description provided for @promotions.
+  /// No description provided for @walletDefault.
   ///
   /// In en, this message translates to:
-  /// **'Promotions'**
-  String get promotions;
+  /// **'Default'**
+  String get walletDefault;
 
-  /// No description provided for @addPromoCode.
+  /// No description provided for @couponsSub.
   ///
   /// In en, this message translates to:
-  /// **'Add promo code'**
-  String get addPromoCode;
+  /// **'Offers & discounts for your rides'**
+  String get couponsSub;
+
+  /// No description provided for @addCouponSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a coupon for ride discounts'**
+  String get addCouponSub;
+
+  /// No description provided for @couponsReferrals.
+  ///
+  /// In en, this message translates to:
+  /// **'Coupons & Referrals'**
+  String get couponsReferrals;
+
+  /// No description provided for @coupons.
+  ///
+  /// In en, this message translates to:
+  /// **'Coupons'**
+  String get coupons;
+
+  /// No description provided for @addCouponCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Add coupon code'**
+  String get addCouponCode;
 
   /// No description provided for @addReferralCode.
   ///
@@ -1160,11 +1220,11 @@ abstract class AppLocalizations {
   /// **'Apply Code'**
   String get applyCode;
 
-  /// No description provided for @noPromos.
+  /// No description provided for @noCouponsNow.
   ///
   /// In en, this message translates to:
-  /// **'No promotions right now. Check back soon.'**
-  String get noPromos;
+  /// **'No coupons available right now'**
+  String get noCouponsNow;
 
   /// No description provided for @promoSaved.
   ///
@@ -1175,7 +1235,7 @@ abstract class AppLocalizations {
   /// No description provided for @promoNotAvailable.
   ///
   /// In en, this message translates to:
-  /// **'Promo codes are not available yet.'**
+  /// **'Coupons are not available yet.'**
   String get promoNotAvailable;
 
   /// No description provided for @referralApplied.
@@ -1262,17 +1322,11 @@ abstract class AppLocalizations {
   /// **'Your invite code will appear here soon.'**
   String get referralSoon;
 
-  /// No description provided for @activePromosTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'You have active promos'**
-  String get activePromosTitle;
-
-  /// No description provided for @activePromosSub.
+  /// No description provided for @couponsAutoSub.
   ///
   /// In en, this message translates to:
   /// **'We\'ll automatically apply the one that saves you the most'**
-  String get activePromosSub;
+  String get couponsAutoSub;
 
   /// No description provided for @appAndMore.
   ///
@@ -1289,7 +1343,7 @@ abstract class AppLocalizations {
   /// No description provided for @earnSub.
   ///
   /// In en, this message translates to:
-  /// **'Join as a Prila Captain'**
+  /// **'Join as a Prila Pilot'**
   String get earnSub;
 
   /// No description provided for @languageTitle.
@@ -2174,6 +2228,18 @@ abstract class AppLocalizations {
   /// **'No, thanks'**
   String get noThanks;
 
+  /// No description provided for @locationGpsOffBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Location is off · Tap to enable for accurate pickup'**
+  String get locationGpsOffBanner;
+
+  /// No description provided for @locationPermissionBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Location permission off · Tap to allow'**
+  String get locationPermissionBanner;
+
   /// No description provided for @locationOffBanner.
   ///
   /// In en, this message translates to:
@@ -2276,6 +2342,12 @@ abstract class AppLocalizations {
   /// **'now'**
   String get justNow;
 
+  /// No description provided for @profileChangeNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong number? Log out'**
+  String get profileChangeNumber;
+
   /// No description provided for @profileSetupSubtitle.
   ///
   /// In en, this message translates to:
@@ -2311,6 +2383,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Student coupons unlocked!'**
   String get studentUnlocked;
+
+  /// No description provided for @shakthiBikeName.
+  ///
+  /// In en, this message translates to:
+  /// **'Prila Shakthi Bike'**
+  String get shakthiBikeName;
+
+  /// No description provided for @shakthiAutoName.
+  ///
+  /// In en, this message translates to:
+  /// **'Prila Shakthi Auto'**
+  String get shakthiAutoName;
+
+  /// No description provided for @shakthiSwitchTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Prila Shakthi'**
+  String get shakthiSwitchTitle;
+
+  /// No description provided for @shakthiSwitchOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Any nearby pilot · switch on for women pilots only'**
+  String get shakthiSwitchOff;
+
+  /// No description provided for @shakthiTagline.
+  ///
+  /// In en, this message translates to:
+  /// **'Women pilots only · same fare'**
+  String get shakthiTagline;
+
+  /// No description provided for @shakthiUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No Shakthi pilots online right now'**
+  String get shakthiUnavailable;
+
+  /// No description provided for @shakthiDisclaimerBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Shakthi rides are strictly for women passengers; pilots may cancel without penalty if a male rider boards alone.'**
+  String get shakthiDisclaimerBody;
+
+  /// No description provided for @shakthiDisclaimerConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'I understand, book Shakthi'**
+  String get shakthiDisclaimerConfirm;
+
+  /// No description provided for @shakthiDisclaimerCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get shakthiDisclaimerCancel;
+
+  /// No description provided for @cancelReasonPilotMismatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Pilot does not match photo / gender'**
+  String get cancelReasonPilotMismatch;
+
+  /// No description provided for @cancelReasonPilotMismatchNote.
+  ///
+  /// In en, this message translates to:
+  /// **'₹0 fee · Instant safety review'**
+  String get cancelReasonPilotMismatchNote;
 
   /// No description provided for @shaktiToggleTitle.
   ///
@@ -2351,13 +2489,13 @@ abstract class AppLocalizations {
   /// No description provided for @studentPerksTitle.
   ///
   /// In en, this message translates to:
-  /// **'Student Perks / Verify College ID'**
+  /// **'Student Perks'**
   String get studentPerksTitle;
 
   /// No description provided for @studentNoneSub.
   ///
   /// In en, this message translates to:
-  /// **'Upload your College ID to unlock student coupons'**
+  /// **'Verify your College ID for exclusive offers'**
   String get studentNoneSub;
 
   /// No description provided for @studentPendingPill.
@@ -2587,6 +2725,546 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You\'re all set'**
   String get welcomeAboard;
+
+  /// No description provided for @studentPromptTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'College student? Unlock exclusive ride offers'**
+  String get studentPromptTitle;
+
+  /// No description provided for @studentPromptBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Verify your College ID once and get student ride offers.'**
+  String get studentPromptBody;
+
+  /// No description provided for @uploadCollegeId.
+  ///
+  /// In en, this message translates to:
+  /// **'Upload College ID'**
+  String get uploadCollegeId;
+
+  /// No description provided for @notNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get notNow;
+
+  /// No description provided for @ridePinLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Ride PIN'**
+  String get ridePinLabel;
+
+  /// No description provided for @ridePinCaption.
+  ///
+  /// In en, this message translates to:
+  /// **'Your personal ride PIN'**
+  String get ridePinCaption;
+
+  /// No description provided for @rideOtpLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Ride OTP'**
+  String get rideOtpLabel;
+
+  /// No description provided for @perkFreeRidePill.
+  ///
+  /// In en, this message translates to:
+  /// **'1 FREE RIDE · up to ₹40'**
+  String get perkFreeRidePill;
+
+  /// No description provided for @perkRoutePickup.
+  ///
+  /// In en, this message translates to:
+  /// **'College Gate'**
+  String get perkRoutePickup;
+
+  /// No description provided for @perkRouteDrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Town Center'**
+  String get perkRouteDrop;
+
+  /// No description provided for @perkRegularFare.
+  ///
+  /// In en, this message translates to:
+  /// **'₹35'**
+  String get perkRegularFare;
+
+  /// No description provided for @perkStudentFare.
+  ///
+  /// In en, this message translates to:
+  /// **'Student ₹25'**
+  String get perkStudentFare;
+
+  /// No description provided for @perkVerifiedPill.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified'**
+  String get perkVerifiedPill;
+
+  /// No description provided for @perkSkipForNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Skip for now'**
+  String get perkSkipForNow;
+
+  /// No description provided for @couponApplyRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply coupon'**
+  String get couponApplyRow;
+
+  /// No description provided for @couponSheetTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Apply coupon'**
+  String get couponSheetTitle;
+
+  /// No description provided for @couponEnterCode.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter coupon code'**
+  String get couponEnterCode;
+
+  /// No description provided for @couponOffersAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} offers available'**
+  String couponOffersAvailable(String n);
+
+  /// No description provided for @couponBestOffer.
+  ///
+  /// In en, this message translates to:
+  /// **'Save {amount} with {code}'**
+  String couponBestOffer(String amount, String code);
+
+  /// No description provided for @couponSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save {amount}'**
+  String couponSave(String amount);
+
+  /// No description provided for @couponPill.
+  ///
+  /// In en, this message translates to:
+  /// **'{code} · -{amount}'**
+  String couponPill(String code, String amount);
+
+  /// No description provided for @couponRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove coupon'**
+  String get couponRemove;
+
+  /// No description provided for @couponNoOffers.
+  ///
+  /// In en, this message translates to:
+  /// **'No coupons available for this trip right now'**
+  String get couponNoOffers;
+
+  /// No description provided for @couponClearedNote.
+  ///
+  /// In en, this message translates to:
+  /// **'{code} was removed: {reason}'**
+  String couponClearedNote(String code, String reason);
+
+  /// No description provided for @couponStackingHint.
+  ///
+  /// In en, this message translates to:
+  /// **'A discount is already applied to this fare'**
+  String get couponStackingHint;
+
+  /// No description provided for @couponMinFareTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Min fare {amount}'**
+  String couponMinFareTag(String amount);
+
+  /// No description provided for @couponShakthiTag.
+  ///
+  /// In en, this message translates to:
+  /// **'Prila Shakthi only'**
+  String get couponShakthiTag;
+
+  /// No description provided for @couponErrDisabled.
+  ///
+  /// In en, this message translates to:
+  /// **'Coupons are not available right now.'**
+  String get couponErrDisabled;
+
+  /// No description provided for @couponErrInvalid.
+  ///
+  /// In en, this message translates to:
+  /// **'This coupon code is not valid.'**
+  String get couponErrInvalid;
+
+  /// No description provided for @couponErrNotStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'This coupon is not active yet.'**
+  String get couponErrNotStarted;
+
+  /// No description provided for @couponErrExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This coupon has expired.'**
+  String get couponErrExpired;
+
+  /// No description provided for @couponErrExhausted.
+  ///
+  /// In en, this message translates to:
+  /// **'This coupon has been fully claimed.'**
+  String get couponErrExhausted;
+
+  /// No description provided for @couponErrNotToday.
+  ///
+  /// In en, this message translates to:
+  /// **'This coupon is not valid today.'**
+  String get couponErrNotToday;
+
+  /// No description provided for @couponErrNotApplicable.
+  ///
+  /// In en, this message translates to:
+  /// **'This coupon is not valid for this trip.'**
+  String get couponErrNotApplicable;
+
+  /// No description provided for @couponErrMinFare.
+  ///
+  /// In en, this message translates to:
+  /// **'This fare is below the minimum for this coupon.'**
+  String get couponErrMinFare;
+
+  /// No description provided for @couponErrShakthiOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This coupon is for Prila Shakthi rides. Choose Prila Shakthi to use it.'**
+  String get couponErrShakthiOnly;
+
+  /// No description provided for @couponErrStudentsOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'This coupon is for verified students only.'**
+  String get couponErrStudentsOnly;
+
+  /// No description provided for @couponErrAudience.
+  ///
+  /// In en, this message translates to:
+  /// **'This coupon isn\'t available for your account.'**
+  String get couponErrAudience;
+
+  /// No description provided for @couponErrUserLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'You have already used this coupon.'**
+  String get couponErrUserLimit;
+
+  /// No description provided for @couponErrDailyLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'You have reached today\'s limit for this coupon. Try again tomorrow.'**
+  String get couponErrDailyLimit;
+
+  /// No description provided for @couponErrStacking.
+  ///
+  /// In en, this message translates to:
+  /// **'A discount is already applied to this fare, so a coupon can\'t be added.'**
+  String get couponErrStacking;
+
+  /// No description provided for @couponErrGeneric.
+  ///
+  /// In en, this message translates to:
+  /// **'That coupon didn\'t work. Try another one.'**
+  String get couponErrGeneric;
+
+  /// No description provided for @close.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get close;
+
+  /// No description provided for @refresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get refresh;
+
+  /// No description provided for @bookNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Book now'**
+  String get bookNow;
+
+  /// No description provided for @couponDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get couponDetails;
+
+  /// No description provided for @bookWithCoupon.
+  ///
+  /// In en, this message translates to:
+  /// **'Book with this coupon'**
+  String get bookWithCoupon;
+
+  /// No description provided for @couponsMultipleTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You have multiple coupons'**
+  String get couponsMultipleTitle;
+
+  /// No description provided for @couponWaitingTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'You have a coupon waiting'**
+  String get couponWaitingTitle;
+
+  /// No description provided for @couponHeadline.
+  ///
+  /// In en, this message translates to:
+  /// **'{discount} off {scope}'**
+  String couponHeadline(String discount, String scope);
+
+  /// No description provided for @couponHeadlineAny.
+  ///
+  /// In en, this message translates to:
+  /// **'{discount} off your rides'**
+  String couponHeadlineAny(String discount);
+
+  /// No description provided for @couponScopeService.
+  ///
+  /// In en, this message translates to:
+  /// **'{service} rides'**
+  String couponScopeService(String service);
+
+  /// No description provided for @couponScopeShakthi.
+  ///
+  /// In en, this message translates to:
+  /// **'Prila Shakthi rides'**
+  String get couponScopeShakthi;
+
+  /// No description provided for @couponPercentOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{value}%'**
+  String couponPercentOff(String value);
+
+  /// No description provided for @couponMetaLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} left'**
+  String couponMetaLeft(String n);
+
+  /// No description provided for @couponMetaLeftToday.
+  ///
+  /// In en, this message translates to:
+  /// **'{n} left today'**
+  String couponMetaLeftToday(String n);
+
+  /// No description provided for @couponMetaUpTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to {amount} off'**
+  String couponMetaUpTo(String amount);
+
+  /// No description provided for @couponUseBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Use by {date}'**
+  String couponUseBy(String date);
+
+  /// No description provided for @couponEveryDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Every {days} (IST)'**
+  String couponEveryDay(String days);
+
+  /// No description provided for @couponWeekday.
+  ///
+  /// In en, this message translates to:
+  /// **'{day, select, d0{Sunday} d1{Monday} d2{Tuesday} d3{Wednesday} d4{Thursday} d5{Friday} d6{Saturday} other{}}'**
+  String couponWeekday(String day);
+
+  /// No description provided for @couponStudentsOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'Verified students only'**
+  String get couponStudentsOnly;
+
+  /// No description provided for @couponNewUsersOnly.
+  ///
+  /// In en, this message translates to:
+  /// **'New riders only'**
+  String get couponNewUsersOnly;
+
+  /// No description provided for @couponTermMinFare.
+  ///
+  /// In en, this message translates to:
+  /// **'Minimum fare'**
+  String get couponTermMinFare;
+
+  /// No description provided for @couponTermMaxDiscount.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum discount'**
+  String get couponTermMaxDiscount;
+
+  /// No description provided for @couponTermServices.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid on'**
+  String get couponTermServices;
+
+  /// No description provided for @couponTermCities.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid in'**
+  String get couponTermCities;
+
+  /// No description provided for @couponTermPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Payment'**
+  String get couponTermPayment;
+
+  /// No description provided for @couponTermUses.
+  ///
+  /// In en, this message translates to:
+  /// **'Your uses left'**
+  String get couponTermUses;
+
+  /// No description provided for @couponTermValidity.
+  ///
+  /// In en, this message translates to:
+  /// **'Validity'**
+  String get couponTermValidity;
+
+  /// No description provided for @couponTermFor.
+  ///
+  /// In en, this message translates to:
+  /// **'For'**
+  String get couponTermFor;
+
+  /// No description provided for @couponAllServices.
+  ///
+  /// In en, this message translates to:
+  /// **'All services'**
+  String get couponAllServices;
+
+  /// No description provided for @couponAllCities.
+  ///
+  /// In en, this message translates to:
+  /// **'All cities'**
+  String get couponAllCities;
+
+  /// No description provided for @couponAnyPayment.
+  ///
+  /// In en, this message translates to:
+  /// **'Cash or UPI'**
+  String get couponAnyPayment;
+
+  /// No description provided for @couponNoMinFare.
+  ///
+  /// In en, this message translates to:
+  /// **'No minimum'**
+  String get couponNoMinFare;
+
+  /// No description provided for @couponNoLimit.
+  ///
+  /// In en, this message translates to:
+  /// **'No limit'**
+  String get couponNoLimit;
+
+  /// No description provided for @couponNoEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'No end date'**
+  String get couponNoEnd;
+
+  /// No description provided for @couponAllRiders.
+  ///
+  /// In en, this message translates to:
+  /// **'All riders'**
+  String get couponAllRiders;
+
+  /// No description provided for @couponTapToCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to copy'**
+  String get couponTapToCopy;
+
+  /// No description provided for @couponAutoPill.
+  ///
+  /// In en, this message translates to:
+  /// **'{code} · Auto-applied (-{amount})'**
+  String couponAutoPill(String code, String amount);
+
+  /// No description provided for @couponChange.
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get couponChange;
+
+  /// No description provided for @couponTicketGet.
+  ///
+  /// In en, this message translates to:
+  /// **'Get {offer}'**
+  String couponTicketGet(String offer);
+
+  /// No description provided for @couponTicketDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Coupon details'**
+  String get couponTicketDetails;
+
+  /// No description provided for @couponsAutoNote.
+  ///
+  /// In en, this message translates to:
+  /// **'Best eligible coupon auto-applies when you book'**
+  String get couponsAutoNote;
+
+  /// No description provided for @couponsAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Available coupons ({count})'**
+  String couponsAvailable(int count);
+
+  /// No description provided for @couponValidTill.
+  ///
+  /// In en, this message translates to:
+  /// **'Valid till {date}'**
+  String couponValidTill(String date);
+
+  /// No description provided for @couponsTermsNote.
+  ///
+  /// In en, this message translates to:
+  /// **'All terms & conditions apply'**
+  String get couponsTermsNote;
+
+  /// No description provided for @couponOff.
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} off'**
+  String couponOff(String amount);
+
+  /// No description provided for @couponAppliedAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'{code} · Auto-applied · Saving {amount}'**
+  String couponAppliedAuto(String code, String amount);
+
+  /// No description provided for @couponAppliedManual.
+  ///
+  /// In en, this message translates to:
+  /// **'{code} · Saving {amount}'**
+  String couponAppliedManual(String code, String amount);
+
+  /// No description provided for @couponRemoveShort.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get couponRemoveShort;
 }
 
 class _AppLocalizationsDelegate

@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:customer/core/motion/prila_motion.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/layout/responsive.dart';
 import 'package:customer/core/theme/prila_theme.dart';
@@ -144,7 +145,7 @@ class _RideHistoryTabState extends ConsumerState<RideHistoryTab> {
             const SizedBox(height: 12),
             Expanded(
               child: async.when(
-                loading: () => const ShimmerLoader(lines: 6),
+                loading: () => const TripListSkeleton(),
                 error: (e, _) => ErrorState(
                   message: e.toString(),
                   onRetry: () => ref.invalidate(rideHistoryProvider),
@@ -185,7 +186,7 @@ class _RideHistoryTabState extends ConsumerState<RideHistoryTab> {
                               r['serviceType']?.toString() ?? '',
                             ),
                           ),
-                        );
+                        ).prilaEnter(context, index: i);
                       },
                     ),
                   );

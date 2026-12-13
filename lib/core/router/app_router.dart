@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:customer/features/student/presentation/student_perks_showcase_page.dart';
 import 'package:customer/features/student/presentation/student_verification_screen.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/storage/secure_store.dart';
@@ -24,6 +25,7 @@ import 'package:customer/features/booking/presentation/confirm_ride_page.dart';
 import 'package:customer/features/booking/presentation/pin_picker_page.dart';
 import 'package:customer/features/booking/presentation/search_place_page.dart';
 import 'package:customer/features/rides/presentation/rate_ride_page.dart';
+import 'package:customer/features/wallet/coupons_page.dart';
 import 'package:customer/features/rides/presentation/trip_details_page.dart';
 import 'package:customer/features/rides/presentation/ride_tracking_page.dart';
 import 'package:customer/features/splash/presentation/splash_page.dart';
@@ -53,9 +55,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/profile-setup', builder: (_, __) => const ProfileSetupPage()),
       GoRoute(path: '/home', builder: (_, __) => const HomeShell()),
       GoRoute(path: '/notifications', builder: (_, __) => const NotificationsPage()),
+      GoRoute(
+        path: '/coupons',
+        builder: (_, state) => CouponsPage(startWithCodeEntry: state.uri.queryParameters['add'] == '1'),
+      ),
       GoRoute(path: '/saved-places', builder: (_, __) => const SavedPlacesPage()),
       GoRoute(path: '/settings', builder: (_, __) => const SettingsPage()),
       GoRoute(path: '/profile', builder: (_, __) => const ProfilePage()),
+      GoRoute(path: '/student-perks', builder: (_, __) => const StudentPerksShowcasePage()),
       GoRoute(path: '/student-verification', builder: (_, __) => const StudentVerificationScreen()),
       GoRoute(
         path: '/coming-soon/:id',
@@ -136,6 +143,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
 
       if (perms != '1' && loc != '/permissions') return '/permissions';
       if (perms == '1' && !authed && loc != '/login' && loc != '/otp') return '/login';
+      // Signed in but Basic Details unfinished: nothing else is reachable, whatever the token says.
+      if (authed && await store.read(SecureStore.profileCompletedKey) == '0') {
+        return loc == '/profile-setup' ? null : '/profile-setup';
+      }
       if (authed && (loc == '/login' || loc == '/otp' || loc == '/permissions')) return '/home';
       return null;
     },

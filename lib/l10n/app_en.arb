@@ -80,6 +80,11 @@
   "statusCompleted": "Trip completed",
   "statusNoPilot": "No pilots nearby",
   "statusCancelled": "Cancelled",
+  "findingYourPilot": "Finding your pilot",
+  "searchStatusContacting": "Contacting nearby pilots…",
+  "searchStatusClosest": "Checking who's closest to you…",
+  "searchStatusAlmost": "Almost there…",
+  "estimatedFare": "Estimated fare",
   "searchingPilots": "Looking for nearby pilots",
   "shareOtp": "Share this OTP with your pilot to start",
   "fare": "Fare",
@@ -109,6 +114,7 @@
   "currentLocation": "Current location",
   "useCurrentLocation": "Use current location",
   "setOnMap": "Set location on map",
+  "setOnMapShort": "Set on map",
   "savedHome": "Home",
   "savedWork": "Work",
   "saveAsHome": "Save as Home",
@@ -233,22 +239,26 @@
   "hintRailway": "Railway Station...",
   "hintBusStand": "Bus Stand...",
   "prilaCredits": "Prila Credits",
-  "creditsHint": "Earned from referrals & cashback • Auto-applies on rides",
+  "creditsHint": "Auto-applies from referrals & cashback",
   "paymentMethods": "Payment methods",
   "upiScanPay": "UPI Scan and Pay",
-  "upiScanPayHint": "Pay driver via any UPI app",
+  "upiScanPayHint": "Pay pilot via any UPI app",
   "cashHint": "Pay directly after ride",
-  "promotionsReferrals": "Promotions & Referrals",
-  "promotions": "Promotions",
-  "addPromoCode": "Add promo code",
+  "creditsHistoryLink": "History",
+  "walletDefault": "Default",
+  "couponsSub": "Offers & discounts for your rides",
+  "addCouponSub": "Enter a coupon for ride discounts",
+  "couponsReferrals": "Coupons & Referrals",
+  "coupons": "Coupons",
+  "addCouponCode": "Add coupon code",
   "addReferralCode": "Add referral code",
   "referralHint": "Got an invite code from a friend?",
   "promoInputHint": "Enter code e.g. PRILA15",
   "referralInputHint": "Enter invite code",
   "applyCode": "Apply Code",
-  "noPromos": "No promotions right now. Check back soon.",
+  "noCouponsNow": "No coupons available right now",
   "promoSaved": "Code saved. It is applied when you book.",
-  "promoNotAvailable": "Promo codes are not available yet.",
+  "promoNotAvailable": "Coupons are not available yet.",
   "referralApplied": "Referral code added.",
   "referralNotAvailable": "Referral codes are not available yet.",
   "codeInvalid": "That code didn't work. Check it and try again.",
@@ -263,11 +273,10 @@
   "codeCopied": "Code copied",
   "shareWhatsApp": "Share on WhatsApp",
   "referralSoon": "Your invite code will appear here soon.",
-  "activePromosTitle": "You have active promos",
-  "activePromosSub": "We'll automatically apply the one that saves you the most",
+  "couponsAutoSub": "We'll automatically apply the one that saves you the most",
   "appAndMore": "App & More",
   "earnTitle": "Earn by driving or delivering",
-  "earnSub": "Join as a Prila Captain",
+  "earnSub": "Join as a Prila Pilot",
   "languageTitle": "Choose language",
   "langEnglish": "English",
   "langTelugu": "తెలుగు",
@@ -505,6 +514,8 @@
   "locationPromptTitle": "Turn on location",
   "locationPromptBody": "Prila needs your location to set your pickup point and show Captains near you.",
   "noThanks": "No, thanks",
+  "locationGpsOffBanner": "Location is off · Tap to enable for accurate pickup",
+  "locationPermissionBanner": "Location permission off · Tap to allow",
   "locationOffBanner": "Location is off • Tap to turn on",
   "findingLocation": "Finding your location...",
   "setPickupLocation": "Set pickup location",
@@ -522,6 +533,7 @@
   "groupToday": "Today",
   "groupEarlier": "Earlier",
   "justNow": "now",
+  "profileChangeNumber": "Wrong number? Log out",
   "profileSetupSubtitle": "A few details and you're ready to ride.",
   "fullNameLabel": "Full name",
   "genderShaktiHelper": "Female riders unlock Shakti — ride exclusively with female Captains.",
@@ -535,14 +547,25 @@
     }
   },
   "studentUnlocked": "Student coupons unlocked!",
+  "shakthiBikeName": "Prila Shakthi Bike",
+  "shakthiAutoName": "Prila Shakthi Auto",
+  "shakthiSwitchTitle": "Prila Shakthi",
+  "shakthiSwitchOff": "Any nearby pilot · switch on for women pilots only",
+  "shakthiTagline": "Women pilots only · same fare",
+  "shakthiUnavailable": "No Shakthi pilots online right now",
+  "shakthiDisclaimerBody": "Shakthi rides are strictly for women passengers; pilots may cancel without penalty if a male rider boards alone.",
+  "shakthiDisclaimerConfirm": "I understand, book Shakthi",
+  "shakthiDisclaimerCancel": "Cancel",
+  "cancelReasonPilotMismatch": "Pilot does not match photo / gender",
+  "cancelReasonPilotMismatchNote": "₹0 fee · Instant safety review",
   "shaktiToggleTitle": "Shakti • Female Captain Only",
   "shaktiNoneNearby": "No Shakti Captains online nearby right now.",
   "noShaktiTitle": "No Shakti Captains available right now",
   "tryShaktiAgain": "Try Shakti Again",
   "bookAnyCaptain": "Book any verified Captain",
   "shaktiCaptainBadge": "Shakti Captain",
-  "studentPerksTitle": "Student Perks / Verify College ID",
-  "studentNoneSub": "Upload your College ID to unlock student coupons",
+  "studentPerksTitle": "Student Perks",
+  "studentNoneSub": "Verify your College ID for exclusive offers",
   "studentPendingPill": "Under Review",
   "studentPendingSub": "Under Review • Usually verified within 24 hrs",
   "studentVerifiedBadge": "Verified Student",
@@ -601,5 +624,217 @@
   "sosSheetTitle": "Send an emergency alert?",
   "sosSheetBody": "We alert Prila support and your emergency contact with your live location.",
   "tapToFlip": "Tap to flip",
-  "welcomeAboard": "You're all set"
+  "welcomeAboard": "You're all set",
+  "studentPromptTitle": "College student? Unlock exclusive ride offers",
+  "studentPromptBody": "Verify your College ID once and get student ride offers.",
+  "uploadCollegeId": "Upload College ID",
+  "notNow": "Not now",
+  "ridePinLabel": "Ride PIN",
+  "ridePinCaption": "Your personal ride PIN",
+  "rideOtpLabel": "Ride OTP",
+  "perkFreeRidePill": "1 FREE RIDE · up to ₹40",
+  "perkRoutePickup": "College Gate",
+  "perkRouteDrop": "Town Center",
+  "perkRegularFare": "₹35",
+  "perkStudentFare": "Student ₹25",
+  "perkVerifiedPill": "Verified",
+  "perkSkipForNow": "Skip for now",
+  "couponApplyRow": "Apply coupon",
+  "couponSheetTitle": "Apply coupon",
+  "couponEnterCode": "Enter coupon code",
+  "couponOffersAvailable": "{n} offers available",
+  "@couponOffersAvailable": {
+    "placeholders": {
+      "n": { "type": "String" }
+    }
+  },
+  "couponBestOffer": "Save {amount} with {code}",
+  "@couponBestOffer": {
+    "placeholders": {
+      "amount": { "type": "String" },
+      "code": { "type": "String" }
+    }
+  },
+  "couponSave": "Save {amount}",
+  "@couponSave": {
+    "placeholders": {
+      "amount": { "type": "String" }
+    }
+  },
+  "couponPill": "{code} · -{amount}",
+  "@couponPill": {
+    "placeholders": {
+      "code": { "type": "String" },
+      "amount": { "type": "String" }
+    }
+  },
+  "couponRemove": "Remove coupon",
+  "couponNoOffers": "No coupons available for this trip right now",
+  "couponClearedNote": "{code} was removed: {reason}",
+  "@couponClearedNote": {
+    "placeholders": {
+      "code": { "type": "String" },
+      "reason": { "type": "String" }
+    }
+  },
+  "couponStackingHint": "A discount is already applied to this fare",
+  "couponMinFareTag": "Min fare {amount}",
+  "@couponMinFareTag": {
+    "placeholders": {
+      "amount": { "type": "String" }
+    }
+  },
+  "couponShakthiTag": "Prila Shakthi only",
+  "couponErrDisabled": "Coupons are not available right now.",
+  "couponErrInvalid": "This coupon code is not valid.",
+  "couponErrNotStarted": "This coupon is not active yet.",
+  "couponErrExpired": "This coupon has expired.",
+  "couponErrExhausted": "This coupon has been fully claimed.",
+  "couponErrNotToday": "This coupon is not valid today.",
+  "couponErrNotApplicable": "This coupon is not valid for this trip.",
+  "couponErrMinFare": "This fare is below the minimum for this coupon.",
+  "couponErrShakthiOnly": "This coupon is for Prila Shakthi rides. Choose Prila Shakthi to use it.",
+  "couponErrStudentsOnly": "This coupon is for verified students only.",
+  "couponErrAudience": "This coupon isn't available for your account.",
+  "couponErrUserLimit": "You have already used this coupon.",
+  "couponErrDailyLimit": "You have reached today's limit for this coupon. Try again tomorrow.",
+  "couponErrStacking": "A discount is already applied to this fare, so a coupon can't be added.",
+  "couponErrGeneric": "That coupon didn't work. Try another one.",
+  "close": "Close",
+  "refresh": "Refresh",
+  "bookNow": "Book now",
+  "couponDetails": "Details",
+  "bookWithCoupon": "Book with this coupon",
+  "couponsMultipleTitle": "You have multiple coupons",
+  "couponWaitingTitle": "You have a coupon waiting",
+  "couponHeadline": "{discount} off {scope}",
+  "@couponHeadline": {
+    "placeholders": {
+      "discount": {
+        "type": "String"
+      },
+      "scope": {
+        "type": "String"
+      }
+    }
+  },
+  "couponHeadlineAny": "{discount} off your rides",
+  "@couponHeadlineAny": {
+    "placeholders": {
+      "discount": {
+        "type": "String"
+      }
+    }
+  },
+  "couponScopeService": "{service} rides",
+  "@couponScopeService": {
+    "placeholders": {
+      "service": {
+        "type": "String"
+      }
+    }
+  },
+  "couponScopeShakthi": "Prila Shakthi rides",
+  "couponPercentOff": "{value}%",
+  "@couponPercentOff": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "couponMetaLeft": "{n} left",
+  "@couponMetaLeft": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "couponMetaLeftToday": "{n} left today",
+  "@couponMetaLeftToday": {
+    "placeholders": {
+      "n": {
+        "type": "String"
+      }
+    }
+  },
+  "couponMetaUpTo": "Up to {amount} off",
+  "@couponMetaUpTo": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "couponUseBy": "Use by {date}",
+  "@couponUseBy": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "couponEveryDay": "Every {days} (IST)",
+  "@couponEveryDay": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "couponWeekday": "{day, select, d0{Sunday} d1{Monday} d2{Tuesday} d3{Wednesday} d4{Thursday} d5{Friday} d6{Saturday} other{}}",
+  "@couponWeekday": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "couponStudentsOnly": "Verified students only",
+  "couponNewUsersOnly": "New riders only",
+  "couponTermMinFare": "Minimum fare",
+  "couponTermMaxDiscount": "Maximum discount",
+  "couponTermServices": "Valid on",
+  "couponTermCities": "Valid in",
+  "couponTermPayment": "Payment",
+  "couponTermUses": "Your uses left",
+  "couponTermValidity": "Validity",
+  "couponTermFor": "For",
+  "couponAllServices": "All services",
+  "couponAllCities": "All cities",
+  "couponAnyPayment": "Cash or UPI",
+  "couponNoMinFare": "No minimum",
+  "couponNoLimit": "No limit",
+  "couponNoEnd": "No end date",
+  "couponAllRiders": "All riders",
+  "couponTapToCopy": "Tap to copy",
+  "couponAutoPill": "{code} · Auto-applied (-{amount})",
+  "@couponAutoPill": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "couponChange": "Change",
+  "couponTicketGet": "Get {offer}",
+  "@couponTicketGet": {"placeholders": {"offer": {"type": "String"}}},
+  "couponTicketDetails": "Coupon details",
+  "couponsAutoNote": "Best eligible coupon auto-applies when you book",
+  "couponsAvailable": "Available coupons ({count})",
+  "@couponsAvailable": {"placeholders": {"count": {"type": "int"}}},
+  "couponValidTill": "Valid till {date}",
+  "@couponValidTill": {"placeholders": {"date": {"type": "String"}}},
+  "couponsTermsNote": "All terms & conditions apply",
+  "couponOff": "{amount} off",
+  "@couponOff": {"placeholders": {"amount": {"type": "String"}}},
+  "couponAppliedAuto": "{code} · Auto-applied · Saving {amount}",
+  "@couponAppliedAuto": {"placeholders": {"code": {"type": "String"}, "amount": {"type": "String"}}},
+  "couponAppliedManual": "{code} · Saving {amount}",
+  "@couponAppliedManual": {"placeholders": {"code": {"type": "String"}, "amount": {"type": "String"}}},
+  "couponRemoveShort": "Remove"
 }

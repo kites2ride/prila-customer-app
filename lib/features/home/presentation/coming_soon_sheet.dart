@@ -16,7 +16,9 @@ Future<void> showComingSoonSheet(
     context: context,
     useSafeArea: false,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(PrilaRadius.sheet)),
+      borderRadius: BorderRadius.vertical(
+        top: Radius.circular(PrilaRadius.sheet),
+      ),
     ),
     builder: (_) => _ComingSoonSheet(type: type, name: name, message: message),
   );
@@ -37,7 +39,9 @@ class _ComingSoonSheet extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final c = context.prilaColors;
     final text = Theme.of(context).textTheme;
-    final body = message.trim().isEmpty ? l10n.comingSoonDefaultMessage : message.trim();
+    final body = message.trim().isEmpty
+        ? l10n.comingSoonDefaultMessage
+        : message.trim();
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
@@ -51,7 +55,11 @@ class _ComingSoonSheet extends StatelessWidget {
           children: [
             Opacity(
               opacity: 0.72,
-              child: PrilaVehicleIcon.fromString(type, boxSize: 64, iconSize: 44),
+              child: PrilaVehicleIcon.fromString(
+                type,
+                boxSize: 64,
+                iconSize: 44,
+              ),
             ),
             const SizedBox(height: PrilaSpace.lg),
             Text(

@@ -194,6 +194,22 @@ class AppLocalizationsTe extends AppLocalizations {
   String get statusCancelled => 'రద్దు';
 
   @override
+  String get findingYourPilot => 'మీ పైలట్‌ను వెతుకుతున్నాం';
+
+  @override
+  String get searchStatusContacting => 'సమీప పైలట్లను సంప్రదిస్తున్నాం…';
+
+  @override
+  String get searchStatusClosest =>
+      'మీకు అత్యంత దగ్గరలో ఉన్నవారిని చూస్తున్నాం…';
+
+  @override
+  String get searchStatusAlmost => 'దాదాపు అయిపోయింది…';
+
+  @override
+  String get estimatedFare => 'అంచనా ఛార్జీ';
+
+  @override
   String get searchingPilots => 'సమీప పైలట్లను వెతుకుతున్నాం';
 
   @override
@@ -270,6 +286,9 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get setOnMap => 'మ్యాప్‌లో స్థలం ఎంచుకోండి';
+
+  @override
+  String get setOnMapShort => 'మ్యాప్‌లో ఎంచుకోండి';
 
   @override
   String get savedHome => 'ఇల్లు';
@@ -529,8 +548,7 @@ class AppLocalizationsTe extends AppLocalizations {
   String get prilaCredits => 'ప్రిలా క్రెడిట్స్';
 
   @override
-  String get creditsHint =>
-      'రిఫరల్స్ & క్యాష్‌బ్యాక్ నుండి • రైడ్లలో ఆటోమేటిక్‌గా వర్తిస్తుంది';
+  String get creditsHint => 'రిఫరల్స్, క్యాష్‌బ్యాక్ ఆటోమేటిక్‌గా వర్తిస్తుంది';
 
   @override
   String get paymentMethods => 'చెల్లింపు పద్ధతులు';
@@ -539,19 +557,31 @@ class AppLocalizationsTe extends AppLocalizations {
   String get upiScanPay => 'UPI స్కాన్ & పే';
 
   @override
-  String get upiScanPayHint => 'ఏదైనా UPI యాప్‌తో డ్రైవర్‌కు చెల్లించండి';
+  String get upiScanPayHint => 'ఏదైనా UPI యాప్‌తో పైలట్‌కు చెల్లించండి';
 
   @override
   String get cashHint => 'రైడ్ తర్వాత నేరుగా చెల్లించండి';
 
   @override
-  String get promotionsReferrals => 'ప్రమోషన్లు & రిఫరల్స్';
+  String get creditsHistoryLink => 'చరిత్ర';
 
   @override
-  String get promotions => 'ప్రమోషన్లు';
+  String get walletDefault => 'డిఫాల్ట్';
 
   @override
-  String get addPromoCode => 'ప్రోమో కోడ్ జోడించండి';
+  String get couponsSub => 'మీ రైడ్ల కోసం ఆఫర్లు & డిస్కౌంట్లు';
+
+  @override
+  String get addCouponSub => 'రైడ్ డిస్కౌంట్ కోసం కూపన్ నమోదు చేయండి';
+
+  @override
+  String get couponsReferrals => 'కూపన్లు & రిఫరల్స్';
+
+  @override
+  String get coupons => 'కూపన్లు';
+
+  @override
+  String get addCouponCode => 'కూపన్ కోడ్ జోడించండి';
 
   @override
   String get addReferralCode => 'రిఫరల్ కోడ్ జోడించండి';
@@ -569,13 +599,13 @@ class AppLocalizationsTe extends AppLocalizations {
   String get applyCode => 'కోడ్ వర్తింపజేయండి';
 
   @override
-  String get noPromos => 'ఇప్పుడు ప్రమోషన్లు లేవు. త్వరలో మళ్లీ చూడండి.';
+  String get noCouponsNow => 'ఇప్పుడు కూపన్లు అందుబాటులో లేవు';
 
   @override
   String get promoSaved => 'కోడ్ సేవ్ అయింది. బుక్ చేసినప్పుడు వర్తిస్తుంది.';
 
   @override
-  String get promoNotAvailable => 'ప్రోమో కోడ్‌లు ఇంకా అందుబాటులో లేవు.';
+  String get promoNotAvailable => 'కూపన్లు ఇంకా అందుబాటులో లేవు.';
 
   @override
   String get referralApplied => 'రిఫరల్ కోడ్ జోడించబడింది.';
@@ -622,10 +652,7 @@ class AppLocalizationsTe extends AppLocalizations {
   String get referralSoon => 'మీ ఆహ్వాన కోడ్ త్వరలో ఇక్కడ కనిపిస్తుంది.';
 
   @override
-  String get activePromosTitle => 'మీకు యాక్టివ్ ప్రోమోలు ఉన్నాయి';
-
-  @override
-  String get activePromosSub =>
+  String get couponsAutoSub =>
       'మీకు ఎక్కువ ఆదా చేసేదాన్ని మేము ఆటోమేటిక్‌గా వర్తింపజేస్తాము';
 
   @override
@@ -635,7 +662,7 @@ class AppLocalizationsTe extends AppLocalizations {
   String get earnTitle => 'డ్రైవింగ్ లేదా డెలివరీతో సంపాదించండి';
 
   @override
-  String get earnSub => 'ప్రిలా కెప్టెన్‌గా చేరండి';
+  String get earnSub => 'ప్రిలా పైలట్‌గా చేరండి';
 
   @override
   String get languageTitle => 'భాషను ఎంచుకోండి';
@@ -1115,6 +1142,14 @@ class AppLocalizationsTe extends AppLocalizations {
   String get noThanks => 'వద్దు, ధన్యవాదాలు';
 
   @override
+  String get locationGpsOffBanner =>
+      'లొకేషన్ ఆఫ్‌లో ఉంది · ఖచ్చితమైన పికప్ కోసం ఆన్ చేయడానికి నొక్కండి';
+
+  @override
+  String get locationPermissionBanner =>
+      'లొకేషన్ అనుమతి ఆఫ్‌లో ఉంది · అనుమతించడానికి నొక్కండి';
+
+  @override
   String get locationOffBanner =>
       'లొకేషన్ ఆఫ్‌లో ఉంది • ఆన్ చేయడానికి నొక్కండి';
 
@@ -1168,6 +1203,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get justNow => 'ఇప్పుడే';
 
   @override
+  String get profileChangeNumber => 'నంబర్ మార్చాలా? లాగ్ అవుట్';
+
+  @override
   String get profileSetupSubtitle => 'కొన్ని వివరాలు ఇవ్వండి, రైడ్‌కు సిద్ధం.';
 
   @override
@@ -1189,6 +1227,41 @@ class AppLocalizationsTe extends AppLocalizations {
   String get studentUnlocked => 'విద్యార్థి కూపన్లు అన్‌లాక్ అయ్యాయి!';
 
   @override
+  String get shakthiBikeName => 'ప్రిలా శక్తి బైక్';
+
+  @override
+  String get shakthiAutoName => 'ప్రిలా శక్తి ఆటో';
+
+  @override
+  String get shakthiSwitchTitle => 'ప్రిలా శక్తి';
+
+  @override
+  String get shakthiSwitchOff =>
+      'దగ్గరలోని ఏ పైలట్ అయినా · మహిళా పైలట్ల కోసం ఆన్ చేయండి';
+
+  @override
+  String get shakthiTagline => 'మహిళా పైలట్లు మాత్రమే · అదే ఛార్జీ';
+
+  @override
+  String get shakthiUnavailable => 'ప్రస్తుతం శక్తి పైలట్లు ఆన్‌లైన్‌లో లేరు';
+
+  @override
+  String get shakthiDisclaimerBody =>
+      'శక్తి రైడ్‌లు మహిళా ప్రయాణికుల కోసం మాత్రమే; ఒక పురుషుడు ఒంటరిగా ఎక్కితే పైలట్లు జరిమానా లేకుండా రద్దు చేయవచ్చు.';
+
+  @override
+  String get shakthiDisclaimerConfirm => 'అర్థమైంది, శక్తి బుక్ చేయండి';
+
+  @override
+  String get shakthiDisclaimerCancel => 'రద్దు';
+
+  @override
+  String get cancelReasonPilotMismatch => 'పైలట్ ఫోటో / లింగంతో సరిపోలడం లేదు';
+
+  @override
+  String get cancelReasonPilotMismatchNote => '₹0 ఛార్జీ · తక్షణ భద్రతా సమీక్ష';
+
+  @override
   String get shaktiToggleTitle => 'శక్తి • మహిళా కెప్టెన్ మాత్రమే';
 
   @override
@@ -1208,11 +1281,11 @@ class AppLocalizationsTe extends AppLocalizations {
   String get shaktiCaptainBadge => 'శక్తి కెప్టెన్';
 
   @override
-  String get studentPerksTitle => 'విద్యార్థి ప్రయోజనాలు / కాలేజీ ID ధృవీకరణ';
+  String get studentPerksTitle => 'విద్యార్థి ప్రయోజనాలు';
 
   @override
   String get studentNoneSub =>
-      'విద్యార్థి కూపన్ల కోసం మీ కాలేజీ IDని అప్‌లోడ్ చేయండి';
+      'ప్రత్యేక ఆఫర్ల కోసం మీ కాలేజీ IDని ధృవీకరించండి';
 
   @override
   String get studentPendingPill => 'సమీక్షలో ఉంది';
@@ -1342,4 +1415,338 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get welcomeAboard => 'అన్నీ సిద్ధం';
+
+  @override
+  String get studentPromptTitle =>
+      'కాలేజీ విద్యార్థా? ప్రత్యేక రైడ్ ఆఫర్లు పొందండి';
+
+  @override
+  String get studentPromptBody =>
+      'మీ కాలేజీ IDని ఒక్కసారి ధృవీకరించి విద్యార్థి రైడ్ ఆఫర్లు పొందండి.';
+
+  @override
+  String get uploadCollegeId => 'కాలేజీ ID అప్‌లోడ్ చేయండి';
+
+  @override
+  String get notNow => 'ఇప్పుడు వద్దు';
+
+  @override
+  String get ridePinLabel => 'రైడ్ PIN';
+
+  @override
+  String get ridePinCaption => 'మీ వ్యక్తిగత రైడ్ PIN';
+
+  @override
+  String get rideOtpLabel => 'రైడ్ OTP';
+
+  @override
+  String get perkFreeRidePill => '1 ఉచిత రైడ్ · ₹40 వరకు';
+
+  @override
+  String get perkRoutePickup => 'కాలేజ్ గేట్';
+
+  @override
+  String get perkRouteDrop => 'టౌన్ సెంటర్';
+
+  @override
+  String get perkRegularFare => '₹35';
+
+  @override
+  String get perkStudentFare => 'విద్యార్థి ₹25';
+
+  @override
+  String get perkVerifiedPill => 'ధృవీకరించబడింది';
+
+  @override
+  String get perkSkipForNow => 'ప్రస్తుతానికి స్కిప్ చేయండి';
+
+  @override
+  String get couponApplyRow => 'కూపన్ వర్తింపజేయండి';
+
+  @override
+  String get couponSheetTitle => 'కూపన్ వర్తింపజేయండి';
+
+  @override
+  String get couponEnterCode => 'కూపన్ కోడ్ నమోదు చేయండి';
+
+  @override
+  String couponOffersAvailable(String n) {
+    return '$n ఆఫర్లు అందుబాటులో ఉన్నాయి';
+  }
+
+  @override
+  String couponBestOffer(String amount, String code) {
+    return '$codeతో $amount ఆదా చేయండి';
+  }
+
+  @override
+  String couponSave(String amount) {
+    return '$amount ఆదా';
+  }
+
+  @override
+  String couponPill(String code, String amount) {
+    return '$code · -$amount';
+  }
+
+  @override
+  String get couponRemove => 'కూపన్ తొలగించు';
+
+  @override
+  String get couponNoOffers => 'ఈ ట్రిప్‌కు ప్రస్తుతం కూపన్లు లేవు';
+
+  @override
+  String couponClearedNote(String code, String reason) {
+    return '$code తొలగించబడింది: $reason';
+  }
+
+  @override
+  String get couponStackingHint => 'ఈ ఛార్జీకి ఇప్పటికే డిస్కౌంట్ వర్తించింది';
+
+  @override
+  String couponMinFareTag(String amount) {
+    return 'కనీస ఛార్జీ $amount';
+  }
+
+  @override
+  String get couponShakthiTag => 'ప్రిలా శక్తి మాత్రమే';
+
+  @override
+  String get couponErrDisabled => 'కూపన్లు ప్రస్తుతం అందుబాటులో లేవు.';
+
+  @override
+  String get couponErrInvalid => 'ఈ కూపన్ కోడ్ చెల్లదు.';
+
+  @override
+  String get couponErrNotStarted => 'ఈ కూపన్ ఇంకా ప్రారంభం కాలేదు.';
+
+  @override
+  String get couponErrExpired => 'ఈ కూపన్ గడువు ముగిసింది.';
+
+  @override
+  String get couponErrExhausted => 'ఈ కూపన్ పూర్తిగా వినియోగించబడింది.';
+
+  @override
+  String get couponErrNotToday => 'ఈ కూపన్ ఈ రోజు చెల్లదు.';
+
+  @override
+  String get couponErrNotApplicable => 'ఈ కూపన్ ఈ ట్రిప్‌కు వర్తించదు.';
+
+  @override
+  String get couponErrMinFare =>
+      'ఈ కూపన్‌కు ఛార్జీ కనీస మొత్తం కంటే తక్కువగా ఉంది.';
+
+  @override
+  String get couponErrShakthiOnly =>
+      'ఈ కూపన్ ప్రిలా శక్తి రైడ్‌లకు మాత్రమే. ప్రిలా శక్తిని ఎంచుకోండి.';
+
+  @override
+  String get couponErrStudentsOnly =>
+      'ఈ కూపన్ ధృవీకరించబడిన విద్యార్థులకు మాత్రమే.';
+
+  @override
+  String get couponErrAudience => 'ఈ కూపన్ మీ ఖాతాకు అందుబాటులో లేదు.';
+
+  @override
+  String get couponErrUserLimit => 'మీరు ఈ కూపన్‌ను ఇప్పటికే ఉపయోగించారు.';
+
+  @override
+  String get couponErrDailyLimit =>
+      'ఈ కూపన్ ఈ రోజు పరిమితి చేరుకుంది. రేపు మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get couponErrStacking =>
+      'ఈ ఛార్జీకి ఇప్పటికే డిస్కౌంట్ వర్తించింది, కాబట్టి కూపన్ జోడించలేరు.';
+
+  @override
+  String get couponErrGeneric => 'ఆ కూపన్ పని చేయలేదు. మరొకటి ప్రయత్నించండి.';
+
+  @override
+  String get close => 'మూసివేయి';
+
+  @override
+  String get refresh => 'రిఫ్రెష్';
+
+  @override
+  String get bookNow => 'ఇప్పుడే బుక్ చేయండి';
+
+  @override
+  String get couponDetails => 'వివరాలు';
+
+  @override
+  String get bookWithCoupon => 'ఈ కూపన్‌తో బుక్ చేయండి';
+
+  @override
+  String get couponsMultipleTitle => 'మీ వద్ద అనేక కూపన్లు ఉన్నాయి';
+
+  @override
+  String get couponWaitingTitle => 'మీ కోసం ఒక కూపన్ సిద్ధంగా ఉంది';
+
+  @override
+  String couponHeadline(String discount, String scope) {
+    return '$scopeపై $discount తగ్గింపు';
+  }
+
+  @override
+  String couponHeadlineAny(String discount) {
+    return 'మీ రైడ్లపై $discount తగ్గింపు';
+  }
+
+  @override
+  String couponScopeService(String service) {
+    return '$service రైడ్లు';
+  }
+
+  @override
+  String get couponScopeShakthi => 'ప్రిలా శక్తి రైడ్లు';
+
+  @override
+  String couponPercentOff(String value) {
+    return '$value%';
+  }
+
+  @override
+  String couponMetaLeft(String n) {
+    return '$n మిగిలి ఉన్నాయి';
+  }
+
+  @override
+  String couponMetaLeftToday(String n) {
+    return 'ఈ రోజు $n మిగిలి ఉన్నాయి';
+  }
+
+  @override
+  String couponMetaUpTo(String amount) {
+    return 'గరిష్టంగా $amount తగ్గింపు';
+  }
+
+  @override
+  String couponUseBy(String date) {
+    return '$date లోపు వాడండి';
+  }
+
+  @override
+  String couponEveryDay(String days) {
+    return 'ప్రతి $days (IST)';
+  }
+
+  @override
+  String couponWeekday(String day) {
+    String _temp0 = intl.Intl.selectLogic(day, {
+      'd0': 'ఆదివారం',
+      'd1': 'సోమవారం',
+      'd2': 'మంగళవారం',
+      'd3': 'బుధవారం',
+      'd4': 'గురువారం',
+      'd5': 'శుక్రవారం',
+      'd6': 'శనివారం',
+      'other': '',
+    });
+    return '$_temp0';
+  }
+
+  @override
+  String get couponStudentsOnly => 'ధృవీకరించబడిన విద్యార్థులకు మాత్రమే';
+
+  @override
+  String get couponNewUsersOnly => 'కొత్త రైడర్లకు మాత్రమే';
+
+  @override
+  String get couponTermMinFare => 'కనీస ఛార్జీ';
+
+  @override
+  String get couponTermMaxDiscount => 'గరిష్ట తగ్గింపు';
+
+  @override
+  String get couponTermServices => 'వర్తించే సేవలు';
+
+  @override
+  String get couponTermCities => 'వర్తించే నగరాలు';
+
+  @override
+  String get couponTermPayment => 'చెల్లింపు';
+
+  @override
+  String get couponTermUses => 'మీకు మిగిలిన వినియోగాలు';
+
+  @override
+  String get couponTermValidity => 'చెల్లుబాటు';
+
+  @override
+  String get couponTermFor => 'ఎవరికి';
+
+  @override
+  String get couponAllServices => 'అన్ని సేవలు';
+
+  @override
+  String get couponAllCities => 'అన్ని నగరాలు';
+
+  @override
+  String get couponAnyPayment => 'నగదు లేదా UPI';
+
+  @override
+  String get couponNoMinFare => 'కనీసం లేదు';
+
+  @override
+  String get couponNoLimit => 'పరిమితి లేదు';
+
+  @override
+  String get couponNoEnd => 'ముగింపు తేదీ లేదు';
+
+  @override
+  String get couponAllRiders => 'అందరు రైడర్లకు';
+
+  @override
+  String get couponTapToCopy => 'కాపీ చేయడానికి నొక్కండి';
+
+  @override
+  String couponAutoPill(String code, String amount) {
+    return '$code · ఆటోమేటిక్‌గా వర్తించింది (-$amount)';
+  }
+
+  @override
+  String get couponChange => 'మార్చండి';
+
+  @override
+  String couponTicketGet(String offer) {
+    return '$offer పొందండి';
+  }
+
+  @override
+  String get couponTicketDetails => 'కూపన్ వివరాలు';
+
+  @override
+  String get couponsAutoNote =>
+      'మీరు బుక్ చేసినప్పుడు అత్యుత్తమ అర్హత గల కూపన్ ఆటోమేటిక్‌గా వర్తిస్తుంది';
+
+  @override
+  String couponsAvailable(int count) {
+    return 'అందుబాటులో ఉన్న కూపన్లు ($count)';
+  }
+
+  @override
+  String couponValidTill(String date) {
+    return '$date వరకు చెల్లుతుంది';
+  }
+
+  @override
+  String get couponsTermsNote => 'అన్ని నిబంధనలు వర్తిస్తాయి';
+
+  @override
+  String couponOff(String amount) {
+    return '$amount తగ్గింపు';
+  }
+
+  @override
+  String couponAppliedAuto(String code, String amount) {
+    return '$code · ఆటోమేటిక్‌గా వర్తించింది · $amount ఆదా';
+  }
+
+  @override
+  String couponAppliedManual(String code, String amount) {
+    return '$code · $amount ఆదా';
+  }
+
+  @override
+  String get couponRemoveShort => 'తొలగించు';
 }

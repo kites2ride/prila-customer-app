@@ -11,8 +11,14 @@ import 'package:customer/core/config/service_config.dart';
 import 'package:customer/core/config/service_copy.dart';
 import 'package:customer/features/notifications/application/notification_inbox.dart';
 import 'package:customer/features/home/presentation/coming_soon_sheet.dart';
+import 'package:customer/features/home/presentation/home_coupon_ticket.dart';
+import 'package:customer/core/ui/promo_ticket_bar.dart';
+import 'package:customer/features/profile/data/account_profile.dart'
+    show accountProfileProvider;
+import 'package:customer/features/student/application/student_prompt.dart';
 import 'package:customer/core/layout/responsive.dart';
 import 'package:customer/core/location/location_service.dart';
+import 'package:customer/core/motion/prila_tactile.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/animated_search_border.dart';
 import 'package:customer/features/home/presentation/recent_destinations_card.dart';
@@ -21,7 +27,6 @@ import 'package:customer/core/widgets/prila_app_header.dart';
 import 'package:customer/core/widgets/prila_bottom_nav.dart';
 import 'package:customer/core/widgets/rotating_hint.dart';
 import 'package:customer/core/widgets/prila_map.dart';
-import 'package:customer/services/location_accuracy_service.dart';
 import 'package:customer/core/widgets/service_icon.dart';
 import 'package:customer/features/account/presentation/account_actions.dart';
 import 'package:customer/features/account/presentation/account_tab.dart';
@@ -35,6 +40,8 @@ import 'package:customer/features/rides/application/ride_session.dart';
 import 'package:customer/features/wallet/presentation/wallet_tab.dart';
 import 'package:customer/features/rides/presentation/ride_history_tab.dart';
 import 'package:customer/l10n/app_localizations.dart';
+import 'package:customer/core/widgets/location_status_banner.dart';
+import 'package:customer/services/location_status_controller.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 class HomeShell extends ConsumerStatefulWidget {
@@ -124,10 +131,10 @@ class _HomeTab extends ConsumerStatefulWidget {
 
 class _HomeTabState extends ConsumerState<_HomeTab>
     with WidgetsBindingObserver {
-  var _locationOff = false; // shows the "Location is off • Tap to turn on" chip
-  var _locating = false; // spinner + "Finding your location…" in the pickup header
-  var _isPromptOpen = false; // one permission / Google-dialog round at a time
-  StreamSubscription<bool>? _statusSub;
+  /// Derived from the silent location controller; never triggers prompts by itself.
+  bool get _locationOff => ref.read(locationStatusProvider).hasIssue;
+  var _locating =
+      false; // spinner + "Finding your location…" in the pickup header
 
   @override
   void initState() {
@@ -135,99 +142,65 @@ class _HomeTabState extends ConsumerState<_HomeTab>
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(serviceConfigProvider.notifier).refresh(); // Home load
-      _autoPrompt();
-      // Live GPS switch: turned off while the app is open → Google dialog right away.
-      _statusSub = ref
-          .read(locationAccuracyServiceProvider)
-          .serviceStatus()
-          .listen(_onServiceStatus);
+      _maybeShowStudentPrompt();
+      _refreshFix(); // silent: no dialog, no Settings
     });
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _statusSub?.cancel();
     super.dispose();
   }
 
-  /// Launch / back from Settings or the system dialog: re-check and prompt if location is off.
+  var _studentPromptChecked = false;
+
+  /// Age-triggered College ID sheet. Runs on Home load, which is also where the DOB save lands.
+  Future<void> _maybeShowStudentPrompt() async {
+    if (_studentPromptChecked) return;
+    _studentPromptChecked = true;
+    final profile = await ref.read(accountProfileProvider.future);
+    final cfg = ref.read(bootstrapProvider).valueOrNull;
+    if (!mounted || profile == null || cfg == null) return;
+    final dismissals = await StudentPromptStore.load();
+    if (!mounted) return;
+    final show = shouldShowStudentPrompt(
+      enabled: cfg.studentOffersEnabled,
+      maxAge: cfg.studentPromptMaxAge,
+      dob: profile.dob,
+      studentStatus: profile.studentStatus,
+      dismissals: dismissals,
+      now: DateTime.now(),
+    );
+    if (show) await showStudentPromptSheet(context);
+  }
+
+  /// Back to foreground: refresh data silently. Location problems only show the in-app banner.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      ref.read(serviceConfigProvider.notifier).refresh(); // admin toggles apply without a restart
-      _autoPrompt();
+      ref
+          .read(serviceConfigProvider.notifier)
+          .refresh(); // admin toggles apply without a restart
+      ref.invalidate(
+        accountProfileProvider,
+      ); // pick up server-side changes (e.g. student approval)
+      ref
+          .read(rideSessionProvider.notifier)
+          .resync(); // a ride cancelled / finished while away clears at once
     }
   }
 
-  void _onServiceStatus(bool on) {
-    if (!mounted) return;
-    if (on) {
-      ref.read(locationDeclinedProvider.notifier).state = false; // fresh start once GPS is back
-      if (_locationOff && !_isPromptOpen) _onEnabled();
-    } else {
-      _autoPrompt();
-    }
-  }
-
-  /// If location is off and the rider has not just said "No, thanks", open Google's "Turn on" dialog.
-  Future<void> _autoPrompt() async {
-    if (_isPromptOpen || !mounted) return;
-    final on = await ref.read(locationAccuracyServiceProvider).serviceEnabled();
-    if (!mounted || _isPromptOpen) return;
-    if (on) {
-      ref.read(locationDeclinedProvider.notifier).state = false;
-      if (_locationOff) {
-        await _onEnabled();
-      } else {
-        await _refreshServiceArea();
-      }
-      return;
-    }
-    if (ref.read(locationDeclinedProvider)) {
-      setState(() => _locationOff = true); // declined already: chip only, no popup loop
-      return;
-    }
-    await _requestLocation();
-  }
-
-  /// Chip tap: forget the earlier "No, thanks" and ask again.
-  Future<void> _onChipTap() {
-    ref.read(locationDeclinedProvider.notifier).state = false;
-    return _requestLocation();
-  }
-
-  /// Permission + Google dialog, then react to the answer.
-  Future<void> _requestLocation() async {
-    if (_isPromptOpen) return;
-    _isPromptOpen = true;
-    final AccuracyOutcome outcome;
-    try {
-      outcome = await ref.read(locationAccuracyServiceProvider).ensure();
-    } finally {
-      _isPromptOpen = false;
-    }
-    if (!mounted) return;
-    switch (outcome) {
-      case AccuracyOutcome.enabled:
-        await _onEnabled();
-      case AccuracyOutcome.declined:
-      case AccuracyOutcome.permissionDenied:
-        ref.read(locationDeclinedProvider.notifier).state = true;
-        setState(() => _locationOff = true);
-      case AccuracyOutcome.permissionDeniedForever:
-        ref.read(locationDeclinedProvider.notifier).state = true;
-        setState(() => _locationOff = true);
-        await _showOpenSettings();
-    }
+  /// Silent pickup refresh when location works; nothing is launched.
+  Future<void> _refreshFix() async {
+    if (!mounted || _locationOff) return;
+    await _onEnabled();
   }
 
   /// Location is on: lock the GPS fix, resolve the address, refresh the service area.
   Future<void> _onEnabled() async {
-    setState(() {
-      _locationOff = false;
-      _locating = true;
-    });
+    if (!mounted) return;
+    setState(() => _locating = true);
     ref.invalidate(currentAreaProvider);
     try {
       await ref.read(currentAreaProvider.future); // GPS fix + reverse geocode
@@ -246,29 +219,6 @@ class _HomeTabState extends ConsumerState<_HomeTab>
           .read(bootstrapProvider.notifier)
           .refresh(lat: loc.position.latitude, lng: loc.position.longitude);
     }
-  }
-
-  Future<void> _showOpenSettings() async {
-    final l10n = AppLocalizations.of(context);
-    final open = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(LucideIcons.mapPinOff),
-        title: Text(l10n.locationPromptTitle),
-        content: Text(l10n.locationNeeded),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text(l10n.noThanks),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(l10n.openSettings),
-          ),
-        ],
-      ),
-    );
-    if (open == true) await ref.read(locationAccuracyServiceProvider).openAppSettings();
   }
 
   List<ServiceTile> _services(BootstrapConfig? cfg) =>
@@ -379,7 +329,13 @@ class _HomeTabState extends ConsumerState<_HomeTab>
     final services = _homeServices(cfg);
     final servicesReady = ref.watch(serviceConfigProvider).ready;
     final primary = _firstBookable(services);
-    final active = ref.watch(rideSessionProvider).valueOrNull;
+    // The session keeps a finished ride after polling stops (the tracking screen needs it): only a live ride is a banner.
+    final session = ref.watch(rideSessionProvider).valueOrNull;
+    final active =
+        session != null &&
+            !kTerminalRideStatuses.contains(session['status'] as String?)
+        ? session
+        : null;
     // Fresh answer if we have it; otherwise the copy saved on this device; otherwise nothing yet.
     final mine =
         ref.watch(myPlacesProvider).valueOrNull ??
@@ -389,6 +345,10 @@ class _HomeTabState extends ConsumerState<_HomeTab>
     final recents = recentTrips(mine.recents);
     final flags = cfg?.flags ?? {};
 
+    ref.watch(locationStatusProvider.select((s) => s.issue)); // rebuild on banner changes
+    ref.listen<int>(locationStatusProvider.select((s) => s.recoveries), (_, __) {
+      _onEnabled(); // returned from Settings with GPS on: refresh the pickup fix once
+    });
     final area = ref.watch(currentAreaProvider).valueOrNull;
     final promoVisible =
         cfg?.promoEnabled == true &&
@@ -402,18 +362,16 @@ class _HomeTabState extends ConsumerState<_HomeTab>
         loading: _locating,
         loadingLabel: l10n.findingLocation,
         onAddressTap: primary == null ? null : _editPickup,
-        bellBadge: (ref.watch(unreadNotificationsProvider).valueOrNull ?? 0) > 0,
+        bellBadge:
+            (ref.watch(unreadNotificationsProvider).valueOrNull ?? 0) > 0,
         onBell: () async {
           await context.push('/notifications');
           ref.invalidate(unreadNotificationsProvider);
         },
       ),
-      if (_locationOff) ...[
+      if (_locationOff && active == null) ...[
         const SizedBox(height: 12),
-        _LocationOffChip(
-          text: l10n.locationOffBanner,
-          onTap: _onChipTap,
-        ),
+        const LocationStatusBanner(),
       ],
       if (active != null) ...[
         const SizedBox(height: 16),
@@ -468,16 +426,17 @@ class _HomeTabState extends ConsumerState<_HomeTab>
       ],
     ];
 
+    final studentOn = cfg?.studentOffersEnabled ?? true;
+    // Coupons: a slim floating ticket (couponsEnabled + offers + not dismissed) replaces the big cards.
+    final ticketOn = HomeCouponTicket.visible(ref, hideStudent: studentOn && flags['student_coupon'] == true);
+    final studentChip = studentOn && flags['student_coupon'] == true;
     final secondary = <Widget>[
-      if (flags['coupons'] == true ||
-          flags['student_coupon'] == true ||
-          flags['prila_shakti'] == true)
+      if (studentChip || flags['prila_shakti'] == true)
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
-            if (flags['coupons'] == true) Chip(label: Text(l10n.couponsOn)),
-            if (flags['student_coupon'] == true)
+            if (studentChip)
               Chip(label: Text(l10n.studentCoupon)),
             if (flags['prila_shakti'] == true)
               Chip(label: Text(l10n.prilaShakti)),
@@ -487,7 +446,7 @@ class _HomeTabState extends ConsumerState<_HomeTab>
 
     // Tablets / landscape: two columns (book on the left, places & offers on the right).
     final twoColumns = context.isExpanded;
-    return SafeArea(
+    final list = SafeArea(
       child: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(myPlacesProvider);
@@ -502,7 +461,7 @@ class _HomeTabState extends ConsumerState<_HomeTab>
             twoColumns ? 24 : 16,
             12,
             twoColumns ? 24 : 16,
-            context.navBottomSpace,
+            context.navBottomSpace + (ticketOn ? PromoTicketBar.height + 12 : 0),
           ),
           children: [
             PrilaMaxWidth(
@@ -545,6 +504,24 @@ class _HomeTabState extends ConsumerState<_HomeTab>
           ],
         ),
       ),
+    );
+    final studentTicket = studentOn && flags['student_coupon'] == true;
+    final bottom = MediaQuery.paddingOf(context).bottom + 11; // 11 above the floating nav
+    return Stack(
+      children: [
+        list,
+        Positioned(
+          left: 24,
+          right: 24,
+          bottom: bottom,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width - 48),
+              child: HomeCouponTicket(hideStudent: studentTicket),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -919,7 +896,10 @@ class _ServiceTileCard extends StatelessWidget {
       label,
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: text.titleSmall?.copyWith(fontSize: 15, fontWeight: FontWeight.w700),
+      style: text.titleSmall?.copyWith(
+        fontSize: 15,
+        fontWeight: FontWeight.w700,
+      ),
     );
     Widget sub(int lines) => Opacity(
       opacity: dim,
@@ -1012,17 +992,14 @@ class _ServiceTileCard extends StatelessWidget {
             border: Border.all(color: c.borderNav),
             boxShadow: c.cardShadow,
           ),
-          child: Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              onTap: onTap,
-              borderRadius: radius,
-              child: Padding(
-                padding: wide
-                    ? const EdgeInsets.fromLTRB(12, 10, 12, 10)
-                    : const EdgeInsets.fromLTRB(12, 11, 10, 10),
-                child: content,
-              ),
+          child: PrilaPressable(
+            onTap: onTap,
+            borderRadius: radius,
+            child: Padding(
+              padding: wide
+                  ? const EdgeInsets.fromLTRB(12, 10, 12, 10)
+                  : const EdgeInsets.fromLTRB(12, 11, 10, 10),
+              child: content,
             ),
           ),
         ),
@@ -1060,6 +1037,8 @@ class _ActiveRideCard extends StatelessWidget {
                       ?.copyWith(color: c.textOnDark),
                 ),
               ),
+              const PrilaPulseDot(), // live: the ride is running right now
+              const SizedBox(width: PrilaSpace.sm),
               Icon(LucideIcons.chevronRight, color: c.textOnDarkMuted),
             ],
           ),
@@ -1069,48 +1048,6 @@ class _ActiveRideCard extends StatelessWidget {
   }
 }
 
-class _LocationOffChip extends StatelessWidget {
-  const _LocationOffChip({required this.text, required this.onTap});
-  final String text;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.prilaColors;
-    final t = Theme.of(context).textTheme;
-    // Amber warning tint so it reads as an action to take, not as part of the search bar.
-    final fill = c.warnSoft;
-    final accent = c.warnAccent;
-    final ink = c.textPrimary;
-    return Semantics(
-      button: true,
-      label: text,
-      excludeSemantics: true,
-      child: Material(
-        color: fill,
-        shape: StadiumBorder(side: BorderSide(color: accent.withValues(alpha: 0.45))),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: PrilaSpace.lg),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(LucideIcons.locateOff, color: accent, size: 18),
-                  const SizedBox(width: PrilaSpace.sm),
-                  Flexible(child: Text(text, style: t.labelLarge?.copyWith(color: ink))),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
 
 class _Notice extends StatelessWidget {
   const _Notice({required this.icon, required this.text});

@@ -8,7 +8,6 @@ import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/errors/app_failure.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/prila_button.dart';
-import 'package:customer/features/wallet/application/wallet_prefs.dart';
 import 'package:customer/features/wallet/data/wallet_repository.dart';
 import 'package:customer/features/wallet/domain/wallet_summary.dart';
 import 'package:customer/l10n/app_localizations.dart';
@@ -32,107 +31,6 @@ Future<void> _sheet(BuildContext context, WidgetBuilder builder) => showModalBot
 void _snack(BuildContext context, String msg) {
   if (!context.mounted) return;
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-}
-
-/// Saves a promo code for the next booking. The estimate call validates it server-side.
-/// Returns true when the code was accepted locally (valid shape and coupons are on).
-bool applyPromoCode(BuildContext context, WidgetRef ref, String raw) {
-  final l10n = AppLocalizations.of(context);
-  final code = PromoOffer.normalizeCode(raw);
-  if (ref.read(bootstrapProvider).valueOrNull?.flags['coupons'] != true) {
-    _snack(context, l10n.promoNotAvailable);
-    return false;
-  }
-  if (code == null) {
-    _snack(context, l10n.codeInvalid);
-    return false;
-  }
-  ref.read(pendingCouponProvider.notifier).state = code;
-  _snack(context, l10n.promoSaved);
-  return true;
-}
-
-/// "Promotions": the codes the server currently offers, each with a 1-tap Apply.
-Future<void> showPromosSheet(BuildContext context, WidgetRef ref) {
-  return _sheet(context, (ctx) => _PromosBody(ref: ref));
-}
-
-class _PromosBody extends ConsumerWidget {
-  const _PromosBody({required this.ref});
-  final WidgetRef ref;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final c = context.prilaColors;
-    final text = Theme.of(context).textTheme;
-    final promos = ref.watch(walletSummaryProvider).valueOrNull?.promos ?? const <PromoOffer>[];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(l10n.promotions, style: text.titleLarge),
-        const SizedBox(height: PrilaSpace.lg),
-        if (promos.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: PrilaSpace.xl),
-            child: Text(l10n.noPromos, textAlign: TextAlign.center, style: text.bodyMedium),
-          )
-        else
-          for (final p in promos) ...[
-            Container(
-              padding: const EdgeInsets.all(PrilaSpace.md + 2),
-              decoration: BoxDecoration(
-                color: c.bgPrimary,
-                borderRadius: BorderRadius.circular(PrilaRadius.card),
-                border: Border.all(color: c.borderNav),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(p.title, style: text.titleSmall),
-                        if (p.description.isNotEmpty) Text(p.description, style: text.bodySmall),
-                        const SizedBox(height: 6),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(color: c.brandAccentSoft, borderRadius: BorderRadius.circular(PrilaRadius.chip)),
-                          child: Text(p.code, style: text.labelSmall?.copyWith(color: c.brandAccent, fontWeight: FontWeight.w700, letterSpacing: 0.5)),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: PrilaSpace.md),
-                  TextButton(
-                    onPressed: () {
-                      if (applyPromoCode(context, ref, p.code)) Navigator.of(context).pop();
-                    },
-                    child: Text(l10n.apply),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: PrilaSpace.sm + 2),
-          ],
-      ],
-    );
-  }
-}
-
-/// "Add promo code": uppercase input + solid dark CTA.
-Future<void> showAddPromoSheet(BuildContext context, WidgetRef ref) {
-  final l10n = AppLocalizations.of(context);
-  return _sheet(
-    context,
-    (ctx) => _CodeSheet(
-      title: l10n.addPromoCode,
-      hint: l10n.promoInputHint,
-      cta: l10n.applyCode,
-      onSubmit: (code) async => applyPromoCode(ctx, ref, code),
-    ),
-  );
 }
 
 /// "Add referral code": submits an invite code a friend gave the rider.

@@ -9,7 +9,10 @@ import 'package:customer/core/layout/responsive.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/features/profile/data/account_profile.dart';
 import 'package:customer/features/profile/application/profile_controller.dart';
+import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/features/student/data/student_repository.dart';
+import 'package:customer/features/student/domain/perk_slide.dart';
+import 'package:customer/features/student/presentation/student_perks_carousel.dart';
 import 'package:customer/l10n/app_localizations.dart';
 
 /// Upload the front and back of a college ID. Photos are compressed on-device by the picker
@@ -84,7 +87,9 @@ class _StudentVerificationScreenState extends ConsumerState<StudentVerificationS
         backgroundColor: context.prilaColors.obsidian,
         child: Stack(
           children: [
-            Positioned.fill(child: InteractiveViewer(maxScale: 5, child: Image.file(f, fit: BoxFit.contain))),
+            Positioned.fill(
+              child: InteractiveViewer(maxScale: 5, child: Image.file(f, fit: BoxFit.contain)),
+            ),
             SafeArea(
               child: Align(
                 alignment: Alignment.topRight,
@@ -172,6 +177,14 @@ class _StudentVerificationScreenState extends ConsumerState<StudentVerificationS
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // Same slider as the post-signup showcase, so the perks read the same everywhere.
+                  StudentPerksCarousel(
+                    showDots: true,
+                    slides:
+                        ref.watch(bootstrapProvider.select((b) => b.valueOrNull?.studentPerkSlides)) ??
+                        defaultPerkSlides,
+                  ),
+                  const SizedBox(height: PrilaSpace.lg),
                   Container(
                     padding: const EdgeInsets.all(PrilaSpace.lg),
                     decoration: BoxDecoration(
@@ -182,7 +195,10 @@ class _StudentVerificationScreenState extends ConsumerState<StudentVerificationS
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(l10n.studentGuidelinesTitle, style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+                        Text(
+                          l10n.studentGuidelinesTitle,
+                          style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                        ),
                         const SizedBox(height: PrilaSpace.md),
                         for (final r in rules)
                           Padding(
@@ -294,7 +310,11 @@ class _UploadBox extends StatelessWidget {
                     const SizedBox(height: PrilaSpace.sm),
                     Text(title, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 2),
-                    Text(caption, textAlign: TextAlign.center, style: text.bodySmall?.copyWith(color: c.textSecondary)),
+                    Text(
+                      caption,
+                      textAlign: TextAlign.center,
+                      style: text.bodySmall?.copyWith(color: c.textSecondary),
+                    ),
                   ],
                 ),
               ),
@@ -304,13 +324,18 @@ class _UploadBox extends StatelessWidget {
               children: [
                 GestureDetector(
                   onTap: onPreview,
-                  child: AspectRatio(aspectRatio: 16 / 10, child: Image.file(f, fit: BoxFit.cover)),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 10,
+                    child: Image.file(f, fit: BoxFit.cover),
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.all(PrilaSpace.md),
                   child: Row(
                     children: [
-                      Expanded(child: Text(title, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700))),
+                      Expanded(
+                        child: Text(title, style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
+                      ),
                       TextButton.icon(
                         onPressed: enabled ? onPick : null,
                         icon: const Icon(LucideIcons.refreshCw, size: 16),
