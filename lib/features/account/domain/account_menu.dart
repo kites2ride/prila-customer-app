@@ -91,6 +91,13 @@ class AccountAction {
   static AccountAction? fromLink(Object? raw) {
     if (raw is! String || raw.isEmpty) return null;
     if (raw.startsWith('/')) return kAllowedAccountRoutes.contains(raw) ? AccountAction(AccountActionType.route, raw) : null;
+    if (raw.startsWith('prila://')) {
+      // Admin dropdown values: prila://rides, prila://wallet (tabs), prila://notifications, prila://saved-places.
+      final target = raw.substring('prila://'.length).split(RegExp(r'[?#/]')).first.toLowerCase();
+      if (kAccountTabs.containsKey(target)) return AccountAction(AccountActionType.tab, target);
+      final route = '/$target';
+      return kAllowedAccountRoutes.contains(route) ? AccountAction(AccountActionType.route, route) : null;
+    }
     return parse({'type': 'url', 'value': raw}, '');
   }
 
