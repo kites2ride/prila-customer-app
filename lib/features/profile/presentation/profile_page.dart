@@ -5,10 +5,11 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:customer/core/layout/responsive.dart';
-import 'package:customer/core/support/call_support.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/prila_button.dart';
 import 'package:customer/features/auth/data/auth_repository.dart';
+import 'package:customer/features/support/help_router.dart';
+import 'package:customer/features/support/presentation/support_widgets.dart' show OutlinePill;
 import 'package:customer/features/profile/application/profile_controller.dart';
 import 'package:customer/features/profile/domain/rider_profile.dart';
 import 'package:customer/features/profile/data/account_profile.dart';
@@ -187,9 +188,11 @@ class ProfilePage extends ConsumerWidget {
                         style: text.headlineMedium,
                       ),
                     ),
-                    _HelpPill(
+                    OutlinePill(
                       label: l10n.helpTitle,
-                      onTap: () => callSupport(context, ref),
+                      icon: LucideIcons.circleHelp,
+                      filled: true,
+                      onTap: () => HelpRouter.open(context, const HelpContext.general()),
                     ),
                   ],
                 ),
@@ -232,44 +235,6 @@ class ProfilePage extends ConsumerWidget {
     final v = p?.trim();
     if (v == null || v.isEmpty) return null;
     return RegExp(r'^\d{10}$').hasMatch(v) ? '+91 $v' : v;
-  }
-}
-
-class _HelpPill extends StatelessWidget {
-  const _HelpPill({required this.label, required this.onTap});
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.prilaColors;
-    final text = Theme.of(context).textTheme;
-    return Semantics(
-      button: true,
-      label: label,
-      child: Material(
-        color: c.bgPrimary,
-        shape: StadiumBorder(side: BorderSide(color: c.borderDefault)),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: SizedBox(
-            height: 38,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(LucideIcons.circleHelp, size: 18, color: c.textPrimary),
-                  const SizedBox(width: 6),
-                  Text(label, style: text.labelMedium),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
   }
 }
 

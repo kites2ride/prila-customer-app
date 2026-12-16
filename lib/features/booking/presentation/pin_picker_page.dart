@@ -32,6 +32,17 @@ class _PinPickerPageState extends ConsumerState<PinPickerPage> {
   static const _settleDelay = Duration(milliseconds: 450);
 
   GoogleMapController? _map;
+
+  /// Measured height of the bottom sheet: drives the map padding, the centre pin and the locate button.
+  final _sheetKey = GlobalKey();
+  var _sheetH = 200.0;
+
+  void _measureSheet() {
+    final h = _sheetKey.currentContext?.size?.height;
+    if (h != null && mounted && (h - _sheetH).abs() > 1) {
+      setState(() => _sheetH = h);
+    }
+  }
   late LatLng _target;
   var _moving = false;
   Timer? _settle;
@@ -156,6 +167,7 @@ class _PinPickerPageState extends ConsumerState<PinPickerPage> {
     final isPickup = widget.end == TripEnd.pickup;
     final pinColor = isPickup ? colors.pickupGreen : colors.dropRed;
     final text = Theme.of(context).textTheme;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measureSheet());
 
     return Scaffold(
       body: Stack(
@@ -165,7 +177,7 @@ class _PinPickerPageState extends ConsumerState<PinPickerPage> {
               initialTarget: _target,
               initialZoom: 17,
               myLocationEnabled: true,
-              padding: const EdgeInsets.only(bottom: 200),
+              padding: EdgeInsets.only(bottom: _sheetH),
               onMapCreated: (c) => _map = c,
               onCameraMoveStarted: _onMoveStarted,
               onCameraMove: (p) => _target = p.target,
@@ -174,7 +186,7 @@ class _PinPickerPageState extends ConsumerState<PinPickerPage> {
           ),
           // Fixed centre pin (lifts while dragging). Bottom padding keeps it above the sheet.
           Positioned.fill(
-            bottom: 200,
+            bottom: _sheetH,
             child: IgnorePointer(
               child: Center(
                 child: AnimatedSlide(
@@ -201,7 +213,7 @@ class _PinPickerPageState extends ConsumerState<PinPickerPage> {
           ),
           Positioned(
             right: 16,
-            bottom: 216,
+            bottom: _sheetH + 16,
             child: _RoundButton(
               icon: LucideIcons.locateFixed,
               tooltip: l10n.myLocation,
@@ -211,6 +223,7 @@ class _PinPickerPageState extends ConsumerState<PinPickerPage> {
           Align(
             alignment: Alignment.bottomCenter,
             child: DecoratedBox(
+              key: _sheetKey,
               decoration: BoxDecoration(
                 color: colors.bgPrimary,
                 borderRadius: const BorderRadius.vertical(

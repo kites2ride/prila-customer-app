@@ -19,15 +19,6 @@ class WalletRepository {
       throw mapDioError(e);
     }
   }
-
-  /// `POST /rider/referral/apply { code }` — the server validates; any failure surfaces as an error.
-  Future<void> applyReferral(String code) async {
-    try {
-      await _dio.post<Map<String, dynamic>>('/rider/referral/apply', data: {'code': code});
-    } catch (e) {
-      throw mapDioError(e);
-    }
-  }
 }
 
 /// Wallet data for the Wallet and Account tabs.

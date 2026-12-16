@@ -33,10 +33,33 @@ class RideSessionController
 
   RideRepository get _repo => _ref.read(rideRepositoryProvider);
 
+  /// True when [incoming] is an older snapshot of the SAME ride than [current] (by `updatedAt`).
+  /// Equal timestamps are accepted (idempotent); a different ride, or a missing / unreadable
+  /// timestamp on either side, is never rejected.
+  static bool isStale(Map<String, dynamic>? current, Map<String, dynamic>? incoming) {
+    if (current == null || incoming == null) return false;
+    if (current['id'] == null || current['id'] != incoming['id']) return false;
+    final cur = DateTime.tryParse('${current['updatedAt']}');
+    final inc = DateTime.tryParse('${incoming['updatedAt']}');
+    if (cur == null || inc == null) return false;
+    return inc.isBefore(cur);
+  }
+
+  /// Single entry for any ride snapshot (REST poll, active lookup, push payload carrying a ride).
+  /// A slow in-flight response older than what is applied is dropped, so the UI never steps backward.
+  /// Returns whether the snapshot was applied.
+  bool applySnapshot(Map<String, dynamic>? ride) {
+    if (!mounted) return false;
+    if (isStale(state.valueOrNull, ride)) return false;
+    state = AsyncValue.data(ride);
+    return true;
+  }
+
   Future<void> refreshActive() async {
     try {
       final ride = await _repo.active();
-      state = AsyncValue.data(ride);
+      if (!mounted) return;
+      if (!applySnapshot(ride)) return; // older than what is shown: keep the newer state and its poll
       _managePoll(ride);
     } catch (e, st) {
       state = AsyncValue.error(e, st);
@@ -71,8 +94,8 @@ class RideSessionController
         final ride = await _repo.get(rideId);
         if (gen != _watchGen || !mounted)
           return; // superseded while the request was in flight
-        state = AsyncValue.data(ride);
-        _ref.read(rideReconnectingProvider.notifier).state = false;
+        _ref.read(rideReconnectingProvider.notifier).state = false; // the network answered
+        if (!applySnapshot(ride)) return; // stale (out-of-order) response: ignore it
         final status = ride['status'] as String?;
         if (status == null || kTerminalRideStatuses.contains(status)) {
           _poll?.cancel();

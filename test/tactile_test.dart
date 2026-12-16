@@ -58,6 +58,19 @@ void main() {
     expect(tester.widget<Text>(find.byType(Text)).style!.fontFeatures, contains(const FontFeature.tabularFigures()));
   });
 
+  testWidgets('PrilaAnimatedAmount never shows paise on mid-roll frames', (tester) async {
+    PrilaMotion.enabled = true;
+    String fmt(int p) => '₹${(p / 100).toStringAsFixed(2)}';
+    await tester.pumpWidget(_host(PrilaAnimatedAmount(paise: 4900, format: fmt)));
+    await tester.pumpWidget(_host(PrilaAnimatedAmount(paise: 2400, format: fmt)));
+    for (var i = 0; i < 25; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+      expect(tester.widget<Text>(find.byType(Text)).data!, endsWith('.00'));
+    }
+    await tester.pumpAndSettle();
+    expect(find.text('₹24.00'), findsOneWidget);
+  });
+
   testWidgets('with reduce-motion everything is instant and static', (tester) async {
     PrilaMotion.enabled = true;
     await tester.pumpWidget(MediaQuery(

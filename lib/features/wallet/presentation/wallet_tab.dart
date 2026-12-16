@@ -9,6 +9,7 @@ import 'package:customer/features/rides/domain/trip_format.dart';
 import 'package:customer/core/layout/responsive.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/features/coupons/application/coupon_providers.dart';
+import 'package:customer/features/referrals/application/referral_apply_state.dart';
 import 'package:customer/features/wallet/application/wallet_prefs.dart';
 import 'package:customer/features/wallet/data/wallet_repository.dart';
 import 'package:customer/features/wallet/domain/wallet_summary.dart';
@@ -30,6 +31,7 @@ class WalletTab extends ConsumerWidget {
     final pref = ref.watch(paymentPrefProvider);
     // Coupons master switch: off = no Coupons / Add coupon code rows at all.
     final couponsOn = ref.watch(couponsEnabledProvider);
+    final canApplyReferral = ref.watch(walletReferralApplyProvider).canApply;
     final offerCount = couponsOn ? (ref.watch(availableCouponsProvider).valueOrNull?.length ?? 0) : 0;
 
     return SafeArea(
@@ -56,7 +58,7 @@ class WalletTab extends ConsumerWidget {
                   historyLabel: l10n.creditsHistoryLink,
                   creditsPaise: summary.creditsPaise,
                   loading: loadingBalance,
-                  onTap: () => showCreditHistorySheet(context),
+                  onTap: () => context.push('/credits'),
                 ).prilaEnter(context),
                 const SizedBox(height: PrilaSpace.xl),
                 _SectionTitle(l10n.paymentMethods),
@@ -119,7 +121,9 @@ class WalletTab extends ConsumerWidget {
                       onTap: () => context.push('/coupons?add=1'),
                     ),
                     ],
+                    if (canApplyReferral)
                     _WalletRow(
+                      key: const ValueKey('wallet-add-referral'),
                       tint: 'sky',
                       icon: LucideIcons.userPlus,
                       title: l10n.addReferralCode,
@@ -338,6 +342,7 @@ class _Group extends StatelessWidget {
 
 class _WalletRow extends StatelessWidget {
   const _WalletRow({
+    super.key,
     required this.tint,
     required this.icon,
     required this.title,

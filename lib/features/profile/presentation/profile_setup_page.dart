@@ -13,6 +13,9 @@ import 'package:customer/core/widgets/success_check.dart';
 import 'package:customer/features/profile/application/profile_controller.dart';
 import 'package:customer/features/profile/data/account_profile.dart';
 import 'package:customer/features/profile/domain/rider_profile.dart';
+import 'package:customer/features/referrals/application/referral_apply_state.dart';
+import 'package:customer/features/referrals/domain/referral_overview.dart';
+import 'package:customer/features/referrals/presentation/referral_code_entry.dart';
 import 'package:customer/features/student/application/student_prompt.dart';
 import 'package:customer/l10n/app_localizations.dart';
 
@@ -27,6 +30,8 @@ class ProfileSetupPage extends ConsumerStatefulWidget {
 
 class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
   final _name = TextEditingController();
+  final _referral = TextEditingController();
+  String? _referralError;
   String? _gender; // female | male | other
   DateTime? _dob;
   var _saving = false;
@@ -36,6 +41,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
   @override
   void dispose() {
     _name.dispose();
+    _referral.dispose();
     super.dispose();
   }
 
@@ -56,12 +62,20 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
     setState(() {
       _saving = true;
       _error = null;
+      _referralError = null;
     });
     try {
       final name = RiderProfile.cleanName(_name.text);
+      final canApplyReferral = ref.read(setupReferralApplyProvider).canApply;
+      final referralCode = canApplyReferral ? normalizeReferralCode(_referral.text) : '';
       final saved = await ref
           .read(accountProfileRepositoryProvider)
-          .save(name: name, gender: _gender, dob: _dob);
+          .save(
+            name: name,
+            gender: _gender,
+            dob: _dob,
+            referralCode: referralCode.isEmpty ? null : referralCode,
+          );
       // Keep the on-device profile (name / gender / dob shown elsewhere) in step with the server.
       await ref
           .read(riderProfileProvider.notifier)
@@ -73,6 +87,7 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
             ),
           );
       ref.invalidate(accountProfileProvider);
+      if (referralCode.isNotEmpty) markReferralApplied(ref, referralCode);
       await ref
           .read(secureStoreProvider)
           .write(
@@ -86,11 +101,14 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
         if (mounted) context.go(await _nextRoute(saved));
       }
     } catch (e) {
-      setState(
-        () => _error = e is AppFailure
-            ? e.message
-            : AppLocalizations.of(context).errorGeneric,
-      );
+      if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
+      if (e is AppFailure && referralRejectionFromCode(e.code) != null) {
+        // Inline under the referral input; everything else the rider typed stays.
+        setState(() => _referralError = referralErrorText(l10n, e));
+      } else {
+        setState(() => _error = e is AppFailure ? e.message : l10n.errorGeneric);
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -267,6 +285,16 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
                 ),
               ),
             ],
+            const SizedBox(height: PrilaSpace.lg),
+            if (ref.watch(setupReferralApplyProvider).canApply)
+              ReferralCodeEntry(
+                controller: _referral,
+                errorText: _referralError,
+                enabled: !_saving,
+                onChanged: () {
+                  if (_referralError != null) setState(() => _referralError = null);
+                },
+              ),
             if (_error != null) ...[
               const SizedBox(height: PrilaSpace.md),
               Text(

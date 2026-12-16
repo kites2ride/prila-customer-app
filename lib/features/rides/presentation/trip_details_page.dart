@@ -10,14 +10,15 @@ import 'package:customer/core/errors/app_failure.dart';
 import 'package:customer/core/layout/responsive.dart';
 import 'package:customer/core/maps/geo.dart';
 import 'package:customer/core/maps/map_markers.dart';
-import 'package:customer/core/support/call_support.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/empty_error_states.dart';
 import 'package:customer/core/widgets/prila_button.dart';
 import 'package:customer/core/widgets/prila_map.dart';
 import 'package:customer/core/widgets/service_icon.dart';
 import 'package:customer/features/rides/data/ride_repository.dart';
+import 'package:customer/features/support/help_router.dart';
 import 'package:customer/features/rides/domain/trip_format.dart';
+import 'package:customer/features/rides/presentation/cancel_ride_sheets.dart' show CancelReason;
 import 'package:customer/features/rides/presentation/ride_history_tab.dart';
 import 'package:customer/features/rides/presentation/ride_complete_view.dart';
 import 'package:customer/l10n/app_localizations.dart';
@@ -173,6 +174,27 @@ class _TripBody extends ConsumerWidget {
 
     final rating = tripRating(trip);
 
+    // Cancelled trips: who cancelled, why, and (only when the server reports it) whether a fee was charged.
+    final cancelCode = trip['cancelReasonCode']?.toString();
+    final cancelReason = CancelReason.values
+        .where((r) => r.code == cancelCode)
+        .firstOrNull;
+    final charged = (trip['cancellationFeePaise'] as num?)?.toInt();
+    final cancelLines = <String>[
+      if (cancelled)
+        switch (status) {
+          'cancelled_by_rider' => l10n.cancelledByYou,
+          'cancelled_by_pilot' => l10n.cancelledByPilot,
+          _ => l10n.cancelledByPrila,
+        },
+      if (cancelled && cancelReason != null)
+        l10n.cancelledReasonLine(cancelReason.label(l10n)),
+      if (cancelled && charged != null)
+        charged > 0
+            ? l10n.cancelledFeeCharged(inr2(charged))
+            : l10n.cancelledNoFee,
+    ];
+
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         PrilaSpace.lg,
@@ -237,6 +259,15 @@ class _TripBody extends ConsumerWidget {
                           ],
                         ],
                       ),
+                      for (final line in cancelLines) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          line,
+                          style: text.bodyMedium?.copyWith(
+                            color: c.textSecondary,
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -253,34 +284,38 @@ class _TripBody extends ConsumerWidget {
               ],
             ),
             const SizedBox(height: PrilaSpace.lg),
-            Wrap(
-              spacing: PrilaSpace.md,
-              runSpacing: PrilaSpace.sm,
-              children: [
-                _PillButton(
-                  icon: LucideIcons.receiptText,
-                  label: l10n.receipt,
-                  onTap: () => _showReceipt(context, trip),
-                ),
-                _PillButton(
-                  icon: LucideIcons.fileText,
-                  label: l10n.invoice,
-                  onTap: () => ScaffoldMessenger.of(context)
-                      .showSnackBar(SnackBar(content: Text(l10n.invoiceSoon))),
-                ),
-              ],
-            ),
-            const SizedBox(height: 20),
+            // No receipt or invoice for a ride that never happened.
+            if (!cancelled) ...[
+              Wrap(
+                spacing: PrilaSpace.md,
+                runSpacing: PrilaSpace.sm,
+                children: [
+                  _PillButton(
+                    icon: LucideIcons.receiptText,
+                    label: l10n.receipt,
+                    onTap: () => _showReceipt(context, trip),
+                  ),
+                  _PillButton(
+                    icon: LucideIcons.fileText,
+                    label: l10n.invoice,
+                    onTap: () => ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text(l10n.invoiceSoon)),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 20),
+            ],
             _TimelineRow(
               dot: TripDot(color: c.pickupGreen),
               address: where(pickup),
-              time: time(pickupAt),
+              time: cancelled ? '' : time(pickupAt),
               connector: true,
             ),
             _TimelineRow(
               dot: TripDot(color: c.dropRed, square: true),
               address: where(drop),
-              time: time(dropAt),
+              time: cancelled ? '' : time(dropAt),
               connector: false,
             ),
             const SizedBox(height: 20),
@@ -308,7 +343,10 @@ class _TripBody extends ConsumerWidget {
               icon: LucideIcons.circleHelp,
               title: l10n.getHelpRide,
               subtitle: l10n.getHelpRideSub,
-              onTap: () => callSupport(context, ref),
+              onTap: () {
+                final id = (trip['id'] ?? trip['_id'])?.toString();
+                HelpRouter.open(context, id == null || id.isEmpty ? const HelpContext.general() : HelpContext.ride(id));
+              },
             ),
             Divider(height: 1, indent: 44, color: c.borderNav),
           ],

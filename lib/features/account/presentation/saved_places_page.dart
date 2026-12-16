@@ -7,7 +7,9 @@ import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/layout/responsive.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/empty_error_states.dart';
+import 'package:customer/core/widgets/prila_button.dart';
 import 'package:customer/core/widgets/prila_card.dart';
+import 'package:customer/core/errors/app_failure.dart';
 import 'package:customer/features/booking/application/booking_draft.dart';
 import 'package:customer/features/places/data/places_repository.dart';
 import 'package:customer/features/places/domain/place.dart';
@@ -33,6 +35,35 @@ class SavedPlacesPage extends ConsumerWidget {
       context.push('/book');
     }
 
+    // Pick a spot on the map and save it under [label]. The booking draft is put back exactly as it was, so
+    // saving a place never leaves a half-made booking behind.
+    Future<void> add(SavedLabel label) async {
+      if (services.isEmpty) return;
+      services.sort((a, b) => a.order.compareTo(b.order));
+      final svc = services.first;
+      final notifier = ref.read(bookingDraftProvider.notifier);
+      final before = ref.read(bookingDraftProvider);
+      notifier.start(serviceType: svc.type, serviceName: svc.name);
+      try {
+        final ok = await context.push<bool>('/book/map?end=drop');
+        final picked = ref.read(bookingDraftProvider).drop;
+        if (ok != true || picked == null) return;
+        await ref.read(placesRepositoryProvider).save(label, picked);
+        ref.invalidate(myPlacesProvider);
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(l10n.savedPlaceDone)));
+        }
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(e is AppFailure ? e.message : l10n.errorGeneric)),
+          );
+        }
+      } finally {
+        notifier.start(serviceType: before.serviceType, serviceName: before.serviceName, drop: before.drop);
+      }
+    }
+
     return Scaffold(
       appBar: AppBar(
         leading: BackButton(onPressed: () => context.canPop() ? context.pop() : context.go('/home')),
@@ -42,7 +73,35 @@ class SavedPlacesPage extends ConsumerWidget {
         loading: () => const ShimmerLoader(lines: 3),
         error: (e, _) => ErrorState(message: e.toString(), onRetry: () => ref.invalidate(myPlacesProvider)),
         data: (mine) {
-          if (mine.saved.isEmpty) return EmptyState(message: l10n.noSavedPlaces, icon: LucideIcons.mapPin);
+          if (mine.saved.isEmpty) {
+            return PrilaMaxWidth(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(PrilaSpace.xxxl),
+                child: Column(
+                  children: [
+                    const SizedBox(height: PrilaSpace.xxxl),
+                    Container(
+                      width: 72,
+                      height: 72,
+                      decoration: BoxDecoration(color: c.bgSecondary, shape: BoxShape.circle),
+                      child: Icon(LucideIcons.mapPin, size: 30, color: c.textSecondary),
+                    ),
+                    const SizedBox(height: PrilaSpace.lg),
+                    Text(l10n.noSavedPlaces, textAlign: TextAlign.center, style: text.bodyLarge),
+                    const SizedBox(height: PrilaSpace.xl),
+                    PrilaButton(label: l10n.addHome, icon: LucideIcons.house, onPressed: () => add(SavedLabel.home)),
+                    const SizedBox(height: PrilaSpace.sm),
+                    PrilaButton(
+                      label: l10n.addWork,
+                      icon: LucideIcons.briefcase,
+                      kind: PrilaButtonKind.secondary,
+                      onPressed: () => add(SavedLabel.work),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
           return PrilaMaxWidth(
             child: ListView(
               padding: const EdgeInsets.all(PrilaSpace.lg),
@@ -82,6 +141,17 @@ class SavedPlacesPage extends ConsumerWidget {
                     ],
                   ),
                 ),
+                // The other favourite, when only one of Home / Work is saved yet.
+                for (final label in SavedLabel.values)
+                  if (mine.savedFor(label) == null) ...[
+                    const SizedBox(height: PrilaSpace.md),
+                    PrilaButton(
+                      label: label == SavedLabel.home ? l10n.addHome : l10n.addWork,
+                      icon: label == SavedLabel.home ? LucideIcons.house : LucideIcons.briefcase,
+                      kind: PrilaButtonKind.secondary,
+                      onPressed: () => add(label),
+                    ),
+                  ],
               ],
             ),
           );

@@ -24,6 +24,8 @@ class SecureStore {
   static const riderProfileKey = 'rider_profile';
   static const memberSinceKey = 'member_since';
   static const myPlacesCacheKey = 'my_places_cache';
+  /// JSON of the booking request still waiting for an answer (idempotency key + quote id).
+  static const pendingBookingKey = 'pending_booking';
 
   Future<void> write(String key, String value) =>
       _storage.write(key: key, value: value);
@@ -39,5 +41,6 @@ class SecureStore {
     await delete(riderProfileKey);
     await delete(memberSinceKey);
     await delete(myPlacesCacheKey);
+    await delete(pendingBookingKey);
   }
 }

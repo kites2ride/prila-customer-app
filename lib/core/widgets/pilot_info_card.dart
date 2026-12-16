@@ -6,12 +6,20 @@ import 'package:customer/features/rides/domain/ride_view.dart';
 import 'package:customer/l10n/app_localizations.dart';
 
 /// "Who is coming": photo, name, rating and the number plate, big enough to match
-/// against the vehicle at the pickup. Never shows the pilot's phone number.
+/// against the vehicle at the pickup. Never shows the pilot's phone number; a Call button appears only
+/// when the page passes [onCall] (server sends `pilotPhone` just until pickup).
 class PilotInfoCard extends StatelessWidget {
-  const PilotInfoCard({super.key, required this.pilot});
+  const PilotInfoCard({super.key, required this.pilot, this.shakti = false, this.onCall});
 
   /// `ride.pilot` from the API: {name, vehicleType, vehicleNumber, rating, ratingCount, photoUrl}.
   final Map<String, dynamic> pilot;
+
+  /// Prila Shakthi ride: shows the verified-captain badge right under the pilot's name, where a woman rider
+  /// looks first, instead of at the bottom of the sheet.
+  final bool shakti;
+
+  /// Dials the pilot. Null hides the button (no phone, or the trip has started).
+  final VoidCallback? onCall;
 
   String _vehicleLabel(AppLocalizations l10n, String? type) => switch (type) {
         'bike' => l10n.vehicleBike,
@@ -48,7 +56,7 @@ class PilotInfoCard extends StatelessWidget {
                       Flexible(
                         child: Text(
                           name?.isNotEmpty == true ? name! : l10n.yourPilot,
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: text.titleMedium,
                         ),
@@ -61,6 +69,30 @@ class PilotInfoCard extends StatelessWidget {
                       ],
                     ],
                   ),
+                  if (shakti) ...[
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: colors.bgSecondary,
+                        borderRadius: BorderRadius.circular(PrilaRadius.pill),
+                        border: Border.all(color: colors.borderDefault),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(LucideIcons.shieldCheck, size: 14, color: colors.pickupGreen),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text(
+                              l10n.shaktiCaptainBadge,
+                              style: text.labelMedium,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   if (vehicle.isNotEmpty)
                     Text(vehicle, style: text.bodyMedium),
                   if (plate.isNotEmpty) ...[
@@ -70,6 +102,30 @@ class PilotInfoCard extends StatelessWidget {
                 ],
               ),
             ),
+            if (onCall != null) ...[
+              const SizedBox(width: PrilaSpace.sm),
+              Tooltip(
+                message: l10n.callCaptain,
+                child: Semantics(
+                  button: true,
+                  label: l10n.callCaptain,
+                  excludeSemantics: true,
+                  child: Material(
+                    color: colors.pickupGreen.withValues(alpha: 0.12),
+                    shape: CircleBorder(side: BorderSide(color: colors.pickupGreen, width: 1.5)),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: onCall,
+                      child: SizedBox(
+                        width: 52,
+                        height: 52,
+                        child: Icon(LucideIcons.phone, size: 22, color: colors.pickupGreen),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),

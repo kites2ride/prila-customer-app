@@ -37,6 +37,41 @@ void main() {
     expect(NearbyPilotsRepository.parseNearby({'pilots': 5}), isEmpty);
   });
 
+  testWidgets('ignores an older fix and snaps to the newest after resume', (tester) async {
+    late AnimatedVehicleMarkerController c;
+    await tester.pumpWidget(
+      _Host(onReady: (vsync) {
+        c = AnimatedVehicleMarkerController(vsync: vsync, onChanged: () {});
+      }),
+    );
+    addTearDown(() => c.dispose());
+    VehicleFix fix(double lat, int sec) => VehicleFix(
+      id: 'p',
+      position: LatLng(lat, 79.0),
+      vehicleType: 'bike',
+      at: DateTime.utc(2026, 1, 1, 10, 0, sec),
+    );
+
+    c.update([fix(17.000, 10)]);
+    c.update([fix(17.001, 12)]);
+    await tester.pump(const Duration(milliseconds: 100));
+    c.update([fix(17.500, 11)]); // older than 10:00:12: out of order
+    expect(c.vehicles.single.position.latitude, lessThan(17.002));
+    c.update([fix(17.001, 12)]); // same timestamp: no glide restart, still one vehicle
+    expect(c.vehicles.length, 1);
+
+    c.snap(); // app resumed: finish at the latest target at once
+    expect(c.vehicles.single.position.latitude, closeTo(17.001, 1e-9));
+    expect(c.settled, isTrue);
+
+    c.update([fix(17.010, 20)]); // first newer fix after resume appears in place
+    expect(c.vehicles.single.position.latitude, closeTo(17.010, 1e-9));
+    c.update([fix(17.020, 22)]); // afterwards it glides again
+    expect(c.settled, isFalse);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 3)); // let the glide finish
+  });
+
   testWidgets('glides to the new fix, turns the short way, derives bearing', (
     tester,
   ) async {
@@ -68,12 +103,12 @@ void main() {
       ),
     ]);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump(const Duration(milliseconds: 750));
     final mid = c.vehicles.single;
     expect(mid.position.latitude, closeTo(17.0005, 0.0001));
     // halfway through a +10° turn, never swinging backwards through 180°
     expect(mid.heading, closeTo(0, 1.5));
-    await tester.pump(const Duration(milliseconds: 1000));
+    await tester.pump(const Duration(milliseconds: 900));
     expect(c.vehicles.single.position.latitude, closeTo(17.001, 1e-6));
     expect(c.vehicles.single.heading, closeTo(5, 1e-6));
 

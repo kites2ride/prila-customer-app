@@ -12,7 +12,6 @@ const _specced = [
   'core/widgets/prila_bottom_nav.dart',
   'core/widgets/animated_search_border.dart',
   'core/widgets/prila_vehicle_icon.dart',
-  'features/account/presentation/settings_page.dart',
   'features/auth/presentation/phone_login_page.dart',
   'features/home/presentation/recent_destinations_card.dart',
 ];

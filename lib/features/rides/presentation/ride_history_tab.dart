@@ -232,6 +232,11 @@ class TripRow extends StatelessWidget {
     final cancelled = isCancelledStatus(status);
     final completed = isCompletedStatus(status);
     final dropName = shortPlace(trip['drop']);
+    final pickupName = shortPlace(trip['pickup']);
+    // "Pickup → Drop" so two trips to the same place can be told apart; just the drop when pickup is unknown.
+    final routeTitle = pickupName.isNotEmpty && dropName.isNotEmpty
+        ? '$pickupName → $dropName'
+        : (dropName.isNotEmpty ? dropName : serviceName);
     final created = tripCreatedAt(trip);
     final canRebook =
         placeFromRide(trip['pickup']) != null &&
@@ -299,8 +304,8 @@ class TripRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    dropName.isNotEmpty ? dropName : serviceName,
-                    maxLines: 1,
+                    routeTitle,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: text.titleSmall?.copyWith(
                       fontWeight: FontWeight.w700,
@@ -315,16 +320,18 @@ class TripRow extends StatelessWidget {
                   ],
                   const SizedBox(height: 2),
                   third,
+                  // Secondary action, under the details (so it never squeezes the route), completed trips only:
+                  // rebooking a trip that never happened is not a useful shortcut.
+                  if (canRebook && completed) ...[
+                    const SizedBox(height: PrilaSpace.sm),
+                    _RebookPill(label: l10n.rebook, onTap: onRebook),
+                  ],
                 ],
               ),
             ),
-            if (canRebook && (completed || cancelled)) ...[
-              const SizedBox(width: PrilaSpace.sm),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 124),
-                child: _RebookPill(label: l10n.rebook, onTap: onRebook),
-              ),
-            ],
+            const SizedBox(width: PrilaSpace.sm),
+            // Whole row opens the trip: say so.
+            Icon(LucideIcons.chevronRight, size: 20, color: c.textMuted),
           ],
         ),
       ),

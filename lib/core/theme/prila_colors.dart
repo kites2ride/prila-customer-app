@@ -347,7 +347,8 @@ class PrilaColors extends ThemeExtension<PrilaColors> {
     dividerSoft: Color(0xFF172033),
     borderNav: Color(0xFF1E293B),
     borderDefault: Color(0xFF1E293B),
-    borderStrong: Color(0xFF334155),
+    // 475569 (was 334155): input outlines, unselected chips and radio rings were nearly invisible on the dark canvas.
+    borderStrong: Color(0xFF475569),
     textPrimary: Color(0xFFF8FAFC),
     textSecondary: Color(0xFFCBD5E1),
     textMuted: Color(0xFF94A3B8),

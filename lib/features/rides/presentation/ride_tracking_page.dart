@@ -17,10 +17,11 @@ import 'package:customer/core/widgets/prila_button.dart';
 import 'package:customer/features/booking/application/booking_draft.dart';
 import 'package:customer/features/places/domain/place.dart';
 import 'package:customer/features/places/domain/place_display.dart';
+import 'package:customer/core/widgets/dynamic_ad_banner.dart';
 import 'package:customer/core/widgets/searching_widgets.dart';
+import 'package:customer/features/ads/domain/ad_banner.dart';
 import 'package:customer/core/widgets/service_icon.dart';
 import 'package:customer/features/rides/domain/fare_boost.dart';
-import 'package:customer/features/push/data/devices_repository.dart';
 import 'package:customer/features/rides/application/ride_session.dart';
 import 'package:customer/features/rides/data/ride_repository.dart';
 import 'package:customer/features/rides/data/nearby_pilots_repository.dart';
@@ -31,6 +32,9 @@ import 'package:customer/features/rides/presentation/ride_map.dart';
 import 'package:customer/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:customer/features/safety/share_trip.dart';
+import 'package:customer/features/safety/sos_flow.dart';
+import 'package:customer/features/support/help_router.dart';
 import 'package:customer/features/rides/presentation/cancel_ride_sheets.dart';
 
 class RideTrackingPage extends ConsumerStatefulWidget {
@@ -92,14 +96,26 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
   }
 
   /// Stage 1 (still searching): quick confirm. Stage 2 (Captain assigned): reason sheet with nudges.
+  /// Pilot's number from the API (`pilotPhone`), digits and `+` only. Empty once the trip has started.
+  static String _pilotPhone(Map<String, dynamic>? ride) {
+    const callable = {'pilot_assigned', 'pilot_arriving', 'pilot_arrived'};
+    if (!callable.contains(ride?['status'])) return '';
+    return (ride?['pilotPhone'] ?? '').toString().replaceAll(RegExp(r'[^0-9+]'), '');
+  }
+
+  Future<void> _callPilot(String phone) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final msg = AppLocalizations.of(context).helpUnavailable;
+    final ok = await launchUrl(Uri(scheme: 'tel', path: phone));
+    if (!ok) messenger.showSnackBar(SnackBar(content: Text(msg)));
+  }
+
   Future<void> _cancel(Map<String, dynamic>? ride) async {
     final status = ride?['status'] as String?;
     final searching = status == 'searching' || status == 'requested';
     final messenger = ScaffoldMessenger.of(context);
     final l10n = AppLocalizations.of(context);
-    final phone = ((ride?['pilot'] as Map?)?['phone'] ?? '')
-        .toString()
-        .replaceAll(RegExp(r'[^0-9+]'), '');
+    final phone = _pilotPhone(ride);
 
     final outcome = searching
         ? await showCancelSearchingSheet(context, rideId: widget.rideId)
@@ -108,7 +124,7 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
             rideId: widget.rideId,
             feePaise: (ride?['cancelFeePaise'] as num?)?.toInt() ?? 0,
             shakthi: ride?['shakthiRequested'] == true,
-            // The pilot's number is never sent to the rider app today, so the button only shows if the API adds one.
+            // `pilotPhone` comes only while the pilot is on the way to pickup; null hides the button.
             onCallCaptain: phone.isEmpty
                 ? null
                 : () => launchUrl(Uri(scheme: 'tel', path: phone)),
@@ -332,25 +348,26 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
         ? PayAt.fromJson(ride?['payAt'])
         : null;
     final fareText = inrExact(fare?['totalPaise'] as num?);
+    final pilotPhone = _pilotPhone(ride);
+    // SOS stays one slide away for the whole live trip (pilot assigned -> trip in progress).
+    final showSos = const {'pilot_assigned', 'pilot_arriving', 'pilot_arrived', 'in_progress'}.contains(status);
 
     final shareButton = (!isSearching && !terminal)
-        ? _FloatingCircleButton(
-            tooltip: l10n.shareTrip,
-            icon: LucideIcons.share2,
-            onPressed: () async {
-              final share = await ref
-                  .read(devicesRepositoryProvider)
-                  .createShare(widget.rideId);
-              final path = share?['path']?.toString();
-              if (path != null && context.mounted) {
-                await Clipboard.setData(ClipboardData(text: path));
-                if (context.mounted) {
-                  ScaffoldMessenger.of(
-                    context,
-                  ).showSnackBar(SnackBar(content: Text(l10n.shareTripCopied)));
-                }
-              }
-            },
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _FloatingCircleButton(
+                tooltip: l10n.helpTitle,
+                icon: LucideIcons.circleHelp,
+                onPressed: () => HelpRouter.open(context, HelpContext.activeRide(widget.rideId)),
+              ),
+              const SizedBox(height: 8),
+              _FloatingCircleButton(
+                tooltip: l10n.shareTrip,
+                icon: LucideIcons.share2,
+                onPressed: () => shareLiveTrip(context, ref, widget.rideId),
+              ),
+            ],
           )
         : null;
     // Leaving keeps the ride running (Home resumes it), so this is a back arrow, never an X that looks like
@@ -391,6 +408,7 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
                           ? () => context.push('/ride/${widget.rideId}/rate')
                           : null,
                       onDone: () => context.go('/home'),
+                      adBanner: const DynamicAdBanner(slot: AdSlot.postRide),
                     );
                   }
                   final etaSec = (ride?['pickupEtaSec'] as num?)?.toInt();
@@ -434,16 +452,46 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
                     serviceType: ride?['serviceType']?.toString(),
                     serviceName: _serviceName(l10n, ride?['serviceType']),
                     paymentMethod: ride?['paymentMethod']?.toString(),
+                    onCallPilot: pilotPhone.isEmpty
+                        ? null
+                        : () => _callPilot(pilotPhone),
+                    adBanner: (!isSearching && !terminal && pilot != null)
+                        ? const DynamicAdBanner(
+                            slot: AdSlot.activeRide,
+                            dismissible: true,
+                          )
+                        : null,
                     actions: [
-                      if (canCancel)
-                        PrilaButton(
-                          // Searching: a quiet outlined button so the focus stays on matching. Still one tap.
-                          kind: isSearching
-                              ? PrilaButtonKind.secondary
-                              : PrilaButtonKind.destructive,
-                          minHeight: isSearching ? 46 : 54,
-                          label: l10n.cancelRide,
-                          onPressed: _busy ? null : () => _cancel(ride),
+                      // Sponsored, above Cancel; the search text and the Cancel button stay the focus.
+                      if (isSearching)
+                        const DynamicAdBanner(slot: AdSlot.bookingSearching),
+                      if (canCancel || showSos)
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            if (showSos)
+                              SosButton(
+                                onPressed: () => confirmAndSendSos(
+                                  context,
+                                  ref,
+                                  rideId: widget.rideId,
+                                ),
+                              ),
+                            if (showSos && canCancel)
+                              const SizedBox(width: PrilaSpace.md),
+                            if (canCancel)
+                              Expanded(
+                                child: PrilaButton(
+                                  // Searching: a quiet outlined button so the focus stays on matching. Still one tap.
+                                  kind: isSearching
+                                      ? PrilaButtonKind.secondary
+                                      : PrilaButtonKind.destructive,
+                                  minHeight: isSearching ? 46 : 54,
+                                  label: l10n.cancelRide,
+                                  onPressed: _busy ? null : () => _cancel(ride),
+                                ),
+                              ),
+                          ],
                         ),
                       if (status == 'no_pilot_found' && ride != null) ...[
                         PrilaButton(
@@ -718,12 +766,17 @@ class RidePanel extends StatelessWidget {
     required this.pickup,
     required this.drop,
     required this.actions,
+    this.onCallPilot,
     this.message,
     this.boostBar,
     this.serviceType,
     this.serviceName,
     this.paymentMethod,
+    this.adBanner,
   });
+
+  /// Optional sponsored banner (ACTIVE_RIDE), shown under the pilot / OTP cards.
+  final Widget? adBanner;
 
   /// Booked service (icon + name pill on the searching header) and how the rider pays.
   final String? serviceType;
@@ -750,6 +803,9 @@ class RidePanel extends StatelessWidget {
   final PayAt? payAt;
   final bool shakti;
   final Map<String, dynamic>? pilot;
+
+  /// Call the pilot (assigned / arrived only); null hides the button.
+  final VoidCallback? onCallPilot;
   final String pickup;
   final String drop;
   final List<Widget> actions;
@@ -881,7 +937,7 @@ class RidePanel extends StatelessWidget {
           ],
           if (pilot != null) ...[
             const SizedBox(height: PrilaSpace.md),
-            PilotInfoCard(pilot: pilot!),
+            PilotInfoCard(pilot: pilot!, shakti: shakti, onCall: onCallPilot),
           ],
           if (hasOtp) ...[
             const SizedBox(height: PrilaSpace.md),
@@ -892,6 +948,7 @@ class RidePanel extends StatelessWidget {
               otpCaption: otpCaption,
             ),
           ],
+          if (adBanner != null) adBanner!,
           const SizedBox(height: PrilaSpace.md),
           // Route + fare share one flat card so the sheet stays short.
           Container(
@@ -929,19 +986,33 @@ class RidePanel extends StatelessWidget {
                         children: [
                           _PayBadge(upi: paymentMethod == 'upi'),
                           const SizedBox(width: PrilaSpace.sm),
+                          // Label stacked above the amount, right-aligned: neither can squeeze the other
+                          // into a one-letter-per-line column at large font scales or in Telugu.
                           Expanded(
-                            child: Text(
-                              l10n.estimatedFare,
-                              style: text.bodyMedium?.copyWith(
-                                color: c.textSecondary,
-                              ),
-                            ),
-                          ),
-                          PrilaAnimatedAmount(
-                            paise: (fare!['totalPaise'] as num?)?.toInt() ?? 0,
-                            format: inrExact,
-                            style: text.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w800,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Text(
+                                  l10n.estimatedFare,
+                                  textAlign: TextAlign.end,
+                                  style: text.bodyMedium?.copyWith(
+                                    color: c.textSecondary,
+                                  ),
+                                ),
+                                FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerRight,
+                                  child: PrilaAnimatedAmount(
+                                    paise:
+                                        (fare!['totalPaise'] as num?)?.toInt() ??
+                                        0,
+                                    format: inrExact,
+                                    style: text.titleLarge?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -984,16 +1055,6 @@ class RidePanel extends StatelessWidget {
                         ],
                       ),
                     ),
-                ],
-                if (shakti) ...[
-                  const SizedBox(height: PrilaSpace.sm),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Chip(
-                      label: Text(l10n.shaktiCaptainBadge),
-                      avatar: const Icon(LucideIcons.shieldCheck, size: 16),
-                    ),
-                  ),
                 ],
               ],
             ),

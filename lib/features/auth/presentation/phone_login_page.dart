@@ -8,15 +8,19 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/errors/app_failure.dart';
-import 'package:customer/core/support/call_support.dart';
 import 'package:customer/core/widgets/prila_brand.dart';
 import 'package:customer/core/widgets/tilt_illustration.dart';
 import 'package:customer/features/auth/data/auth_repository.dart';
+import 'package:customer/features/support/help_router.dart';
+import 'package:customer/features/support/presentation/support_widgets.dart' show OutlinePill;
 import 'package:customer/l10n/app_localizations.dart';
 
 /// Single-step phone sign-in: compact illustrated banner + rounded phone-entry sheet.
 class PhoneLoginPage extends ConsumerStatefulWidget {
-  const PhoneLoginPage({super.key});
+  const PhoneLoginPage({super.key, this.initialPhone});
+
+  /// Pre-fills the number (returning from the OTP screen's "Change number").
+  final String? initialPhone;
 
   @override
   ConsumerState<PhoneLoginPage> createState() => _PhoneLoginPageState();
@@ -35,6 +39,7 @@ class _PhoneLoginPageState extends ConsumerState<PhoneLoginPage> {
     super.initState();
     _termsTap = TapGestureRecognizer()..onTap = () => _openLegal(ref.read(bootstrapProvider).valueOrNull?.termsUrl);
     _privacyTap = TapGestureRecognizer()..onTap = () => _openLegal(ref.read(bootstrapProvider).valueOrNull?.privacyUrl);
+    _controller.text = widget.initialPhone ?? '';
     _controller.addListener(() => setState(() {}));
     _focus.addListener(() => setState(() {}));
   }
@@ -70,7 +75,15 @@ class _PhoneLoginPageState extends ConsumerState<PhoneLoginPage> {
       if (!mounted) return;
       context.push('/otp', extra: {'phone': phone, 'debugCode': debug});
     } catch (e) {
-      if (mounted) setState(() => _error = e is AppFailure ? e.message : 'Failed to send OTP');
+      if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
+      setState(
+        () => _error = switch (e) {
+          RateLimitFailure() => l10n.otpRateLimited,
+          NetworkFailure() => l10n.noInternet,
+          _ => l10n.otpSendFailed,
+        },
+      );
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -124,7 +137,12 @@ class _PhoneLoginPageState extends ConsumerState<PhoneLoginPage> {
                         children: [
                           const PrilaWordmark(height: 32),
                           const Spacer(),
-                          _HelpPill(label: l10n.helpTitle, onTap: () => callSupport(context, ref)),
+                          OutlinePill(
+                            label: l10n.helpTitle,
+                            icon: LucideIcons.circleHelp,
+                            filled: true,
+                            onTap: () => HelpRouter.open(context, const HelpContext.preLogin()),
+                          ),
                         ],
                       ),
                     ),
@@ -263,43 +281,6 @@ class _PhoneLoginPageState extends ConsumerState<PhoneLoginPage> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _HelpPill extends StatelessWidget {
-  const _HelpPill({required this.label, required this.onTap});
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: label,
-      excludeSemantics: true,
-      child: Material(
-        color: Colors.white,
-        shape: const StadiumBorder(side: BorderSide(color: Color(0xFFE2E8F0))),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: SizedBox(
-            height: 36,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(LucideIcons.circleHelp, size: 16, color: Color(0xFF0F172A)),
-                  const SizedBox(width: 6),
-                  Text(label, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: Color(0xFF0F172A))),
-                ],
-              ),
-            ),
-          ),
         ),
       ),
     );

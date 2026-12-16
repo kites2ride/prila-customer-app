@@ -167,7 +167,7 @@ void main() {
     expect(ticket, findsOneWidget);
   });
 
-  testWidgets('hugs its content: slim and well under full width on a 390px phone', (tester) async {
+  testWidgets('hugs its content: 48dp tall and well under full width on a 390px phone', (tester) async {
     tester.view.physicalSize = const Size(390, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -186,20 +186,24 @@ void main() {
     ));
     await tester.pump();
     final size = tester.getSize(ticket);
-    expect(size.height, lessThanOrEqualTo(34));
+    expect(size.height, 48); // full 48dp tap-target height
     expect(size.width, lessThan(390 * 0.8));
   });
 
   for (final lang in ['en', 'te']) {
     for (final dark in [false, true]) {
-      testWidgets('no overflow at 320px and 1.3x text ($lang, ${dark ? 'dark' : 'light'}); ticket stays slim', (tester) async {
+      testWidgets('no overflow at 320px and 1.3x text ($lang, ${dark ? 'dark' : 'light'}); ticket keeps 48dp tap targets', (tester) async {
         tester.view.physicalSize = const Size(320, 640);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         await tester.pumpWidget(_app(const HomeCouponTicket(), overrides: _on(), locale: Locale(lang), dark: dark, scale: 1.3));
         await tester.pump();
         expect(tester.takeException(), isNull);
-        expect(tester.getSize(ticket).height, lessThanOrEqualTo(36));
+        expect(tester.getSize(ticket).height, lessThanOrEqualTo(52));
+        // Body and ✕ are both real 48dp targets.
+        expect(tester.getSize(find.byKey(const ValueKey('promo-ticket-dismiss'))).width, greaterThanOrEqualTo(48));
+        expect(tester.getSize(find.byKey(const ValueKey('promo-ticket-dismiss'))).height, greaterThanOrEqualTo(48));
+        expect(tester.getSize(find.byKey(const ValueKey('promo-ticket-body'))).height, greaterThanOrEqualTo(48));
         expect(tester.getSize(ticket).width, lessThanOrEqualTo(320));
       });
     }

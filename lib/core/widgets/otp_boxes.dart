@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:customer/core/theme/prila_theme.dart';
 
+/// Uber/Rapido style code entry: ONE hidden [TextField] owns the keyboard, focus, SMS autofill and
+/// paste; [length] flat digit cells just display it. Because the field has no visible text there is no
+/// caret, selection handle or magnifier. Tapping a cell focuses the field.
 class OtpBoxes extends StatefulWidget {
   const OtpBoxes({
     super.key,
@@ -9,101 +11,139 @@ class OtpBoxes extends StatefulWidget {
     required this.onCompleted,
     this.onChanged,
     this.initialCode = '',
+    this.autofocus = true,
+    this.hasError = false,
   });
 
   final int length;
   final ValueChanged<String> onCompleted;
   final ValueChanged<String>? onChanged;
 
-  /// Digits shown in the boxes at start (demo builds pre-fill the server's code).
+  /// Digits shown at start (demo builds pre-fill the server's code).
   final String initialCode;
+
+  /// Focus on mount so the keyboard is up and SMS autofill has a target.
+  final bool autofocus;
+
+  /// Error outline (1.5dp, colorScheme.error) on every cell. The parent clears it when [onChanged] fires.
+  final bool hasError;
+
+  static const cellWidth = 56.0;
+  static const cellHeight = 60.0;
+  static const gap = 12.0;
 
   @override
   State<OtpBoxes> createState() => _OtpBoxesState();
 }
 
 class _OtpBoxesState extends State<OtpBoxes> {
-  late final List<TextEditingController> _controllers;
-  late final List<FocusNode> _nodes;
+  late final TextEditingController _controller;
+  late final FocusNode _focus;
 
   @override
   void initState() {
     super.initState();
-    _controllers = List.generate(
-      widget.length,
-      (i) => TextEditingController(
-        text: i < widget.initialCode.length ? widget.initialCode[i] : '',
-      ),
+    final initial = widget.initialCode.replaceAll(RegExp(r'\D'), '');
+    _controller = TextEditingController(
+      text: initial.length > widget.length
+          ? initial.substring(0, widget.length)
+          : initial,
     );
-    _nodes = List.generate(widget.length, (_) => FocusNode());
+    _focus = FocusNode()..addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
-    for (final c in _controllers) {
-      c.dispose();
-    }
-    for (final n in _nodes) {
-      n.dispose();
-    }
+    _controller.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
-  String get _code => _controllers.map((c) => c.text).join();
-
-  void _emit() {
-    final code = _code;
-    widget.onChanged?.call(code);
-    if (code.length == widget.length) widget.onCompleted(code);
+  void _onChanged(String v) {
+    setState(() {});
+    widget.onChanged?.call(v);
+    if (v.length == widget.length) widget.onCompleted(v);
   }
 
   @override
   Widget build(BuildContext context) {
-    final colors = context.prilaColors;
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        for (var i = 0; i < widget.length; i++)
-          SizedBox(
-            width: 48,
-            height: 56,
-            child: TextField(
-              controller: _controllers[i],
-              focusNode: _nodes[i],
-              textAlign: TextAlign.center,
-              keyboardType: TextInputType.number,
-              maxLength: 1,
-              style: Theme.of(context).textTheme.headlineSmall, // bold, tabular figures
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: InputDecoration(
-                counterText: '',
-                filled: true,
-                fillColor: colors.bgSecondary,
-                contentPadding: EdgeInsets.zero,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(PrilaRadius.chip),
-                  borderSide: BorderSide(color: colors.borderDefault),
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final text = _controller.text;
+    final activeIndex = _focus.hasFocus
+        ? (text.length < widget.length ? text.length : widget.length - 1)
+        : -1;
+    final digitStyle = theme.textTheme.titleLarge!.copyWith(
+      fontSize: 22,
+      fontWeight: FontWeight.w700,
+      color: scheme.onSurface,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+
+    return AutofillGroup(
+      child: Stack(
+        children: [
+          // The real input: invisible, but it keeps keyboard + autofill. No cursor, no selection UI.
+          Positioned.fill(
+            child: Opacity(
+              opacity: 0,
+              child: TextField(
+                controller: _controller,
+                focusNode: _focus,
+                autofocus: widget.autofocus,
+                enableInteractiveSelection: false,
+                showCursor: false,
+                keyboardType: TextInputType.number,
+                maxLength: widget.length,
+                autofillHints: const [AutofillHints.oneTimeCode],
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  counterText: '',
+                  border: InputBorder.none,
+                  filled: false,
                 ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(PrilaRadius.chip),
-                  borderSide: BorderSide(color: colors.borderDefault),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(PrilaRadius.chip),
-                  borderSide: BorderSide(color: colors.brandAccent, width: 2),
-                ),
+                onChanged: _onChanged,
               ),
-              onChanged: (v) {
-                if (v.isNotEmpty && i < widget.length - 1) {
-                  _nodes[i + 1].requestFocus();
-                } else if (v.isEmpty && i > 0) {
-                  _nodes[i - 1].requestFocus();
-                }
-                _emit();
-              },
             ),
           ),
-      ],
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _focus.requestFocus(),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < widget.length; i++) ...[
+                  if (i > 0) const SizedBox(width: OtpBoxes.gap),
+                  Container(
+                    key: ValueKey('otp-cell-$i'),
+                    width: OtpBoxes.cellWidth,
+                    height: OtpBoxes.cellHeight,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: theme.cardColor,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: widget.hasError
+                            ? scheme.error
+                            : (i == activeIndex
+                                  ? scheme.primary
+                                  : theme.dividerColor),
+                        width: widget.hasError
+                            ? 1.5
+                            : (i == activeIndex ? 2 : 1),
+                      ),
+                    ),
+                    child: Text(
+                      i < text.length ? text[i] : '',
+                      style: digitStyle,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -33,7 +33,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sendOtp => 'Send OTP';
 
   @override
-  String get otpTitle => 'Enter OTP';
+  String get otpTitle => 'Enter the 4-digit code sent to';
 
   @override
   String otpSubtitle(String phone) {
@@ -42,6 +42,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get verifyOtp => 'Verify';
+
+  @override
+  String otpResendIn(String time) {
+    return 'Resend code in $time';
+  }
+
+  @override
+  String get otpResend => 'Resend code';
+
+  @override
+  String get otpResent => 'New code sent';
+
+  @override
+  String get otpChangeNumber => 'Change';
+
+  @override
+  String get otpRateLimited =>
+      'Too many OTP requests. Please wait and try again.';
+
+  @override
+  String get otpSendFailed => 'Couldn\'t send the OTP. Please try again.';
+
+  @override
+  String get otpInvalid => 'That OTP didn\'t work. Please check and try again.';
 
   @override
   String get permissionsTitle => 'Allow location & notifications';
@@ -58,6 +82,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get maintenanceTitle => 'We\'ll be right back';
+
+  @override
+  String get maintenanceBody => 'Please try again shortly.';
 
   @override
   String get updateRequiredTitle => 'Update required';
@@ -149,7 +176,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get couponCode => 'Coupon code';
 
   @override
-  String get prilaShakti => 'Prila Shakti';
+  String get prilaShakti => 'Prila Shakthi';
 
   @override
   String get prilaShaktiHint => 'Match with female pilots only';
@@ -192,6 +219,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get statusCancelled => 'Cancelled';
+
+  @override
+  String get cancelledByYou => 'You cancelled this ride';
+
+  @override
+  String get cancelledByPilot => 'Your pilot cancelled this ride';
+
+  @override
+  String get cancelledByPrila => 'Prila cancelled this ride';
+
+  @override
+  String cancelledReasonLine(String reason) {
+    return 'Reason: $reason';
+  }
+
+  @override
+  String cancelledFeeCharged(String amount) {
+    return 'Cancellation fee: $amount';
+  }
+
+  @override
+  String get cancelledNoFee => 'No cancellation fee was charged';
 
   @override
   String get findingYourPilot => 'Finding your pilot';
@@ -305,11 +354,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get savedPlaceDone => 'Saved';
 
   @override
+  String get addHome => 'Add Home';
+
+  @override
+  String get addWork => 'Add Work';
+
+  @override
   String get recentPlaces => 'Recent places';
 
   @override
   String get noPlacesFound =>
-      'No places found. Try another name or set it on the map.';
+      'No matching places found — try a shorter landmark or tap Set on map';
 
   @override
   String get searchUnavailable =>
@@ -625,11 +680,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get inviteFriendsTitle => 'Invite friends to Prila';
 
   @override
-  String inviteFriendsSub(String amount) {
-    return 'Get ₹$amount Prila Credits when they take their first ride';
-  }
-
-  @override
   String get shareCode => 'Share code →';
 
   @override
@@ -677,10 +727,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get creditHistoryEmpty => 'No credit activity yet.';
-
-  @override
-  String get inviteFriendsSubGeneric =>
-      'Share Prila with friends and earn Prila Credits';
 
   @override
   String inviteShareText(String code) {
@@ -861,7 +907,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsTitle => 'Settings';
 
   @override
-  String get settingsSubtitle => 'Profile, favourites, dark mode & logout';
+  String get settingsSubtitle => 'Profile, saved places & logout';
 
   @override
   String get settingsGeneral => 'GENERAL';
@@ -1210,7 +1256,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get genderShaktiHelper =>
-      'Female riders unlock Shakti — ride exclusively with female Captains.';
+      'Female riders unlock Shakthi — ride exclusively with female Captains.';
 
   @override
   String get dobPlaceholder => 'DD / MM / YYYY';
@@ -1259,22 +1305,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get cancelReasonPilotMismatchNote => '₹0 fee · Instant safety review';
 
   @override
-  String get shaktiToggleTitle => 'Shakti • Female Captain Only';
+  String get shaktiToggleTitle => 'Shakthi • Female Captain Only';
 
   @override
-  String get shaktiNoneNearby => 'No Shakti Captains online nearby right now.';
+  String get shaktiNoneNearby => 'No Shakthi Captains online nearby right now.';
 
   @override
-  String get noShaktiTitle => 'No Shakti Captains available right now';
+  String get noShaktiTitle => 'No Shakthi Captains available right now';
 
   @override
-  String get tryShaktiAgain => 'Try Shakti Again';
+  String get tryShaktiAgain => 'Try Shakthi Again';
 
   @override
   String get bookAnyCaptain => 'Book any verified Captain';
 
   @override
-  String get shaktiCaptainBadge => 'Shakti Captain';
+  String get shaktiCaptainBadge => 'Shakthi Captain';
 
   @override
   String get studentPerksTitle => 'Student Perks';
@@ -1744,4 +1790,483 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get couponRemoveShort => 'Remove';
+
+  @override
+  String get haveReferralCode => 'Have a referral code?';
+
+  @override
+  String get referralFieldHint => 'Enter friend\'s referral code';
+
+  @override
+  String get referralFieldClear => 'Clear referral code';
+
+  @override
+  String get referralErrInvalid =>
+      'That referral code isn\'t valid. Check it and try again.';
+
+  @override
+  String get referralErrSelf => 'You can\'t use your own referral code.';
+
+  @override
+  String get referralErrAlreadyOnboarded =>
+      'Referral codes can only be added by new riders.';
+
+  @override
+  String get referralErrAlreadyReferred =>
+      'You\'ve already used a referral code.';
+
+  @override
+  String get referralErrDisabled =>
+      'Referrals are paused right now. Check back soon!';
+
+  @override
+  String get referralProgramBreak =>
+      'Referral program is currently on break. Check back soon!';
+
+  @override
+  String referredWithCode(String code) {
+    return 'Referred with code $code';
+  }
+
+  @override
+  String get referralErrGeneric =>
+      'Couldn\'t add this referral code. Try again.';
+
+  @override
+  String referEarnSub(String amount) {
+    return 'Invite friends, you both get a ₹$amount ride coupon';
+  }
+
+  @override
+  String get referEarnSubGeneric =>
+      'Invite friends, you both get a ride coupon';
+
+  @override
+  String referralExplain(int requiredTrips, String amount) {
+    String _temp0 = intl.Intl.pluralLogic(
+      requiredTrips,
+      locale: localeName,
+      other: '$requiredTrips rides',
+      one: '1 ride',
+    );
+    return 'Invite friends to Prila. When they complete $_temp0, you both get a ₹$amount ride coupon.';
+  }
+
+  @override
+  String get referralLoadError => 'Couldn\'t load your referral details.';
+
+  @override
+  String get referralRetry => 'Retry';
+
+  @override
+  String get referralCopyCode => 'Copy Code';
+
+  @override
+  String get referralShare => 'Share via WhatsApp';
+
+  @override
+  String get referralShareCopied =>
+      'Couldn\'t open WhatsApp. The message was copied instead.';
+
+  @override
+  String get referralInvited => 'Invited';
+
+  @override
+  String get referralRewardsEarned => 'Rewards Earned';
+
+  @override
+  String get referralFriendsTitle => 'Your invites';
+
+  @override
+  String get referralNoInvites =>
+      'No invites yet. Share your code to get started.';
+
+  @override
+  String get referralFriendDefault => 'Friend';
+
+  @override
+  String referralProgress(int done, int total) {
+    return '$done / $total rides';
+  }
+
+  @override
+  String get referralStatusPending => 'In progress';
+
+  @override
+  String get referralStatusQualified => 'Qualified';
+
+  @override
+  String get referralStatusCredited => 'Reward received';
+
+  @override
+  String get referralStatusRejected => 'Not eligible';
+
+  @override
+  String get adSponsored => 'Sponsored';
+
+  @override
+  String get adDismiss => 'Dismiss ad';
+
+  @override
+  String get settingsHelpButton => 'Help';
+
+  @override
+  String get settingsDeleteAccountTitle => 'Delete your account?';
+
+  @override
+  String get settingsDeleteAccountBody =>
+      'Your account, ride history and saved places will be permanently deleted. This cannot be undone.';
+
+  @override
+  String get settingsDeleteAccountAction => 'Delete';
+
+  @override
+  String get deleteAccountActiveRide =>
+      'You have a ride in progress. Finish or cancel it before deleting your account.';
+
+  @override
+  String get deleteAccountFailed =>
+      'Couldn\'t delete your account. Please try again.';
+
+  @override
+  String get aboutPrilaTitle => 'About Prila';
+
+  @override
+  String get aboutPrivacyPolicy => 'Privacy Policy';
+
+  @override
+  String get aboutTermsOfUse => 'Terms of Use';
+
+  @override
+  String get aboutLicenses => 'Open-Source Licenses';
+
+  @override
+  String get aboutLinkUnavailable => 'This link isn\'t available right now.';
+
+  @override
+  String get faqsTitle => 'FAQs';
+
+  @override
+  String get faqsTopics => 'Topics';
+
+  @override
+  String get ticketsButton => 'Tickets';
+
+  @override
+  String get faqHelpful => 'Was it helpful?';
+
+  @override
+  String get faqYes => 'Yes';
+
+  @override
+  String get faqNo => 'No';
+
+  @override
+  String get faqThanks => 'Thanks for your feedback';
+
+  @override
+  String get raiseTicket => 'Raise a Ticket';
+
+  @override
+  String get helplineCall => 'Call';
+
+  @override
+  String get helplineWhatsApp => 'WhatsApp';
+
+  @override
+  String get myConversationsTitle => 'My Conversations';
+
+  @override
+  String get ticketsEmptyTitle => 'No tickets to show';
+
+  @override
+  String get ticketsEmptyBody =>
+      'Tickets that you raise in future will be shown here';
+
+  @override
+  String get ticketsLoadError => 'Couldn\'t load your tickets.';
+
+  @override
+  String get ticketStatusOpen => 'Open';
+
+  @override
+  String get ticketStatusResolved => 'Resolved';
+
+  @override
+  String get ticketReplyLabel => 'Prila support replied';
+
+  @override
+  String get ticketCategoryOther => 'Other';
+
+  @override
+  String get ticketCategoryLabel => 'Category';
+
+  @override
+  String get ticketSubjectLabel => 'Subject';
+
+  @override
+  String get ticketDescriptionLabel => 'Describe your issue';
+
+  @override
+  String get ticketSubmit => 'Submit';
+
+  @override
+  String get ticketRaised => 'Ticket raised. We will get back to you soon.';
+
+  @override
+  String get ticketRaiseFailed =>
+      'Couldn\'t raise your ticket. Please try again.';
+
+  @override
+  String get ticketFieldRequired => 'This field is required';
+
+  @override
+  String get faqTopicRides => 'Rides & Fares';
+
+  @override
+  String get faqTopicAccount => 'Account & App';
+
+  @override
+  String get faqTopicReferrals => 'Referrals & Coupons';
+
+  @override
+  String get faqTopicSafety => 'Safety & Emergency';
+
+  @override
+  String get faqRides1Q => 'How is my fare decided?';
+
+  @override
+  String get faqRides1A =>
+      'The fare is calculated by Prila\'s servers for your route.\nIt depends on distance, time of day, demand and traffic.\nYou see the fare before you confirm the ride.';
+
+  @override
+  String get faqRides2Q => 'How do I cancel a ride?';
+
+  @override
+  String get faqRides2A =>
+      'Open the ride and tap Cancel.\nPick a reason and confirm.\nCancelling after a pilot is close may carry a fee.';
+
+  @override
+  String get faqRides3Q => 'What if no pilot is found?';
+
+  @override
+  String get faqRides3A =>
+      'We keep searching for a short time.\nIf nobody accepts, the ride ends with no charge.\nYou can try again or change the pickup point.';
+
+  @override
+  String get faqAccount1Q => 'How do I update my profile?';
+
+  @override
+  String get faqAccount1A =>
+      'Go to Account, then Settings, then Profile.\nEdit your name and details and save.\nDate of birth can only be changed via Support.';
+
+  @override
+  String get faqAccount2Q => 'How do I change the language or theme?';
+
+  @override
+  String get faqAccount2A =>
+      'Open the Account tab.\nUnder App & More, choose Language or Dark Mode.\nYour choice is remembered.';
+
+  @override
+  String get faqAccount3Q => 'How do I delete my account?';
+
+  @override
+  String get faqAccount3A =>
+      'Go to Settings and tap Delete Account.\nDeletion is permanent and cannot be undone.\nYou cannot delete while a ride is in progress.';
+
+  @override
+  String get faqReferrals1Q => 'How does Refer & Earn work?';
+
+  @override
+  String get faqReferrals1A =>
+      'Share your referral code with friends.\nThey enter it when they sign up.\nYou both get rewards after their first ride.';
+
+  @override
+  String get faqReferrals2Q => 'How do I use a coupon?';
+
+  @override
+  String get faqReferrals2A =>
+      'Open Wallet and tap Promotions.\nTap Apply on a code you like.\nThe discount shows in the fare before you book.';
+
+  @override
+  String get faqReferrals3Q => 'Why was my coupon not applied?';
+
+  @override
+  String get faqReferrals3A =>
+      'The code may have expired or reached its limit.\nSome codes work only on certain services or first rides.\nCheck the code\'s terms and try again.';
+
+  @override
+  String get faqSafety1Q => 'What should I do in an emergency?';
+
+  @override
+  String get faqSafety1A =>
+      'Use the SOS button during your ride.\nIt calls emergency services from your phone.\nIf you are in danger, call 112 immediately.';
+
+  @override
+  String get faqSafety2Q => 'How can I verify my pilot?';
+
+  @override
+  String get faqSafety2A =>
+      'Check the pilot\'s name, photo and vehicle number in the app.\nShare the ride OTP only after the details match.\nReport any mismatch through a ticket.';
+
+  @override
+  String get faqSafety3Q => 'I left an item in the vehicle.';
+
+  @override
+  String get faqSafety3A =>
+      'Open the trip in My Rides to find the pilot details.\nCall the helpline and we will help you reach the pilot.\nYou can also raise a ticket.';
+
+  @override
+  String get loginHelpTitle => 'Need help signing in?';
+
+  @override
+  String get loginHelpOtpHeading => 'Not getting your OTP?';
+
+  @override
+  String get loginHelpOtp1 => 'Check that your mobile number is correct.';
+
+  @override
+  String get loginHelpOtp2 =>
+      'Make sure you have network signal and wait a minute.';
+
+  @override
+  String get loginHelpOtp3 => 'Tap Resend OTP after the timer ends.';
+
+  @override
+  String get loginHelpOtp4 => 'Do not share your OTP with anyone.';
+
+  @override
+  String get loginHelpHours => 'Support hours';
+
+  @override
+  String get callSupport => 'Call Support';
+
+  @override
+  String get whatsAppSupport => 'WhatsApp Support';
+
+  @override
+  String get liveHelpTitle => 'Help on this trip';
+
+  @override
+  String get shareLiveTrip => 'Share Live Trip';
+
+  @override
+  String get callHelpline => 'Call Helpline';
+
+  @override
+  String emergencyCall(String number) {
+    return 'Emergency $number';
+  }
+
+  @override
+  String helpWhatsAppRideMessage(String rideId) {
+    return 'Hi Prila, I need help with my ride (ID: $rideId).';
+  }
+
+  @override
+  String get helpRideIdLabel => 'Ride ID';
+
+  @override
+  String get appShortcuts => 'App shortcuts';
+
+  @override
+  String get appShortcutsSub => 'Create shortcuts on home launcher';
+
+  @override
+  String get shortcutBookRide => 'Book a Ride';
+
+  @override
+  String get shortcutRideHome => 'Ride to Home';
+
+  @override
+  String get shortcutRideWork => 'Ride to Work';
+
+  @override
+  String get shortcutYourRides => 'Your Rides';
+
+  @override
+  String get shortcutFavEmptyTitle => 'No favourites added yet';
+
+  @override
+  String get shortcutFavEmptySub =>
+      'Add a favourite place first to create a 1-tap shortcut on your home screen.';
+
+  @override
+  String get shortcutAddFavourite => 'Add Favourite';
+
+  @override
+  String get shortcutAddAnother => '+ Add Another Favourite';
+
+  @override
+  String get shortcutPin => 'Pin';
+
+  @override
+  String get shortcutPinRequested =>
+      'Shortcut requested. Confirm it on your home screen.';
+
+  @override
+  String get shortcutUnsupported =>
+      'Your launcher can\'t pin shortcuts. Long-press the Prila app icon for quick actions instead.';
+
+  @override
+  String get shortcutPinError =>
+      'Couldn\'t create the shortcut. Long-press the Prila app icon for quick actions instead.';
+
+  @override
+  String get shortcutNote =>
+      'You can also long-press the Prila app icon for quick access.';
+
+  @override
+  String get shortcutPlaceGone =>
+      'That place is no longer saved. Search for your destination instead.';
+
+  @override
+  String get creditsAvailable => 'Available Prila Credits';
+
+  @override
+  String creditsExpiresOn(String amount, String date) {
+    return '$amount expires on $date';
+  }
+
+  @override
+  String creditsHowItWorks(String percent, String max) {
+    return 'Auto-applies at checkout · Up to $percent% of ride fare (max ₹$max) per trip';
+  }
+
+  @override
+  String get creditsFilterAll => 'All';
+
+  @override
+  String get creditsFilterEarned => 'Earned';
+
+  @override
+  String get creditsFilterUsed => 'Used';
+
+  @override
+  String get creditsActivity => 'Activity';
+
+  @override
+  String get creditsKindReferral => 'Referral reward';
+
+  @override
+  String get creditsKindCashback => 'Cashback';
+
+  @override
+  String get creditsKindRideDiscount => 'Ride discount applied';
+
+  @override
+  String get creditsKindEarned => 'Credits added';
+
+  @override
+  String get creditsKindUsed => 'Credits used';
+
+  @override
+  String get creditsEmptyTitle => 'No credit activity yet';
+
+  @override
+  String get creditsEmptySub =>
+      'Earn Prila Credits from referrals, cashback, and ride offers.';
+
+  @override
+  String get creditsFilterEmpty => 'Nothing in this view yet.';
 }

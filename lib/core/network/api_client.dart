@@ -90,6 +90,21 @@ AppFailure mapDioError(Object error) {
       return const NetworkFailure();
     }
     final data = error.response?.data;
+    if (error.response?.statusCode == 429) {
+      final err = data is Map && data['error'] is Map
+          ? data['error'] as Map
+          : const {};
+      final seconds = int.tryParse(
+        error.response?.headers.value('retry-after') ?? '',
+      );
+      return RateLimitFailure(
+        (err['message'] as String?) ?? 'Too many requests',
+        code: (err['code'] as String?) ?? 'RATE_LIMITED',
+        retryAfter: seconds == null || seconds <= 0
+            ? null
+            : Duration(seconds: seconds),
+      );
+    }
     if (data is Map && data['error'] is Map) {
       final err = data['error'] as Map;
       return ServerFailure(

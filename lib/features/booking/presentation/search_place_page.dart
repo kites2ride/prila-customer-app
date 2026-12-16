@@ -21,6 +21,7 @@ import 'package:customer/features/booking/application/booking_draft.dart';
 import 'package:customer/features/places/data/places_repository.dart';
 import 'package:customer/features/places/domain/place.dart';
 import 'package:customer/features/places/domain/place_display.dart';
+import 'package:customer/features/places/domain/place_query.dart';
 import 'package:customer/l10n/app_localizations.dart';
 import 'package:customer/core/widgets/location_status_banner.dart';
 
@@ -46,7 +47,8 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
   String _sessionToken = PlacesRepository.newSessionToken();
   Timer? _debounce;
   CancelToken? _inflight;
-  var _seq = 0;
+  var _seq = 0; // monotonic request id: only the newest search may update the UI
+  String? _lastQuery; // last trimmed text acted on
 
   List<PlaceSuggestion> _results = const [];
   var _searching = false;
@@ -106,7 +108,12 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
 
   void _onFocus(TripEnd end, FocusNode node) {
     if (!node.hasFocus) return;
+    if (end == _active && _lastQuery != null) return; // same field regained focus: keep results
+    _lastQuery = null;
+    _seq++;
+    _debounce?.cancel();
     setState(() {
+      _searching = false;
       _active = end;
       _results = const [];
       _issue = _SearchIssue.none;
@@ -159,10 +166,14 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
 
   // ---------- typing
   void _onChanged(String text) {
+    final q = text.trim();
+    // Same text again (cursor move, focus, parent rebuild): nothing to redo, nothing to clear.
+    if (q == _lastQuery) return;
+    _lastQuery = q;
     _debounce?.cancel();
     final cfg = ref.read(bootstrapProvider).valueOrNull;
     final minChars = cfg?.searchMinChars ?? 3;
-    final q = text.trim();
+    _seq++; // an answer for the older text must not land on the newer one
     if (q.length < minChars) {
       _inflight?.cancel();
       setState(() {
@@ -173,10 +184,10 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
       return;
     }
     _debounce = Timer(
-      Duration(milliseconds: cfg?.searchDebounceMs ?? 400),
+      Duration(milliseconds: cfg?.searchDebounceMs ?? 300),
       () => _search(q),
     );
-    setState(() {}); // refresh local matches immediately
+    setState(() => _searching = true); // keep old rows, show the progress bar
   }
 
   Future<void> _search(String q) async {
@@ -184,22 +195,32 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
     final token = CancelToken();
     _inflight = token;
     final seq = ++_seq;
+    // Previous results stay on screen while this loads (the progress bar shows activity).
     setState(() {
       _searching = true;
       _issue = _SearchIssue.none;
     });
     final near = ref.read(bookingDraftProvider).pickup ?? _locationPoint;
+    final repo = ref.read(placesRepositoryProvider);
+    Future<List<PlaceSuggestion>> fetch(String query) => repo.autocomplete(
+      query: query,
+      sessionToken: _sessionToken,
+      lat: near?.lat,
+      lng: near?.lng,
+      cancelToken: token,
+    );
     try {
-      final r = await ref
-          .read(placesRepositoryProvider)
-          .autocomplete(
-            query: q,
-            sessionToken: _sessionToken,
-            lat: near?.lat,
-            lng: near?.lng,
-            cancelToken: token,
-          );
+      final normalized = PlaceQuery.normalize(q);
+      var r = await fetch(normalized);
       if (!mounted || seq != _seq) return; // stale response
+      if (r.isEmpty) {
+        // Long address with no hit: retry once with its primary landmark.
+        final short = PlaceQuery.fallback(q);
+        if (short != null && short != normalized) {
+          r = await fetch(short);
+          if (!mounted || seq != _seq) return;
+        }
+      }
       setState(() {
         _results = r;
         _searching = false;
@@ -232,7 +253,11 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
   Future<void> _choose(PlacePoint p) async {
     ref.read(bookingDraftProvider.notifier).setPoint(_active, p);
     (_active == TripEnd.pickup ? _pickupCtrl : _dropCtrl).text = p.name;
+    _lastQuery = null;
+    _debounce?.cancel();
+    _seq++;
     setState(() {
+      _searching = false;
       _results = const [];
       _issue = _SearchIssue.none;
       _blockedMsg = null;
@@ -442,7 +467,8 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
 
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: 0,
+        // With a back arrow the pill follows it; as a root page it keeps the 16dp page margin (never x = 0).
+        titleSpacing: Navigator.of(context).canPop() ? 0 : PrilaSpace.lg,
         title: Align(
           alignment: AlignmentDirectional.centerStart,
           child: _ServicePill(
@@ -520,7 +546,7 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
                       ? _choose(saved.place)
                       : _openMap(saveAs: label),
                 ).prilaEnter(context),
-                if (!typing) ...[
+                if (q.isEmpty) ...[
                   if (recentsShown.isNotEmpty) _SectionLabel(l10n.recentPlaces),
                   for (final (i, r) in recentsShown.indexed)
                     _PlaceRow(
@@ -532,7 +558,7 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
                       onSave: () => _saveAs(r),
                       saveTooltip: l10n.saveAsHome,
                     ),
-                ] else ...[
+                ] else if (typing) ...[
                   for (final p in localMatches)
                     _PlaceRow(
                       icon: LucideIcons.history,
@@ -1039,7 +1065,7 @@ class _Chip extends StatelessWidget {
       onTap: onTap,
       borderRadius: radius,
       child: Container(
-        height: 40,
+        height: 48, // 48dp tap target
         padding: const EdgeInsets.symmetric(horizontal: 14),
         decoration: BoxDecoration(
           color: colors.bgPrimary,

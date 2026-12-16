@@ -94,6 +94,7 @@ class PrilaTheme {
       surfaceTint: const Color(0x00000000),
     );
     final text = textTheme(c);
+    final dark = brightness == Brightness.dark;
     final r14 = RoundedRectangleBorder(borderRadius: BorderRadius.circular(PrilaRadius.button));
     final r12 = BorderRadius.circular(PrilaRadius.input);
     OutlineInputBorder inputBorder(Color color, [double w = 1]) =>
@@ -143,8 +144,9 @@ class PrilaTheme {
         fillColor: c.bgSecondary,
         contentPadding: const EdgeInsets.symmetric(horizontal: PrilaSpace.lg, vertical: PrilaSpace.lg),
         hintStyle: text.titleSmall?.copyWith(color: c.textMuted, fontWeight: FontWeight.w400),
-        border: inputBorder(c.bgSecondary),
-        enabledBorder: inputBorder(c.bgSecondary),
+        // Dark: the fill alone vanishes into the canvas, so fields get a visible outline.
+        border: inputBorder(dark ? c.borderStrong : c.bgSecondary),
+        enabledBorder: inputBorder(dark ? c.borderStrong : c.bgSecondary),
         focusedBorder: inputBorder(c.brandAccent, 1.5),
         errorBorder: inputBorder(c.dropRed),
         focusedErrorBorder: inputBorder(c.dropRed, 1.5),
@@ -155,8 +157,8 @@ class PrilaTheme {
         style: FilledButton.styleFrom(
           backgroundColor: c.brandDark,
           foregroundColor: c.textOnDark,
-          disabledBackgroundColor: c.bgSecondary,
-          disabledForegroundColor: c.textDisabled,
+          disabledBackgroundColor: dark ? c.borderDefault : c.bgSecondary,
+          disabledForegroundColor: dark ? c.textMuted : c.textDisabled,
           minimumSize: const Size.fromHeight(54),
           elevation: 0,
           shape: r14,
@@ -167,8 +169,8 @@ class PrilaTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: c.brandDark,
           foregroundColor: c.textOnDark,
-          disabledBackgroundColor: c.bgSecondary,
-          disabledForegroundColor: c.textDisabled,
+          disabledBackgroundColor: dark ? c.borderDefault : c.bgSecondary,
+          disabledForegroundColor: dark ? c.textMuted : c.textDisabled,
           minimumSize: const Size.fromHeight(54),
           elevation: 0,
           shape: r14,
@@ -197,7 +199,7 @@ class PrilaTheme {
       ),
       chipTheme: ChipThemeData(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(PrilaRadius.pill)),
-        side: BorderSide(color: c.borderDefault),
+        side: BorderSide(color: dark ? c.borderStrong : c.borderDefault),
         backgroundColor: c.bgSecondary,
         selectedColor: c.brandAccentSoft,
         checkmarkColor: c.brandAccent,
@@ -205,7 +207,8 @@ class PrilaTheme {
         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       ),
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? const Color(0xFFFFFFFF) : c.bgPrimary),
+        // Off thumb: in dark mode a light knob on the mid-grey track (a dark knob on a dark track was unreadable).
+        thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? const Color(0xFFFFFFFF) : (dark ? c.textMuted : c.bgPrimary)),
         trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? c.brandAccent : c.borderStrong),
         trackOutlineColor: WidgetStateProperty.all(const Color(0x00000000)),
       ),

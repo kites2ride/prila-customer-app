@@ -1,15 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:customer/features/rides/domain/trip_format.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/errors/app_failure.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/prila_button.dart';
-import 'package:customer/features/wallet/data/wallet_repository.dart';
-import 'package:customer/features/wallet/domain/wallet_summary.dart';
+import 'package:customer/features/referrals/application/referral_apply_state.dart';
+import 'package:customer/features/referrals/data/referral_repository.dart';
+import 'package:customer/features/referrals/presentation/referral_code_entry.dart';
+import 'package:customer/features/referrals/domain/referral_overview.dart';
 import 'package:customer/l10n/app_localizations.dart';
 
 /// Shared bottom sheets for Wallet and Account. All are plain white sheets (theme handles the
@@ -47,18 +46,23 @@ Future<void> showReferralInputSheet(BuildContext context, WidgetRef ref) {
           _snack(ctx, l10n.referralNotAvailable);
           return false;
         }
-        final code = PromoOffer.normalizeCode(raw);
-        if (code == null) {
+        final code = normalizeReferralCode(raw);
+        if (code.isEmpty) {
           _snack(ctx, l10n.codeInvalid);
           return false;
         }
         try {
-          await ref.read(walletRepositoryProvider).applyReferral(code);
-          ref.invalidate(walletSummaryProvider);
+          await ref.read(referralRepositoryProvider).apply(code);
+          markReferralApplied(ref, code);
           _snack(ctx, l10n.referralApplied);
           return true;
-        } on AppFailure {
-          _snack(ctx, l10n.codeInvalid);
+        } on AppFailure catch (e) {
+          final r = referralRejectionFromCode(e.code);
+          if (r == ReferralRejection.alreadyReferred || r == ReferralRejection.alreadyOnboarded) {
+            // The server says this rider can no longer add a code: stop offering it.
+            markReferralLocked(ref);
+          }
+          _snack(ctx, r == null ? l10n.codeInvalid : referralErrorText(l10n, e));
           return false;
         }
       },
@@ -124,116 +128,4 @@ class _CodeSheetState extends State<_CodeSheet> {
       ],
     );
   }
-}
-
-/// "Refer & Earn": the rider's own code to copy, and a WhatsApp share.
-Future<void> showInviteSheet(BuildContext context, WidgetRef ref) {
-  return _sheet(context, (ctx) => const _InviteBody());
-}
-
-class _InviteBody extends ConsumerWidget {
-  const _InviteBody();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    final c = context.prilaColors;
-    final text = Theme.of(context).textTheme;
-    final summary = ref.watch(walletSummaryProvider).valueOrNull ?? WalletSummary.empty;
-    final code = summary.referralCode;
-
-    Future<void> whatsApp() async {
-      final msg = Uri.encodeComponent(l10n.inviteShareText(code ?? ''));
-      await launchUrl(Uri.parse('https://wa.me/?text=$msg'), mode: LaunchMode.externalApplication);
-    }
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(l10n.referEarnTitle, style: text.titleLarge),
-        const SizedBox(height: PrilaSpace.xs),
-        Text(
-          summary.referralRewardPaise != null
-              ? l10n.inviteFriendsSub(rupeesExact(summary.referralRewardPaise))
-              : l10n.inviteFriendsSubGeneric,
-          style: text.bodyMedium,
-        ),
-        const SizedBox(height: PrilaSpace.lg),
-        if (code == null)
-          Container(
-            padding: const EdgeInsets.all(PrilaSpace.lg),
-            decoration: BoxDecoration(color: c.bgSecondary, borderRadius: BorderRadius.circular(PrilaRadius.card)),
-            child: Text(l10n.referralSoon, textAlign: TextAlign.center, style: text.bodyMedium),
-          )
-        else ...[
-          Text(l10n.yourReferralCode, style: text.bodySmall),
-          const SizedBox(height: PrilaSpace.sm),
-          Container(
-            padding: const EdgeInsets.fromLTRB(PrilaSpace.lg, PrilaSpace.sm, PrilaSpace.sm, PrilaSpace.sm),
-            decoration: BoxDecoration(
-              color: c.brandAccentSoft,
-              borderRadius: BorderRadius.circular(PrilaRadius.card),
-              border: Border.all(color: c.borderNav),
-            ),
-            child: Row(
-              children: [
-                Expanded(child: Text(code, style: text.titleLarge?.copyWith(letterSpacing: 2, color: c.brandAccent))),
-                TextButton.icon(
-                  onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: code));
-                    _snack(context, l10n.codeCopied);
-                  },
-                  icon: const Icon(LucideIcons.copy, size: 16),
-                  label: Text(l10n.copyCode),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: PrilaSpace.lg),
-          // Solid green share button (WhatsApp).
-          Material(
-            color: c.pickupGreen,
-            borderRadius: BorderRadius.circular(PrilaRadius.button),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(PrilaRadius.button),
-              onTap: whatsApp,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 54),
-                child: Center(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(LucideIcons.messageCircle, size: 20, color: c.onObsidian),
-                      const SizedBox(width: PrilaSpace.sm),
-                      Text(l10n.shareWhatsApp, style: text.labelLarge?.copyWith(color: c.onObsidian)),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// Credit history sheet (no ledger endpoint yet: shows an honest empty state).
-Future<void> showCreditHistorySheet(BuildContext context) {
-  final l10n = AppLocalizations.of(context);
-  return _sheet(
-    context,
-    (ctx) => Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(l10n.prilaCredits, style: Theme.of(ctx).textTheme.titleLarge),
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: PrilaSpace.xxl),
-          child: Text(l10n.creditHistoryEmpty, textAlign: TextAlign.center, style: Theme.of(ctx).textTheme.bodyMedium),
-        ),
-      ],
-    ),
-  );
 }

@@ -28,6 +28,7 @@ class RideCompleteView extends StatelessWidget {
     super.key,
     required this.ride,
     required this.onRate,
+    this.adBanner,
     required this.onDone,
   });
 
@@ -35,6 +36,9 @@ class RideCompleteView extends StatelessWidget {
 
   /// Null when the rider has already rated (no second rating prompt).
   final VoidCallback? onRate;
+
+  /// Optional sponsored banner (POST_RIDE), shown under the fare breakdown.
+  final Widget? adBanner;
   final VoidCallback onDone;
 
   @override
@@ -48,7 +52,8 @@ class RideCompleteView extends StatelessWidget {
         ((fare['totalPaise'] ?? ride['fareTotalPaise']) as num?)?.toInt() ?? 0;
     final discountPaise = (fare['discountPaise'] as num?)?.toInt() ?? 0;
     // The ride's own coupon snapshot (fare.couponCode, or the top-level couponCode) names the code on the receipt.
-    final code = ((fare['couponCode'] ?? ride['couponCode']) as String?)?.trim();
+    final code = ((fare['couponCode'] ?? ride['couponCode']) as String?)
+        ?.trim();
     final lines = fareLines(fare);
     final upi = ride['paymentMethod']?.toString() == 'upi';
     final paid =
@@ -93,16 +98,17 @@ class RideCompleteView extends StatelessWidget {
             ],
           ),
           children: [
-            Center(
-              child: const SuccessCheck(size: 64),
-            ),
+            Center(child: const SuccessCheck(size: 64)),
             const SizedBox(height: PrilaSpace.md),
             Semantics(
               header: true,
-              child: Text(
-                l10n.statusCompleted,
-                textAlign: TextAlign.center,
-                style: text.titleLarge,
+              child: SizedBox(
+                width: double.infinity,
+                child: Text(
+                  l10n.statusCompleted,
+                  textAlign: TextAlign.center,
+                  style: text.titleLarge,
+                ),
               ),
             ),
             const SizedBox(height: PrilaSpace.lg),
@@ -112,14 +118,23 @@ class RideCompleteView extends StatelessWidget {
               label: payLine,
               excludeSemantics: true,
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Text(
-                    amount,
-                    textAlign: TextAlign.center,
-                    style: text.displaySmall?.copyWith(
-                      fontSize: 48,
-                      fontWeight: FontWeight.w800,
-                      color: c.textPrimary,
+                  SizedBox(
+                    width: double.infinity,
+                    // Shrinks instead of wrapping: "₹44.25" must never split across lines at large font scales.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        amount,
+                        maxLines: 1,
+                        textAlign: TextAlign.center,
+                        style: text.displaySmall?.copyWith(
+                          fontSize: 48,
+                          fontWeight: FontWeight.w800,
+                          color: c.textPrimary,
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: PrilaSpace.sm),
@@ -129,8 +144,10 @@ class RideCompleteView extends StatelessWidget {
                       vertical: PrilaSpace.sm + 2,
                     ),
                     decoration: BoxDecoration(
-                      color: paid ? c.pickupGreenSoft : c.brandDark,
+                      // Informational only: neutral surface, so "Rate ride" is the one dark primary on screen.
+                      color: paid ? c.pickupGreenSoft : c.bgSecondary,
                       borderRadius: BorderRadius.circular(PrilaRadius.pill),
+                      border: paid ? null : Border.all(color: c.borderDefault),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
@@ -142,7 +159,7 @@ class RideCompleteView extends StatelessWidget {
                                     ? LucideIcons.qrCode
                                     : LucideIcons.banknote),
                           size: 18,
-                          color: paid ? c.pickupGreen : c.textOnDark,
+                          color: paid ? c.pickupGreen : c.textSecondary,
                         ),
                         const SizedBox(width: PrilaSpace.sm),
                         Flexible(
@@ -150,7 +167,7 @@ class RideCompleteView extends StatelessWidget {
                             payLine,
                             style: text.titleSmall?.copyWith(
                               fontWeight: FontWeight.w700,
-                              color: paid ? c.pickupGreen : c.textOnDark,
+                              color: paid ? c.pickupGreen : c.textPrimary,
                             ),
                           ),
                         ),
@@ -225,6 +242,7 @@ class RideCompleteView extends StatelessWidget {
                 ),
               ),
             ],
+            if (adBanner != null) adBanner!, // sponsored, below the fare breakdown
           ],
         ),
       ),

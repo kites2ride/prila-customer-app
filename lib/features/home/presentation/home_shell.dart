@@ -27,9 +27,13 @@ import 'package:customer/core/widgets/prila_app_header.dart';
 import 'package:customer/core/widgets/prila_bottom_nav.dart';
 import 'package:customer/core/widgets/rotating_hint.dart';
 import 'package:customer/core/widgets/prila_map.dart';
+import 'package:customer/core/widgets/dynamic_ad_banner.dart';
 import 'package:customer/core/widgets/service_icon.dart';
+import 'package:customer/features/ads/domain/ad_banner.dart';
 import 'package:customer/features/account/presentation/account_actions.dart';
 import 'package:customer/features/account/presentation/account_tab.dart';
+import 'package:customer/features/settings/application/shortcut_launcher.dart';
+import 'package:customer/features/settings/application/shortcut_target.dart';
 import 'package:customer/features/booking/application/booking_draft.dart';
 import 'package:customer/features/home/application/current_area.dart';
 import 'package:customer/features/places/data/places_repository.dart';
@@ -54,9 +58,29 @@ class HomeShell extends ConsumerStatefulWidget {
 class _HomeShellState extends ConsumerState<HomeShell> {
   var _index = 0;
 
+  /// A launcher shortcut / quick action waiting for Home (cold start, or arrived before sign-in).
+  Future<void> _resumeShortcut() async {
+    final target = ref.read(pendingShortcutProvider);
+    if (target == null) return;
+    ref.read(pendingShortcutProvider.notifier).state = null;
+    final plan = await ref.read(shortcutLauncherProvider).resolve(target);
+    if (!mounted) return;
+    if (plan.openRidesTab) {
+      setState(() => _index = 1);
+      return;
+    }
+    if (plan.placeMissing) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).shortcutPlaceGone)),
+      );
+    }
+    if (plan.route != null) context.push(plan.route!);
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _resumeShortcut());
     // Warm the map style so the first map screen (e.g. a recent-place booking) paints styled at once.
     ref.read(mapStylesProvider);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -85,6 +109,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    ref.listen<ShortcutTarget?>(pendingShortcutProvider, (_, next) {
+      if (next != null) _resumeShortcut();
+    });
     final pages = [
       const _HomeTab(),
       const RideHistoryTab(),
@@ -406,6 +433,8 @@ class _HomeTabState extends ConsumerState<_HomeTab>
           onTap: (p) => _book(primary, drop: p),
         ),
       ],
+      // Sponsored: always below the destination input and saved/recent places, never above.
+      const DynamicAdBanner(slot: AdSlot.homeBanner),
       const SizedBox(height: 16),
       if (servicesReady)
         _ServiceGrid(

@@ -10,10 +10,12 @@ import 'package:rive/rive.dart' show RiveNative;
 import 'package:customer/core/config/app_env.dart';
 import 'package:customer/core/firebase/crashlytics_bootstrap.dart';
 import 'package:customer/core/locale/locale_controller.dart';
+import 'package:customer/core/maps/vehicle_marker_factory.dart';
 import 'package:customer/core/router/app_router.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/theme/theme_mode_controller.dart';
 import 'package:customer/features/push/customer_notification_service.dart';
+import 'package:customer/features/settings/presentation/shortcut_host.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:customer/l10n/app_localizations.dart';
 
@@ -61,6 +63,20 @@ class _PrilaCustomerAppState extends ConsumerState<PrilaCustomerApp>
   int _seenSwitch = 0;
   var _running = false;
   ui.Image? _snapshot;
+
+  var _iconsWarmed = false;
+
+  /// Draws the vehicle marker bitmaps (bike / auto / parcel / logistics) once at startup, so no map
+  /// screen decodes them on a location update. They are cached per device pixel ratio.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_iconsWarmed) return;
+    _iconsWarmed = true;
+    VehicleMarkerFactory.preload(
+      MediaQuery.devicePixelRatioOf(context),
+    ).catchError((_) {});
+  }
 
   @override
   void dispose() {
@@ -174,7 +190,7 @@ class _PrilaCustomerAppState extends ConsumerState<PrilaCustomerApp>
                 Positioned.fill(
                   child: RepaintBoundary(
                     key: _boundaryKey,
-                    child: child ?? const SizedBox.shrink(),
+                    child: ShortcutHost(child: child ?? const SizedBox.shrink()),
                   ),
                 ),
                 if (_snapshot != null)

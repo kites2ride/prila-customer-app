@@ -12,11 +12,16 @@ class VehicleFix {
     required this.position,
     required this.vehicleType,
     this.heading,
+    this.at,
   });
   final String id;
   final LatLng position;
   final String vehicleType;
   final double? heading;
+
+  /// When the server recorded this fix. A fix that is not newer than the one already applied is
+  /// ignored (out-of-order response), so the marker never jumps back. null = no ordering known.
+  final DateTime? at;
 }
 
 /// A vehicle as drawn right now (mid-glide).
@@ -50,6 +55,7 @@ class _Track {
   double headingTo;
   LatLng shownPos;
   double shownHeading;
+  DateTime? at;
 }
 
 /// Glides vehicle markers between GPS fixes and turns them the short way round.
@@ -60,15 +66,25 @@ class _Track {
 class AnimatedVehicleMarkerController {
   AnimatedVehicleMarkerController({
     required TickerProvider vsync,
-    required this.onChanged,
+    this.onChanged,
     this.onSettled,
-    this.duration = const Duration(milliseconds: 1800),
+    this.duration = const Duration(milliseconds: 1500),
   }) {
     _anim = AnimationController(vsync: vsync, duration: duration)
       ..addListener(_tick);
   }
 
-  final VoidCallback onChanged;
+  /// Optional full-rebuild hook. Prefer listening to [revision] with a ListenableBuilder around the map
+  /// only, so a glide never rebuilds the whole screen.
+  final VoidCallback? onChanged;
+
+  /// Bumped on every visible change (glide frame, add / remove, snap).
+  final ValueNotifier<int> revision = ValueNotifier<int>(0);
+
+  void _notify() {
+    revision.value++;
+    onChanged?.call();
+  }
 
   /// Called once a glide has finished (the vehicles are at their targets).
   final VoidCallback? onSettled;
@@ -78,6 +94,9 @@ class AnimatedVehicleMarkerController {
   final _tracks = <String, _Track>{};
   double _lastValue = 0;
   var _disposed = false;
+
+  /// Set by [snap]: the next accepted fix is applied at once instead of gliding (app just resumed).
+  var _snapNext = false;
 
   /// Movement under this (metres) is GPS jitter: it must not spin the icon.
   static const _minTurnM = 3.0;
@@ -108,36 +127,69 @@ class AnimatedVehicleMarkerController {
     if (_disposed) return;
     final seen = <String>{};
     var moving = false;
+    var snapped = false;
     for (final f in fixes) {
       seen.add(f.id);
       final t = _tracks[f.id];
       final given = _validHeading(f.heading);
       if (t == null) {
-        _tracks[f.id] = _Track(f, given ?? 0);
+        _tracks[f.id] = _Track(f, given ?? 0)..at = f.at;
         continue;
       }
+      final last = t.at;
+      if (f.at != null && last != null && !f.at!.isAfter(last)) {
+        continue; // same or older than what is drawn: ignore (the vehicle stays in the visible set)
+      }
+      t.at = f.at ?? last;
       t.fix = f;
       t.from = t.shownPos;
       t.headingFrom = t.shownHeading;
       t.to = f.position;
+      final snapNow = _snapNext;
       if (given != null) {
         t.headingTo = given;
       } else if (Geo.distanceM(t.from, t.to) > _minTurnM) {
         t.headingTo = Geo.bearing(t.from, t.to); // no heading from the server
       } else {
-        t.headingTo = t.headingFrom; // not really moving: keep facing the same way
+        t.headingTo =
+            t.headingFrom; // not really moving: keep facing the same way
       }
-      if (Geo.distanceM(t.from, t.to) > 0.5 ||
+      if (snapNow) {
+        t.shownPos = t.to;
+        t.shownHeading = t.headingTo;
+        t.from = t.to;
+        t.headingFrom = t.headingTo;
+        snapped = true;
+      } else if (Geo.distanceM(t.from, t.to) > 0.5 ||
           shortestDelta(t.headingFrom, t.headingTo).abs() > 0.5) {
         moving = true;
       }
+    }
+    if (snapped) {
+      _snapNext = false;
+      _anim.stop();
     }
     final removed = _tracks.keys.where((k) => !seen.contains(k)).toList();
     _tracks.removeWhere((k, _) => !seen.contains(k));
     if (moving) {
       _anim.forward(from: 0);
     }
-    if (moving || removed.isNotEmpty || _anim.isDismissed) onChanged();
+    if (moving || snapped || removed.isNotEmpty || _anim.isDismissed) _notify();
+  }
+
+  /// App back from the background: finish any glide at once (draw every vehicle at its latest target)
+  /// and let the next newer fix appear in place instead of gliding across the distance travelled.
+  void snap() {
+    if (_disposed) return;
+    _anim.stop();
+    for (final k in _tracks.values) {
+      k.shownPos = k.to;
+      k.shownHeading = k.headingTo;
+      k.from = k.to;
+      k.headingFrom = k.headingTo;
+    }
+    _snapNext = true;
+    _notify();
   }
 
   /// Removes every vehicle at once (service switched, pilot assigned…).
@@ -145,7 +197,8 @@ class AnimatedVehicleMarkerController {
     if (_disposed || _tracks.isEmpty) return;
     _anim.stop();
     _tracks.clear();
-    onChanged();
+    _snapNext = false;
+    _notify();
   }
 
   /// null / 0 → unknown. (A real due-north heading of exactly 0 is indistinguishable from "missing"
@@ -165,10 +218,12 @@ class AnimatedVehicleMarkerController {
     for (final k in _tracks.values) {
       k.shownPos = Geo.lerp(k.from, k.to, t);
       k.shownHeading =
-          (k.headingFrom + shortestDelta(k.headingFrom, k.headingTo) * t + 360) %
+          (k.headingFrom +
+              shortestDelta(k.headingFrom, k.headingTo) * t +
+              360) %
           360;
     }
-    onChanged();
+    _notify();
     if (done) onSettled?.call();
   }
 
@@ -204,6 +259,7 @@ class AnimatedVehicleMarkerController {
   void dispose() {
     _disposed = true;
     _anim.dispose();
+    revision.dispose();
     _tracks.clear();
   }
 }

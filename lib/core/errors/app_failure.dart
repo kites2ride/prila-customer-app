@@ -19,3 +19,10 @@ class ServerFailure extends AppFailure {
 class UnknownFailure extends AppFailure {
   const UnknownFailure([super.message = 'Something went wrong']);
 }
+
+/// HTTP 429: the server (or its rate limiter) wants the caller to wait. [retryAfter] comes from the
+/// `Retry-After` header when present.
+class RateLimitFailure extends AppFailure {
+  const RateLimitFailure(super.message, {super.code, this.retryAfter});
+  final Duration? retryAfter;
+}

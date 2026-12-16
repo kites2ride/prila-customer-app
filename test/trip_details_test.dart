@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:customer/core/maps/geo.dart';
@@ -122,12 +123,58 @@ void main() {
       TripRow(trip: trip(), serviceName: 'Bike Ride', onRebook: () => rebooked = true),
       TripRow(trip: trip(status: 'cancelled_by_rider'), serviceName: 'Bike Ride', onRebook: () {}),
     ])));
-    expect(find.text('Railway Station Rd'), findsNWidgets(2)); // first address segment
+    expect(find.text('Bus Stand Rd → Railway Station Rd'), findsNWidgets(2)); // first address segments
     expect(find.textContaining('₹44.25', findRichText: true), findsOneWidget);
     expect(find.textContaining('Completed', findRichText: true), findsOneWidget);
     expect(find.textContaining('Cancelled', findRichText: true), findsOneWidget);
-    await tester.tap(find.text('Rebook').first);
+    // Rebook only makes sense for a trip that happened: exactly one button, on the completed row.
+    expect(find.text('Rebook'), findsOneWidget);
+    await tester.tap(find.text('Rebook'));
     expect(rebooked, isTrue);
+    expect(find.byIcon(LucideIcons.chevronRight), findsNWidgets(2)); // both rows open their details
+  });
+
+  testWidgets('cancelled trip: who cancelled, why, fee only when the server sends it; no receipt chips', (tester) async {
+    tester.view.physicalSize = const Size(400, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Future<void> show(Map<String, dynamic> extra, {String status = 'cancelled_by_rider', Locale? locale}) async {
+      await tester.pumpWidget(host(
+        TripDetailsPage(key: UniqueKey(), trip: trip(status: status, extra: {'pickup': {'address': 'A'}, 'drop': {'address': 'B'}, ...extra})),
+        locale: locale ?? const Locale('en'),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    await show({'cancelReasonCode': 'LONG_WAIT_TIME', 'cancellationFeePaise': 2000});
+    expect(find.text('You cancelled this ride'), findsOneWidget);
+    expect(find.text('Reason: Expected a shorter wait time'), findsOneWidget);
+    expect(find.text('Cancellation fee: ₹20.00'), findsOneWidget);
+    expect(find.text('Receipt'), findsNothing);
+    expect(find.text('Invoice'), findsNothing);
+
+    await show({'cancelReasonCode': 'PLAN_CHANGED', 'cancellationFeePaise': 0});
+    expect(find.text('No cancellation fee was charged'), findsOneWidget);
+
+    // The server does not send the charged fee yet: say nothing rather than guess.
+    await show({'cancelReasonCode': 'PLAN_CHANGED'}, status: 'cancelled_by_pilot');
+    expect(find.text('Your pilot cancelled this ride'), findsOneWidget);
+    expect(find.textContaining('fee'), findsNothing);
+  });
+
+  testWidgets('Telugu cancelled trip at 1.3x: help row can be scrolled fully into view', (tester) async {
+    tester.view.physicalSize = const Size(320, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(host(
+      TripDetailsPage(trip: trip(status: 'cancelled_by_rider', extra: {'cancelReasonCode': 'OTHER', 'pickup': {'address': 'A'}, 'drop': {'address': 'B'}})),
+      locale: const Locale('te'),
+    ));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('ఈ రైడ్ గురించి సహాయం పొందండి'), 200);
+    final box = tester.getRect(find.text('ఈ రైడ్ గురించి సహాయం పొందండి'));
+    expect(box.bottom, lessThanOrEqualTo(640));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('details: receipt sheet, rating state, tip and help rows', (tester) async {

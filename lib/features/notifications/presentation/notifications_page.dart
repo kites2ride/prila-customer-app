@@ -121,7 +121,12 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
           style: text.titleLarge?.copyWith(fontSize: 22, fontWeight: FontWeight.w700),
         ),
         actions: [
-          TextButton(onPressed: unread > 0 ? _markAll : null, child: Text(l10n.markAllRead)),
+          // Icon, not a text button: a long Telugu label would squeeze the title off the bar.
+          IconButton(
+            tooltip: l10n.markAllRead,
+            onPressed: unread > 0 ? _markAll : null,
+            icon: const Icon(LucideIcons.checkCheck, size: 20),
+          ),
           IconButton(
             tooltip: l10n.notifPreferences,
             onPressed: _preferences,
@@ -133,18 +138,22 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(PrilaSpace.lg, PrilaSpace.sm, PrilaSpace.lg, PrilaSpace.sm),
-            child: Row(
-              children: [
-                for (final f in [(null, l10n.filterAll), ('ride', l10n.filterRides), ('offer', l10n.filterOffers)])
-                  Padding(
-                    padding: const EdgeInsets.only(right: PrilaSpace.sm),
-                    child: ChoiceChip(
-                      label: Text(f.$2),
-                      selected: _filter == f.$1,
-                      onSelected: (_) => setState(() => _filter = f.$1),
+            // Scrolls sideways when Telugu / large text make the three chips wider than the screen.
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final f in [(null, l10n.filterAll), ('ride', l10n.filterRides), ('offer', l10n.filterOffers)])
+                    Padding(
+                      padding: const EdgeInsets.only(right: PrilaSpace.sm),
+                      child: ChoiceChip(
+                        label: Text(f.$2),
+                        selected: _filter == f.$1,
+                        onSelected: (_) => setState(() => _filter = f.$1),
+                      ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
           Expanded(

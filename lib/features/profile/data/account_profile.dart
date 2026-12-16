@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:customer/core/network/api_client.dart';
+import 'package:customer/features/referrals/domain/referral_overview.dart';
 
 /// The rider's server-side profile (`GET /rider/me`). The server is the source of truth for gender,
 /// date of birth (locked after the first save) and student eligibility. The app never computes
@@ -16,6 +17,7 @@ class AccountProfile {
     this.studentStatus = 'none',
     this.studentRejectionReason,
     this.studentVerifiedUntil,
+    this.referralApply = ReferralApplyState.open,
   });
 
   final String? name;
@@ -31,6 +33,7 @@ class AccountProfile {
   final String studentStatus;
   final String? studentRejectionReason;
   final DateTime? studentVerifiedUntil;
+  final ReferralApplyState referralApply;
 
   bool get isFemale => gender == 'female';
 
@@ -44,6 +47,7 @@ class AccountProfile {
       dob = DateTime(p[0], p[1], p[2]);
     }
     return AccountProfile(
+      referralApply: ReferralApplyState.fromJson(json),
       name: json['name'] as String?,
       gender: g == 'female' || g == 'male' || g == 'other' ? g as String : null,
       dob: dob,
@@ -90,7 +94,8 @@ class AccountProfileRepository {
   }
 
   /// `PATCH /rider/profile`. DOB is only ever sent once; the server locks it and enforces the age gate.
-  Future<AccountProfile> save({String? name, String? gender, DateTime? dob}) async {
+  /// [referralCode] is only sent by first-time setup, and only when the rider typed one.
+  Future<AccountProfile> save({String? name, String? gender, DateTime? dob, String? referralCode}) async {
     try {
       final res = await _dio.patch<Map<String, dynamic>>(
         '/rider/profile',
@@ -98,6 +103,7 @@ class AccountProfileRepository {
           if (name != null) 'name': name,
           if (gender != null) 'gender': gender,
           if (dob != null) 'dob': _ymd(dob),
+          if (referralCode != null) 'referralCode': referralCode,
         },
       );
       return AccountProfile.fromJson(res.data);

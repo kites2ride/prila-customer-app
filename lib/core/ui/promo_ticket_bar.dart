@@ -4,7 +4,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:customer/core/motion/prila_tactile.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 
-/// Slim (~33px) notched coupon ticket: semicircular cut-outs on the left and right edges, 1px hairline,
+/// Notched (48dp, so every tap target is full size) coupon ticket: semicircular cut-outs on the left and right edges, 1px hairline,
 /// flat fill (no gradient). Light = white surface + a very soft shadow; dark = flat elevated surface. Body tap = [onTap]; the trailing ✕ = [onDismiss].
 class PromoTicketBar extends StatelessWidget {
   const PromoTicketBar({
@@ -24,7 +24,8 @@ class PromoTicketBar extends StatelessWidget {
   final String dismissLabel;
   final IconData icon;
 
-  static const double height = 33;
+  // 48: the whole bar, body and the ✕ alike, is a 48dp tap target.
+  static const double height = 48;
   static const double notchRadius = 3.5;
   static const double cornerRadius = 7;
 
@@ -62,19 +63,23 @@ class PromoTicketBar extends StatelessWidget {
                     child: PrilaPressable(
                       key: const ValueKey('promo-ticket-body'),
                       onTap: onTap,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(11, 5, 0, 5),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(icon, size: 14, color: accent),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(headline, maxLines: 1, overflow: TextOverflow.ellipsis, style: label),
-                            ),
-                            const SizedBox(width: 4),
-                            Icon(LucideIcons.info, size: 12, color: fgMuted),
-                          ],
+                      // Full bar height (48): the ⓘ and the headline are one real tap target.
+                      child: SizedBox(
+                        height: height,
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 11),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(icon, size: 14, color: accent),
+                              const SizedBox(width: 6),
+                              Flexible(
+                                child: Text(headline, maxLines: 1, overflow: TextOverflow.ellipsis, style: label),
+                              ),
+                              const SizedBox(width: 4),
+                              Icon(LucideIcons.info, size: 12, color: fgMuted),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -90,12 +95,12 @@ class PromoTicketBar extends StatelessWidget {
                       HapticFeedback.selectionClick();
                       onDismiss();
                     },
-                    // Compact: no 48px IconButton constraint. Tap area = icon + 8 gap + 11 trailing, full bar height.
                     child: SizedBox(
                       height: height,
                       child: Padding(
-                        padding: const EdgeInsets.only(left: 8, right: 11),
-                        child: Icon(LucideIcons.x, size: 13, color: fgMuted),
+                        // 48dp wide x full bar height (48): a real tap target, not just the 13px glyph.
+                        padding: const EdgeInsets.only(left: 17, right: 18),
+                        child: Center(child: Icon(LucideIcons.x, size: 14, color: fgMuted)),
                       ),
                     ),
                   ),

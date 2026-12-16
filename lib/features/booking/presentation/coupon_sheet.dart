@@ -51,6 +51,7 @@ class _CouponSheetState extends State<CouponSheet> {
   Future<void> _apply(String raw) async {
     final code = raw.trim().toUpperCase();
     if (code.isEmpty || _busy) return;
+    FocusScope.of(context).unfocus();
     setState(() {
       _busy = true;
       _error = null;
@@ -76,6 +77,7 @@ class _CouponSheetState extends State<CouponSheet> {
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: SafeArea(
         child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.fromLTRB(PrilaSpace.lg, 0, PrilaSpace.lg, PrilaSpace.lg),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -97,6 +99,7 @@ class _CouponSheetState extends State<CouponSheet> {
               ],
               TextField(
                 key: const ValueKey('coupon-code-field'),
+                autofocus: false,
                 controller: _ctrl,
                 textCapitalization: TextCapitalization.characters,
                 textInputAction: TextInputAction.done,

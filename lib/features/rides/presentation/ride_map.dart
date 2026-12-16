@@ -42,18 +42,17 @@ LatLng? _point(Object? geo) {
 }
 
 class _RideMapState extends ConsumerState<RideMap>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   static const _pilotId = 'assigned';
 
   GoogleMapController? _map;
 
-  /// Glides the assigned pilot's marker (1.8 s, just under the 2 s refresh so it never lags).
+  /// Glides the assigned pilot's marker over one poll interval (2 s): from where it is drawn now to
+  /// the newly polled fix (position and heading), so it moves continuously instead of jumping.
   late final AnimatedVehicleMarkerController _pilot =
       AnimatedVehicleMarkerController(
         vsync: this,
-        onChanged: () {
-          if (mounted) setState(() {});
-        },
+        duration: const Duration(milliseconds: 1500),
         onSettled: () {
           if (mounted && _fittedFor == null) _fit();
         },
@@ -61,12 +60,7 @@ class _RideMapState extends ConsumerState<RideMap>
 
   /// Idle vehicles of the booked service, shown only while still searching.
   late final AnimatedVehicleMarkerController _idle =
-      AnimatedVehicleMarkerController(
-        vsync: this,
-        onChanged: () {
-          if (mounted) setState(() {});
-        },
-      );
+      AnimatedVehicleMarkerController(vsync: this);
   late final NearbyPilotsPoller _nearby = NearbyPilotsPoller(
     fetch: (lat, lng, type) => ref
         .read(nearbyPilotsRepositoryProvider)
@@ -87,11 +81,13 @@ class _RideMapState extends ConsumerState<RideMap>
     vsync: this,
     duration: const Duration(milliseconds: 2400),
   )..addListener(_onPulse);
-  var _pulseStep = 0;
+
+  /// Drives only the map layer (ListenableBuilder in [build]), never the whole screen.
+  final _pulseStep = ValueNotifier<int>(0);
 
   void _onPulse() {
     final step = (_pulse.value * _pulseSteps).floor();
-    if (step != _pulseStep && mounted) setState(() => _pulseStep = step);
+    if (step != _pulseStep.value) _pulseStep.value = step;
   }
 
   /// Start / stop the ring with the searching state. Reduced motion: one static ring, no loop.
@@ -99,16 +95,18 @@ class _RideMapState extends ConsumerState<RideMap>
     final on = _searching(_status) && _pickup != null;
     if (on && !_pulse.isAnimating && !PrilaMotion.reduced(context)) {
       _pulse.repeat();
-    } else if (!on && (_pulse.isAnimating || _pulseStep != 0)) {
+    } else if (!on && (_pulse.isAnimating || _pulseStep.value != 0)) {
       _pulse.stop();
-      _pulseStep = 0;
+      _pulseStep.value = 0;
     }
   }
 
   Set<Circle> _pulseCircles(Color color) {
     final p = _pickup;
     if (p == null || !_searching(_status)) return const {};
-    final t = PrilaMotion.reduced(context) ? 0.5 : Curves.easeOut.transform(_pulseStep / _pulseSteps);
+    final t = PrilaMotion.reduced(context)
+        ? 0.5
+        : Curves.easeOut.transform(_pulseStep.value / _pulseSteps);
     return {
       Circle(
         circleId: const CircleId('pickup_pulse'),
@@ -146,7 +144,17 @@ class _RideMapState extends ConsumerState<RideMap>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _syncVehicles(initial: true);
+  }
+
+  /// Back from the background the glide timeline is meaningless: snap to the newest coordinate now.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _syncVehicles(); // newest fix already in the ride (stale ones are ignored)
+      _pilot.snap();
+    }
   }
 
   var _iconsReady = false;
@@ -156,12 +164,10 @@ class _RideMapState extends ConsumerState<RideMap>
     super.didChangeDependencies();
     // Draw the vehicle icons once (cached app-wide); repaint when they are ready.
     _syncPulse();
-    VehicleMarkerFactory.preload(MediaQuery.devicePixelRatioOf(context)).then(
-      (_) {
-        if (mounted && !_iconsReady) setState(() => _iconsReady = true);
-      },
-      onError: (_) {},
-    );
+    VehicleMarkerFactory.preload(MediaQuery.devicePixelRatioOf(context))
+        .then((_) {
+          if (mounted && !_iconsReady) setState(() => _iconsReady = true);
+        }, onError: (_) {});
   }
 
   @override
@@ -206,6 +212,7 @@ class _RideMapState extends ConsumerState<RideMap>
           position: next,
           vehicleType: _vehicleType,
           heading: (_ride['lastPilotHeading'] as num?)?.toDouble(),
+          at: DateTime.tryParse('${_ride['lastPilotLocationAt']}'),
         ),
       ]);
     }
@@ -213,8 +220,10 @@ class _RideMapState extends ConsumerState<RideMap>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _nearby.stop();
     _pulse.dispose();
+    _pulseStep.dispose();
     _pilot.dispose();
     _idle.dispose();
     super.dispose();
@@ -268,84 +277,97 @@ class _RideMapState extends ConsumerState<RideMap>
         .valueOrNull;
     final dpr = MediaQuery.devicePixelRatioOf(context);
     final s = _status;
-    final showPilot =
-        _shown != null &&
-        !_searching(s) &&
-        s != 'completed' &&
-        s != 'paid' &&
-        !(s?.startsWith('cancelled') ?? false);
     final route = _route;
     final googleRoute = (_ride['routePolyline'] as String?)?.isNotEmpty == true;
-
-    final markers = <Marker>{
-      if (icons != null && _pickup != null && s != 'in_progress')
-        Marker(
-          markerId: const MarkerId('pickup'),
-          position: _pickup!,
-          icon: icons.pickupDot,
-          anchor: const Offset(0.5, 0.5),
-        ),
-      if (icons != null && _drop != null)
-        Marker(
-          markerId: const MarkerId('drop'),
-          position: _drop!,
-          icon: icons.dropSquare,
-          anchor: const Offset(0.5, 0.5),
-        ),
-      if (showPilot)
-        ..._pilot.markers(
-          iconFor: (t) => VehicleMarkerFactory.cached(t, dpr),
-          idPrefix: 'pilot_',
-          zIndex: 3,
-        ),
-      if (_searching(s))
-        ..._idle.markers(
-          iconFor: (t) => VehicleMarkerFactory.cached(t, dpr),
-          zIndex: 1,
+    final polylines = <Polyline>{
+      if (route.length >= 2)
+        Polyline(
+          polylineId: const PolylineId('route'),
+          points: route,
+          width: 5,
+          color: colors.brandAccent.withValues(
+            alpha: s == 'in_progress' ? 1 : 0.55,
+          ),
+          patterns: googleRoute
+              ? const []
+              : [PatternItem.dash(18), PatternItem.gap(10)],
+          jointType: JointType.round,
+          startCap: Cap.roundCap,
+          endCap: Cap.roundCap,
         ),
     };
+    final pad = EdgeInsets.fromLTRB(
+      24,
+      24 + widget.topInset,
+      24,
+      24 + widget.bottomInset,
+    );
+
+    // Markers / pulse change many times a second: only this builder re-runs, not the page.
+    Widget mapLayer() => ListenableBuilder(
+      listenable: Listenable.merge([
+        _pilot.revision,
+        _idle.revision,
+        _pulseStep,
+      ]),
+      builder: (context, _) {
+        final showPilot =
+            _shown != null &&
+            !_searching(s) &&
+            s != 'completed' &&
+            s != 'paid' &&
+            !(s?.startsWith('cancelled') ?? false);
+        final markers = <Marker>{
+          if (icons != null && _pickup != null && s != 'in_progress')
+            Marker(
+              markerId: const MarkerId('pickup'),
+              position: _pickup!,
+              icon: icons.pickupDot,
+              anchor: const Offset(0.5, 0.5),
+            ),
+          if (icons != null && _drop != null)
+            Marker(
+              markerId: const MarkerId('drop'),
+              position: _drop!,
+              icon: icons.dropSquare,
+              anchor: const Offset(0.5, 0.5),
+            ),
+          if (showPilot)
+            ..._pilot.markers(
+              iconFor: (t) => VehicleMarkerFactory.cached(t, dpr),
+              idPrefix: 'pilot_',
+              zIndex: 3,
+            ),
+          if (_searching(s))
+            ..._idle.markers(
+              iconFor: (t) => VehicleMarkerFactory.cached(t, dpr),
+              zIndex: 1,
+            ),
+        };
+        return PrilaMap(
+          initialTarget: _shown ?? _pickup ?? kLaunchCityCenter,
+          initialZoom: 15,
+          markers: markers,
+          circles: _pulseCircles(colors.brandAccent),
+          polylines: polylines,
+          // The sheet height is the bottom padding: newLatLngBounds / centring use the visible area.
+          padding: pad,
+          onMapCreated: (c) {
+            _map = c;
+            _fit(force: true);
+          },
+          onCameraMoveStarted: () {
+            if (!_programmaticMove && !_userMoved) {
+              setState(() => _userMoved = true);
+            }
+          },
+        );
+      },
+    );
 
     return Stack(
       children: [
-        Positioned.fill(
-          child: PrilaMap(
-            initialTarget: _shown ?? _pickup ?? kLaunchCityCenter,
-            initialZoom: 15,
-            markers: markers,
-            circles: _pulseCircles(colors.brandAccent),
-            polylines: {
-              if (route.length >= 2)
-                Polyline(
-                  polylineId: const PolylineId('route'),
-                  points: route,
-                  width: 5,
-                  color: colors.brandAccent.withValues(
-                    alpha: s == 'in_progress' ? 1 : 0.55,
-                  ),
-                  patterns: googleRoute
-                      ? const []
-                      : [PatternItem.dash(18), PatternItem.gap(10)],
-                  jointType: JointType.round,
-                  startCap: Cap.roundCap,
-                  endCap: Cap.roundCap,
-                ),
-            },
-            padding: EdgeInsets.fromLTRB(
-              24,
-              24 + widget.topInset,
-              24,
-              24 + widget.bottomInset,
-            ),
-            onMapCreated: (c) {
-              _map = c;
-              _fit(force: true);
-            },
-            onCameraMoveStarted: () {
-              if (!_programmaticMove && !_userMoved)
-                setState(() => _userMoved = true);
-            },
-          ),
-        ),
+        Positioned.fill(child: mapLayer()),
         if (_userMoved)
           Positioned(
             right: 12,

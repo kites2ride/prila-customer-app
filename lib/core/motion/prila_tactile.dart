@@ -174,7 +174,12 @@ class PrilaAnimatedAmount extends StatelessWidget {
       tween: Tween<double>(begin: paise.toDouble(), end: paise.toDouble()),
       duration: PrilaMotion.slow - const Duration(milliseconds: 20),
       curve: PrilaMotion.curve,
-      builder: (context, v, _) => Text(format(v.round()), style: merged, maxLines: maxLines),
+      builder: (context, v, _) => Text(format(frameValue(v, paise)), style: merged, maxLines: maxLines),
     );
   }
+
+  /// Value to show for an animation frame. Intermediate frames snap to whole rupees so the roll never
+  /// flashes paise like "₹25.38"; the settled frame shows the exact server amount.
+  static int frameValue(double v, int target) =>
+      (v - target).abs() < 0.5 ? target : (v / 100).round() * 100;
 }

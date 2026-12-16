@@ -29,10 +29,7 @@ void bookWithCoupon(BuildContext context, WidgetRef ref, String code) {
 /// Full-screen "Coupons": an `Add coupon code` bar, then one flat row per offer the server lists for this
 /// rider (`GET /coupons/available`) with `Book now` and `Details`. Everything shown is a server field.
 class CouponsPage extends ConsumerStatefulWidget {
-  const CouponsPage({super.key, this.startWithCodeEntry = false});
-
-  /// Opens with the code field already expanded (Wallet → Add coupon code).
-  final bool startWithCodeEntry;
+  const CouponsPage({super.key});
 
   @override
   ConsumerState<CouponsPage> createState() => _CouponsPageState();
@@ -56,6 +53,7 @@ class _CouponsPageState extends ConsumerState<CouponsPage> {
       setState(() => _error = l10n.codeInvalid);
       return;
     }
+    FocusScope.of(context).unfocus();
     // No trip yet, so the server check (`POST /coupons/validate`, COUPON_* messages) runs on Confirm Ride.
     ref.read(pendingCouponProvider.notifier).state = code;
     HapticFeedback.selectionClick();
@@ -99,13 +97,17 @@ class _CouponsPageState extends ConsumerState<CouponsPage> {
         ),
         title: Text(l10n.coupons),
       ),
-      body: SafeArea(
-        child: !on
+      body: GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        onTap: () => FocusScope.of(context).unfocus(),
+        child: SafeArea(
+          child: !on
             ? EmptyState(message: l10n.promoNotAvailable, icon: LucideIcons.tag)
             : RefreshIndicator(
                 onRefresh: _refresh,
                 child: PrilaMaxWidth(
                   child: ListView(
+                    keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.fromLTRB(PrilaSpace.lg, PrilaSpace.sm, PrilaSpace.lg, PrilaSpace.xxl),
                     children: [
@@ -113,7 +115,6 @@ class _CouponsPageState extends ConsumerState<CouponsPage> {
                         controller: _ctrl,
                         error: _error,
                         savedCode: _savedCode,
-                        autofocus: widget.startWithCodeEntry,
                         onChanged: () => setState(() => _error = null),
                         onApply: _save,
                       ),
@@ -199,6 +200,7 @@ class _CouponsPageState extends ConsumerState<CouponsPage> {
                   ),
                 ),
               ),
+        ),
       ),
     );
   }
@@ -226,14 +228,12 @@ class _CodeInputCard extends StatelessWidget {
     required this.controller,
     required this.error,
     required this.savedCode,
-    required this.autofocus,
     required this.onChanged,
     required this.onApply,
   });
   final TextEditingController controller;
   final String? error;
   final String? savedCode;
-  final bool autofocus;
   final VoidCallback onChanged;
   final VoidCallback onApply;
 
@@ -263,7 +263,7 @@ class _CodeInputCard extends StatelessWidget {
                   child: TextField(
                     key: const ValueKey('coupon-code-input'),
                     controller: controller,
-                    autofocus: autofocus,
+                    autofocus: false,
                     textCapitalization: TextCapitalization.characters,
                     textInputAction: TextInputAction.done,
                     inputFormatters: [
@@ -294,7 +294,7 @@ class _CodeInputCard extends StatelessWidget {
                   onTap: hasText ? onApply : null,
                   borderRadius: BorderRadius.circular(PrilaRadius.card),
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 48, minWidth: 48, maxWidth: 104),
+                    constraints: const BoxConstraints(minHeight: 48, minWidth: 48, maxWidth: 148),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: PrilaSpace.lg),
                       child: Center(

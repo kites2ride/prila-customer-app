@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:customer/core/motion/prila_motion.dart';
-import 'package:customer/features/rides/domain/trip_format.dart';
 import 'package:customer/features/profile/data/account_profile.dart';
-import 'package:customer/core/widgets/slide_to_confirm.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,11 +18,12 @@ import 'package:customer/features/account/presentation/account_icons.dart';
 import 'package:customer/features/auth/data/auth_repository.dart';
 import 'package:customer/features/coupons/application/coupon_providers.dart';
 import 'package:customer/features/profile/application/profile_controller.dart';
-import 'package:customer/features/push/data/devices_repository.dart';
+import 'package:customer/features/referrals/data/referral_repository.dart';
+import 'package:customer/features/safety/sos_flow.dart';
+import 'package:customer/features/support/help_router.dart';
 import 'package:customer/features/student/presentation/student_card.dart';
 import 'package:customer/features/wallet/data/wallet_repository.dart';
 import 'package:customer/features/wallet/domain/wallet_summary.dart';
-import 'package:customer/features/wallet/presentation/wallet_sheets.dart';
 import 'package:customer/l10n/app_localizations.dart';
 
 /// Account tab. Fixed, polished structure: profile → quick actions → growth cards → app & more → log out.
@@ -54,52 +53,11 @@ class AccountTab extends ConsumerWidget {
     final couponsOn = ref.watch(couponsEnabledProvider);
     final offerCount = couponsOn ? (ref.watch(availableCouponsProvider).valueOrNull?.length ?? 0) : 0;
     final couponCount = couponsOn ? (offerCount > 0 ? offerCount : summary.promos.length) : 0;
+    final referralCfg = ref.watch(referralConfigProvider).valueOrNull;
     final phone = ref.watch(riderPhoneProvider).valueOrNull;
     final profile = ref.watch(riderProfileProvider);
 
-    void snack(String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
-
-    Future<void> sos() async {
-      HapticFeedback.heavyImpact();
-      try {
-        await ref.read(devicesRepositoryProvider).triggerSos(
-          emergencyContactName: profile.emergencyName,
-          emergencyContactPhone: profile.emergencyPhone,
-        );
-        if (context.mounted) snack(l10n.sosSent);
-      } catch (e) {
-        if (context.mounted) snack(e.toString());
-      }
-    }
-
-    // SOS needs a deliberate slide: a pocket tap must never alert support and contacts.
-    Future<void> confirmSos() async {
-      final go = await showModalBottomSheet<bool>(
-        context: context,
-        showDragHandle: true,
-        builder: (ctx) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(l10n.sosSheetTitle, style: Theme.of(ctx).textTheme.titleLarge),
-                const SizedBox(height: 8),
-                Text(l10n.sosSheetBody, style: Theme.of(ctx).textTheme.bodyMedium),
-                const SizedBox(height: 20),
-                SlideToConfirm(
-                  danger: true,
-                  label: l10n.slideToSendSos,
-                  onConfirmed: () => Navigator.of(ctx).pop(true),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-      if (go == true && context.mounted) await sos();
-    }
+    Future<void> confirmSos() => confirmAndSendSos(context, ref);
 
     final tileSections = sections.where((s) => s.layout == AccountLayout.tiles).toList();
     final otherSections = sections.where((s) => s.layout != AccountLayout.tiles).toList();
@@ -148,7 +106,7 @@ class AccountTab extends ConsumerWidget {
                         tint: 'sky',
                         icon: LucideIcons.lifeBuoy,
                         label: l10n.helpTitle,
-                        onTap: () => snack(cfg?.supportPhone ?? l10n.support),
+                        onTap: () => HelpRouter.open(context, const HelpContext.general()),
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -191,12 +149,12 @@ class AccountTab extends ConsumerWidget {
                 _GrowthCard(
                   tint: 'slate',
                   icon: LucideIcons.gift,
-                  title: l10n.inviteFriendsTitle,
-                  subtitle: summary.referralRewardPaise != null
-                      ? l10n.inviteFriendsSub(rupeesExact(summary.referralRewardPaise))
-                      : l10n.inviteFriendsSubGeneric,
+                  title: l10n.referEarnTitle,
+                  subtitle: referralCfg == null
+                      ? l10n.referEarnSubGeneric
+                      : l10n.referEarnSub(referralCfg.riderRewardAmountText),
                   link: l10n.shareCode,
-                  onTap: () => showInviteSheet(context, ref),
+                  onTap: () => context.push('/referrals'),
                 ),
                 // Only when the server really has coupons for this rider (never a made-up claim).
                 if (couponsOn && couponCount > 0) ...[

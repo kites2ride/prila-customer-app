@@ -210,7 +210,7 @@ void main() {
           tester.view.devicePixelRatio = 1;
           addTearDown(tester.view.reset);
           await tester.pumpWidget(
-            _app(const CouponsPage(startWithCodeEntry: true), _overrides(true, [_bike, _shakthi]), locale: locale, dark: dark, scale: 1.3),
+            _app(const CouponsPage(), _overrides(true, [_bike, _shakthi]), locale: locale, dark: dark, scale: 1.3),
           );
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);

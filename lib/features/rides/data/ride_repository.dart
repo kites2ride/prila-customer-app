@@ -1,18 +1,35 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:customer/core/errors/app_failure.dart';
 import 'package:customer/core/network/api_client.dart';
+import 'package:customer/core/storage/secure_store.dart';
+import 'package:customer/features/rides/data/pending_booking.dart';
 
 final rideRepositoryProvider = Provider<RideRepository>(
-  (ref) => RideRepository(ref.watch(dioProvider)),
+  (ref) => RideRepository(
+    ref.watch(dioProvider),
+    pending: PendingBookingStore(ref.watch(secureStoreProvider)),
+  ),
 );
+
+/// Ride statuses that mean the ride is over (an "active" ride in one of these is not a fresh booking).
+const _doneStatuses = {
+  'completed',
+  'paid',
+  'cancelled_by_rider',
+  'cancelled_by_pilot',
+  'cancelled_by_system',
+  'no_pilot_found',
+};
 
 /// The payment method every ride is recorded with (the Wallet UPI choice is display-only for now).
 /// Coupon checks use the same value so what is validated is what the server evaluates at booking.
 const kBookingPaymentMethod = 'cash';
 
 class RideRepository {
-  RideRepository(this._dio);
+  RideRepository(this._dio, {PendingBookingStore? pending}) : _pending = pending;
   final Dio _dio;
+  final PendingBookingStore? _pending;
 
   Future<Map<String, dynamic>> estimate({
     required String serviceType,
@@ -76,6 +93,67 @@ class RideRepository {
       return res.data ?? {};
     } catch (e) {
       throw mapDioError(e);
+    }
+  }
+
+  /// Books with a persisted idempotency key and survives weak networks.
+  ///
+  /// The key is stored BEFORE the request and reused by every retry (also after an app restart) until
+  /// the server answers with a ride or a final error. If the request times out / drops, `GET /rides/active`
+  /// is checked first: a ride the server already created opens as if the booking had answered normally.
+  Future<Map<String, dynamic>> bookResilient({
+    required String quoteId,
+    String? payAt,
+    String? couponCode,
+    DateTime? now,
+  }) async {
+    final store = _pending;
+    final p = store == null
+        ? PendingBooking(
+            quoteId: quoteId,
+            idempotencyKey: PendingBooking.newKey(quoteId),
+            createdAt: now ?? DateTime.now(),
+          )
+        : await store.keyFor(quoteId, now: now);
+    try {
+      final ride = await book(
+        quoteId: quoteId,
+        idempotencyKey: p.idempotencyKey,
+        payAt: payAt,
+        couponCode: couponCode,
+      );
+      await store?.clear();
+      return ride;
+    } on NetworkFailure {
+      // Unknown outcome: the server may have created the ride while the answer was lost.
+      final found = await _createdSince(p.createdAt);
+      if (found != null) {
+        await store?.clear();
+        return found;
+      }
+      rethrow; // key stays stored: the rider's retry reuses it
+    } on AppFailure catch (e) {
+      // A coded server answer is final (nothing was booked). A bare 5xx is ambiguous: keep the key.
+      if (e.code != null || e is! ServerFailure) await store?.clear();
+      rethrow;
+    }
+  }
+
+  /// The rider's live ride if it was created at/after [since] (a few seconds of clock slack), else null.
+  /// Any failure of this check means "unknown", so the original error is shown.
+  Future<Map<String, dynamic>?> _createdSince(DateTime since) async {
+    try {
+      final ride = await active();
+      if (ride == null || ride['id'] is! String) return null;
+      if (_doneStatuses.contains(ride['status'])) return null;
+      final created = DateTime.tryParse('${ride['createdAt']}');
+      if (created != null &&
+          created.isBefore(since.subtract(const Duration(seconds: 10)))) {
+        return null; // an older ride, not this booking
+      }
+      return ride;
+    } catch (_) {
+      return null;
     }
   }
 

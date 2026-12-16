@@ -43,10 +43,14 @@ class PrilaButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.prilaColors;
     final enabled = onPressed != null && !loading;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    // A disabled button must still read as a button on the dark canvas (bgSecondary alone vanishes there).
+    final disabledBg = dark ? c.borderDefault : c.bgSecondary;
+    final disabledFg = dark ? c.textMuted : c.textDisabled;
     final (bg, fg, border) = switch (kind) {
       PrilaButtonKind.primary => (
-        onPressed == null ? c.bgSecondary : c.brandDark,
-        onPressed == null ? c.textDisabled : c.textOnDark,
+        onPressed == null ? disabledBg : c.brandDark,
+        onPressed == null ? disabledFg : c.textOnDark,
         null as Color?,
       ),
       PrilaButtonKind.secondary => (
@@ -54,7 +58,11 @@ class PrilaButton extends StatelessWidget {
         onPressed == null ? c.textDisabled : c.textPrimary,
         c.borderStrong,
       ),
-      PrilaButtonKind.destructive => (c.dropRedSoft, c.dropRed, null as Color?),
+      // Soft red + a red outline when it can be pressed; neutral when it can't (e.g. no cancel reason picked
+      // yet), so "enabled" and "disabled" never look alike.
+      PrilaButtonKind.destructive => onPressed == null && !loading
+          ? (disabledBg, disabledFg, null as Color?)
+          : (c.dropRedSoft, c.dropRed, c.dropRed),
     };
     return Semantics(
       button: true,

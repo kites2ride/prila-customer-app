@@ -101,6 +101,12 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
   static const _footerH = 124.0;
 
   GoogleMapController? _map;
+
+  /// Vehicle list scrolling: the selected row is scrolled into view (so its fare / discount is never hidden
+  /// under the footer) and [_ScrollCue] hints when more rows sit below.
+  final _listScroll = ScrollController();
+  final _selectedRowKey = GlobalKey();
+  String? _revealed;
   final _quotes = <String, _QuoteState>{}; // by service type
   var _booking = false;
 
@@ -150,12 +156,7 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
 
   /// Idle vehicles of the selected service around the pickup (never other services').
   late final AnimatedVehicleMarkerController _vehicles =
-      AnimatedVehicleMarkerController(
-        vsync: this,
-        onChanged: () {
-          if (mounted) setState(() {});
-        },
-      );
+      AnimatedVehicleMarkerController(vsync: this);
   late final NearbyPilotsPoller _nearby = NearbyPilotsPoller(
     fetch: (lat, lng, type) async {
       final r = await ref
@@ -304,6 +305,7 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
     _nearby.stop();
     _vehicles.dispose();
     _noteTimer?.cancel();
+    _listScroll.dispose();
     super.dispose();
   }
 
@@ -531,7 +533,10 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
   void _syncCoupon() {
     if (!mounted) return;
     if (!ref.read(couponsEnabledProvider)) {
-      if (_coupon != null || _pendingCode != null || _offers.isNotEmpty || _couponNote != null) {
+      if (_coupon != null ||
+          _pendingCode != null ||
+          _offers.isNotEmpty ||
+          _couponNote != null) {
         setState(() {
           _coupon = null;
           _couponFor = null;
@@ -548,7 +553,8 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
     if (trip == null || trip.key == _couponCtx) return;
     _couponCtx = trip.key;
     final dr = ref.read(bookingDraftProvider);
-    final rk = '${dr.pickup?.lat},${dr.pickup?.lng}>${dr.drop?.lat},${dr.drop?.lng}';
+    final rk =
+        '${dr.pickup?.lat},${dr.pickup?.lng}>${dr.drop?.lat},${dr.drop?.lng}';
     if (rk != _routeKey) {
       _routeKey = rk;
       _autoBad.clear(); // new route: codes the server refused at booking get another chance
@@ -599,7 +605,11 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
   /// shown is the one `POST /coupons/validate` returns; the app never works out a discount itself.
   Future<void> _maybeAutoApply(TripFacts trip) async {
     if (!mounted || !ref.read(couponsEnabledProvider)) return;
-    if (_autoOff || _coupon != null || _pendingCode != null || trip.key != _couponCtx) return;
+    if (_autoOff ||
+        _coupon != null ||
+        _pendingCode != null ||
+        trip.key != _couponCtx)
+      return;
     final best = bestAutoOffer(_offers, skip: {..._autoSkip, ..._autoBad});
     if (best == null) return;
     final req = ++_couponReq;
@@ -721,10 +731,10 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
     try {
       final ride = await ref
           .read(rideRepositoryProvider)
-          .book(
+          .bookResilient(
+            // The idempotency key is persisted per quote (also across restarts), and a timeout checks
+            // GET /rides/active before failing: retries can never create two rides.
             quoteId: quoteId,
-            // One key per quote: double taps / retries can never create two rides.
-            idempotencyKey: 'book-$quoteId',
             payAt: type == 'parcel' ? _payAt.json : null,
             couponCode: _activeCoupon?.code,
           );
@@ -739,7 +749,9 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
       final l10n = AppLocalizations.of(context);
       if (e is AppFailure && e.code == 'PROFILE_INCOMPLETE') {
         // The server says Basic Details are unfinished: back to the form, no booking.
-        await ref.read(secureStoreProvider).write(SecureStore.profileCompletedKey, '0');
+        await ref
+            .read(secureStoreProvider)
+            .write(SecureStore.profileCompletedKey, '0');
         if (mounted) context.go('/profile-setup');
         return;
       }
@@ -768,9 +780,8 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
           _pendingCode = null;
           _note(code, e);
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(couponErrorMessage(l10n, e))),
-        );
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(couponErrorMessage(l10n, e))));
         _couponCtx = null;
         _syncCoupon();
       } else if (e is AppFailure &&
@@ -924,7 +935,9 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
       builder: (ctx) => CouponSheet(
         offers: _offers,
         appliedCode: _activeCoupon?.code,
-        appliedSaving: _activeCoupon == null ? null : inrExact(_activeCoupon!.discountPaise),
+        appliedSaving: _activeCoupon == null
+            ? null
+            : inrExact(_activeCoupon!.discountPaise),
         appliedAuto: _couponAuto,
         onApply: _tryApply,
         onRemove: _removeCoupon,
@@ -974,11 +987,7 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
         ((sel.quote['route'] as Map?)?['polyline'] as String?)?.isNotEmpty ==
             true;
 
-    final markers = <Marker>{
-      ..._vehicles.markers(
-        iconFor: (t) => VehicleMarkerFactory.cached(t, dpr),
-        zIndex: 0,
-      ),
+    final pinMarkers = <Marker>{
       if (d.pickup != null && pickupPin != null)
         Marker(
           markerId: const MarkerId('pickup'),
@@ -1029,15 +1038,19 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
 
     // Sheet = handle + (slim fare strip) + vehicle list, then the footer. It hugs its content but is
     // capped at 56% of the screen, so the map always keeps at least 44%.
-    final footerH = footer == null ? safe.bottom : _footerH + safe.bottom;
+    // Rows and the footer grow with the system font scale, so the height estimates do too (the list is still
+    // capped at 56% of the screen below).
+    final fontScale = max(1.0, MediaQuery.textScalerOf(context).scale(14) / 14);
+    final footerH = footer == null
+        ? safe.bottom
+        : _footerH + 24 * (fontScale - 1) + safe.bottom;
     final blocked =
         sel is _OutOfArea; // nothing bookable: hide the vehicle list
     final wanted = blocked
         ? 280.0
         : 22 +
               (hasFareNote ? 34 : 0) +
-              80 +
-              (rows.length - 1) * 58 +
+              (80 + (rows.length - 1) * 58) * fontScale +
               (shakthiOffered ? 72 : 0) +
               (couponLine ? 56 : 0) +
               12 +
@@ -1049,27 +1062,56 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
         listH + footerH; // distance from the screen bottom to the sheet top
     final fastest = _fastestType(rows);
 
+    // Bring the chosen row (and its fare) into view when the choice or its quote state changes.
+    final revealKey = '${d.serviceType}|${sel.runtimeType}';
+    if (_revealed != revealKey) {
+      _revealed = revealKey;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final ctx = _selectedRowKey.currentContext;
+        if (!mounted || ctx == null) return;
+        Scrollable.ensureVisible(
+          ctx,
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOut,
+        );
+      });
+    }
+
     return Scaffold(
       // Keyboard (from a sheet above) must not resize the map platform view every frame.
       resizeToAvoidBottomInset: false,
       body: Stack(
         children: [
           Positioned.fill(
-            bottom: sheetTop - 24,
-            child: PrilaMap(
-              // Recent-place tap has no pickup yet: open on the drop, not the default city centre.
-              initialTarget:
-                  d.pickup?.latLng ?? d.drop?.latLng ?? kLaunchCityCenter,
-              initialZoom: 14,
-              markers: markers,
-              polylines: polylines,
-              // Top: room for the pills. Bottom: the map also runs 24 under the sheet, so +24 keeps the
-              // Google logo and the route clear of the floating buttons.
-              padding: EdgeInsets.fromLTRB(48, safe.top + 72, 48, 74 + 24),
-              onMapCreated: (c) {
-                _map = c;
-                _fit();
-              },
+            // Full-bleed: the sheet height goes into the map padding instead of resizing the platform view.
+            child: ListenableBuilder(
+              listenable: _vehicles.revision,
+              builder: (context, _) => PrilaMap(
+                // Recent-place tap has no pickup yet: open on the drop, not the default city centre.
+                initialTarget:
+                    d.pickup?.latLng ?? d.drop?.latLng ?? kLaunchCityCenter,
+                initialZoom: 14,
+                markers: {
+                  ..._vehicles.markers(
+                    iconFor: (t) => VehicleMarkerFactory.cached(t, dpr),
+                    zIndex: 0,
+                  ),
+                  ...pinMarkers,
+                },
+                polylines: polylines,
+                // Top: room for the pills. Bottom: the sheet's height + the docked floating buttons, so the
+                // route and pins centre in the visible area above the sheet (newLatLngBounds honours it).
+                padding: EdgeInsets.fromLTRB(
+                  48,
+                  safe.top + 72,
+                  48,
+                  sheetTop + 74,
+                ),
+                onMapCreated: (c) {
+                  _map = c;
+                  _fit();
+                },
+              ),
             ),
           ),
           // Non-blocking GPS / permission strip; booking stays usable without it.
@@ -1151,7 +1193,10 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
                               child: _FareStrip(fare: fareMap),
                             ),
                           Expanded(
-                            child: SingleChildScrollView(
+                            child: _ScrollCue(
+                              controller: _listScroll,
+                              child: SingleChildScrollView(
+                              controller: _listScroll,
                               // Top inset so the selected (first) vehicle card is never clipped by the handle area.
                               padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
                               child: Column(
@@ -1176,7 +1221,11 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
                                               ? const <ServiceTile>[]
                                               : rows)
                                           .indexed) ...[
-                                    _ServiceRow(
+                                    KeyedSubtree(
+                                      key: svc.type == d.serviceType
+                                          ? _selectedRowKey
+                                          : null,
+                                      child: _ServiceRow(
                                       type: svc.type,
                                       name: svc.name,
                                       tagline: serviceSubtitle(l10n, lang, svc),
@@ -1205,6 +1254,7 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
                                                       svc.type == 'auto'),
                                             ),
                                     ).prilaEnter(context, index: i),
+                                    ),
                                   ],
                                   _details(context, l10n, d, sel, flags),
                                   if (couponLine)
@@ -1212,6 +1262,7 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
                                   const SizedBox(height: PrilaSpace.lg),
                                 ],
                               ),
+                            ),
                             ),
                           ),
                         ],
@@ -1247,7 +1298,9 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
   /// Text of the footer's coupon cell: "₹30 off" once a coupon is in the fare, otherwise just "Coupons".
   /// (The code, "Auto-applied" and Remove live in the coupon sheet, never in this half-width cell.)
   String _offersLabel(AppLocalizations l10n, CouponQuote? applied) =>
-      applied != null ? l10n.couponOff(inrExact(applied.discountPaise)) : l10n.coupons;
+      applied != null
+      ? l10n.couponOff(inrExact(applied.discountPaise))
+      : l10n.coupons;
 
   /// The quickest passenger service by the server's trip time; null when it cannot be told apart.
   String? _fastestType(List<ServiceTile> rows) {
@@ -1466,7 +1519,11 @@ class _AddStopPill extends StatelessWidget {
 
 /// What the footer's coupon half shows (`null` entry = coupons off, nothing shown).
 class _OffersEntry {
-  const _OffersEntry({required this.label, required this.applied, required this.onTap});
+  const _OffersEntry({
+    required this.label,
+    required this.applied,
+    required this.onTap,
+  });
   final String label;
   final bool applied;
 
@@ -1496,7 +1553,12 @@ class CouponNote extends StatelessWidget {
             child: Icon(LucideIcons.info, size: 16, color: c.textMuted),
           ),
           const SizedBox(width: 8),
-          Expanded(child: Text(note, style: text.bodySmall?.copyWith(color: c.textSecondary))),
+          Expanded(
+            child: Text(
+              note,
+              style: text.bodySmall?.copyWith(color: c.textSecondary),
+            ),
+          ),
         ],
       ),
     );
@@ -1585,57 +1647,72 @@ class _Footer extends StatelessWidget {
                       ),
                     ),
                     if (offers != null) ...[
-                    SizedBox(
-                      height: 20,
-                      child: VerticalDivider(
-                        width: 1,
-                        thickness: 1,
-                        color: c.borderDefault,
+                      SizedBox(
+                        height: 20,
+                        child: VerticalDivider(
+                          width: 1,
+                          thickness: 1,
+                          color: c.borderDefault,
+                        ),
                       ),
-                    ),
-                    Expanded(
-                      child: Semantics(
-                        button: true,
-                        enabled: offers!.onTap != null,
-                        label: offers!.label,
-                        excludeSemantics: true,
-                        child: PrilaPressable(
-                          key: const ValueKey('footer-coupon'),
-                          onTap: offers!.onTap,
-                          child: Padding(
-                            padding: const EdgeInsets.only(left: 16, right: 16),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  offers!.applied ? LucideIcons.badgeCheck : LucideIcons.tag,
-                                  size: 18,
-                                  color: offers!.onTap == null
-                                      ? c.textMuted
-                                      : (offers!.applied ? c.pickupGreen : c.textPrimary),
-                                ),
-                                const SizedBox(width: 8),
-                                // Expanded: the label takes all the room before the chevron (no dead gap, no cut-off code).
-                                Expanded(
-                                  child: Text(
-                                    offers!.label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: label?.copyWith(
-                                      fontWeight: offers!.applied ? FontWeight.w700 : null,
-                                      color: offers!.onTap == null
-                                          ? c.textMuted
-                                          : (offers!.applied ? c.pickupGreen : null),
+                      Expanded(
+                        child: Semantics(
+                          button: true,
+                          enabled: offers!.onTap != null,
+                          label: offers!.label,
+                          excludeSemantics: true,
+                          child: PrilaPressable(
+                            key: const ValueKey('footer-coupon'),
+                            onTap: offers!.onTap,
+                            child: Padding(
+                              padding: const EdgeInsets.only(
+                                left: 16,
+                                right: 16,
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    offers!.applied
+                                        ? LucideIcons.badgeCheck
+                                        : LucideIcons.tag,
+                                    size: 18,
+                                    color: offers!.onTap == null
+                                        ? c.textMuted
+                                        : (offers!.applied
+                                              ? c.pickupGreen
+                                              : c.textPrimary),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  // Expanded: the label takes all the room before the chevron (no dead gap, no cut-off code).
+                                  Expanded(
+                                    child: Text(
+                                      offers!.label,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: label?.copyWith(
+                                        fontWeight: offers!.applied
+                                            ? FontWeight.w700
+                                            : null,
+                                        color: offers!.onTap == null
+                                            ? c.textMuted
+                                            : (offers!.applied
+                                                  ? c.pickupGreen
+                                                  : null),
+                                      ),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(width: 4),
-                                Icon(LucideIcons.chevronRight, size: 16, color: c.textMuted),
-                              ],
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    LucideIcons.chevronRight,
+                                    size: 16,
+                                    color: c.textMuted,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
                     ],
                   ],
                 ),
@@ -1655,6 +1732,86 @@ class _Footer extends StatelessWidget {
 
 /// Vehicle row. Selected = outlined card with tagline + trip line; the rest are flat two-line rows.
 /// Every row shows its own server fare.
+/// Small chevron pill docked at the bottom of a scrollable list while more content sits below it. Flat (1px
+/// border, no gradient or shadow); tapping scrolls down one page. Hidden once the end is reached.
+class _ScrollCue extends StatefulWidget {
+  const _ScrollCue({required this.controller, required this.child});
+  final ScrollController controller;
+  final Widget child;
+
+  @override
+  State<_ScrollCue> createState() => _ScrollCueState();
+}
+
+class _ScrollCueState extends State<_ScrollCue> {
+  var _more = false;
+
+  bool _sync(ScrollMetrics m) {
+    final more = m.extentAfter > 12;
+    if (more != _more) {
+      // Metrics notifications can fire during layout: apply on the next frame.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && more != _more) setState(() => _more = more);
+      });
+    }
+    return false;
+  }
+
+  void _scrollDown() {
+    final p = widget.controller.position;
+    widget.controller.animateTo(
+      min(p.pixels + p.viewportDimension * 0.8, p.maxScrollExtent),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.prilaColors;
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (n) => _sync(n.metrics),
+      child: NotificationListener<ScrollNotification>(
+        onNotification: (n) => _sync(n.metrics),
+        child: Stack(
+          children: [
+            widget.child,
+            if (_more)
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 4,
+                child: Center(
+                  // The list itself is scrollable for screen readers; the cue is only a visual hint.
+                  child: ExcludeSemantics(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _scrollDown,
+                      child: Container(
+                        width: 48,
+                        height: 30,
+                        decoration: BoxDecoration(
+                          color: c.bgPrimary,
+                          borderRadius: BorderRadius.circular(PrilaRadius.pill),
+                          border: Border.all(color: c.borderDefault),
+                        ),
+                        child: Icon(
+                          LucideIcons.chevronDown,
+                          size: 18,
+                          color: c.textSecondary,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _ServiceRow extends StatelessWidget {
   const _ServiceRow({
     required this.type,
@@ -1736,7 +1893,11 @@ class _ServiceRow extends StatelessWidget {
               ),
             ),
           // Rolls to the new fare when the service or a coupon changes (tabular digits, no jitter).
-          PrilaAnimatedAmount(paise: totalPaise, format: inrExact, style: fareStyle),
+          PrilaAnimatedAmount(
+            paise: totalPaise,
+            format: inrExact,
+            style: fareStyle,
+          ),
         ],
       );
     } else {

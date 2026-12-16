@@ -10,6 +10,8 @@ import 'package:customer/features/account/presentation/account_feature_page.dart
 import 'package:customer/features/account/presentation/coming_soon_page.dart';
 import 'package:customer/features/account/presentation/saved_places_page.dart';
 import 'package:customer/features/account/presentation/settings_page.dart';
+import 'package:customer/features/settings/application/shortcut_target.dart';
+import 'package:customer/features/settings/presentation/app_shortcuts_page.dart';
 import 'package:customer/features/profile/presentation/profile_page.dart';
 import 'package:customer/features/profile/presentation/profile_setup_page.dart';
 import 'package:customer/features/auth/data/auth_repository.dart';
@@ -25,7 +27,9 @@ import 'package:customer/features/booking/presentation/confirm_ride_page.dart';
 import 'package:customer/features/booking/presentation/pin_picker_page.dart';
 import 'package:customer/features/booking/presentation/search_place_page.dart';
 import 'package:customer/features/rides/presentation/rate_ride_page.dart';
+import 'package:customer/features/referrals/presentation/customer_referral_page.dart';
 import 'package:customer/features/wallet/coupons_page.dart';
+import 'package:customer/features/wallet/presentation/prila_credits_page.dart';
 import 'package:customer/features/rides/presentation/trip_details_page.dart';
 import 'package:customer/features/rides/presentation/ride_tracking_page.dart';
 import 'package:customer/features/splash/presentation/splash_page.dart';
@@ -41,7 +45,11 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/splash', builder: (_, __) => const SplashPage()),
       GoRoute(path: '/permissions', builder: (_, __) => const PermissionsPage()),
-      GoRoute(path: '/login', builder: (_, __) => const PhoneLoginPage()),
+      GoRoute(
+        path: '/login',
+        // `extra.phone` hands the number back from "Change number" when the OTP page has no back stack.
+        builder: (_, state) => PhoneLoginPage(initialPhone: (state.extra as Map<String, dynamic>?)?['phone'] as String?),
+      ),
       GoRoute(
         path: '/otp',
         builder: (_, state) {
@@ -55,12 +63,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/profile-setup', builder: (_, __) => const ProfileSetupPage()),
       GoRoute(path: '/home', builder: (_, __) => const HomeShell()),
       GoRoute(path: '/notifications', builder: (_, __) => const NotificationsPage()),
-      GoRoute(
-        path: '/coupons',
-        builder: (_, state) => CouponsPage(startWithCodeEntry: state.uri.queryParameters['add'] == '1'),
-      ),
+      GoRoute(path: '/coupons', builder: (_, state) => const CouponsPage()),
+      GoRoute(path: '/credits', builder: (_, __) => const PrilaCreditsPage()),
+      GoRoute(path: '/referrals', builder: (_, __) => const CustomerReferralPage()),
       GoRoute(path: '/saved-places', builder: (_, __) => const SavedPlacesPage()),
       GoRoute(path: '/settings', builder: (_, __) => const SettingsPage()),
+      GoRoute(path: '/settings/shortcuts', builder: (_, __) => const AppShortcutsPage()),
       GoRoute(path: '/profile', builder: (_, __) => const ProfilePage()),
       GoRoute(path: '/student-perks', builder: (_, __) => const StudentPerksShowcasePage()),
       GoRoute(path: '/student-verification', builder: (_, __) => const StudentVerificationScreen()),
@@ -111,6 +119,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
     ],
     redirect: (context, state) async {
+      // `prila://book?...` / `prila://rides` (pinned launcher icons): keep the target in memory and let
+      // Home resume it once the rider is signed in. Cold start goes through Splash first.
+      final shortcut = ShortcutTarget.fromUri(state.uri);
+      if (shortcut != null) {
+        ref.read(pendingShortcutProvider.notifier).state = shortcut;
+        return ref.read(bootstrapProvider).valueOrNull == null ? '/splash' : '/home';
+      }
       final loc = state.matchedLocation;
       if (loc == '/splash') return null;
 

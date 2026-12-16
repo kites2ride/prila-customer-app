@@ -20,7 +20,7 @@ class MaintenancePage extends ConsumerWidget {
             children: [
               Text(l10n.maintenanceTitle, style: Theme.of(context).textTheme.headlineSmall),
               const SizedBox(height: 12),
-              Text(cfg?.maintenanceMessage ?? 'Please try again shortly.', textAlign: TextAlign.center),
+              Text(cfg?.maintenanceMessage ?? l10n.maintenanceBody, textAlign: TextAlign.center),
               const SizedBox(height: 24),
               PrilaButton(
                 label: l10n.retry,
