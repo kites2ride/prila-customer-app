@@ -278,6 +278,11 @@
   "hintBusStand": "Bus Stand...",
   "prilaCredits": "Prila Credits",
   "creditsHint": "Auto-applies from referrals & cashback",
+  "creditsHintNoBalance": "Rider referral rewards appear as ride coupons below",
+  "couponsActiveBadge": "{count, plural, =1{1 active} other{{count} active}}",
+  "@couponsActiveBadge": {"placeholders": {"count": {"type": "int"}}},
+  "couponReadyBanner": "{title} ready to use",
+  "@couponReadyBanner": {"placeholders": {"title": {"type": "String"}}},
   "paymentMethods": "Payment methods",
   "upiScanPay": "UPI Scan and Pay",
   "upiScanPayHint": "Pay pilot via any UPI app",
@@ -368,6 +373,20 @@
   "distanceFare": "Distance",
   "timeFare": "Time",
   "waitingFare": "Waiting",
+  "waitFreeCountdown": "Pilot is waiting · Free wait ends in {time} (₹{rate}/min after)",
+  "@waitFreeCountdown": {
+    "placeholders": {
+      "time": {"type": "String"},
+      "rate": {"type": "String"}
+    }
+  },
+  "waitChargeActive": "Waiting charge active · {time} (₹{rate}/min added to fare)",
+  "@waitChargeActive": {
+    "placeholders": {
+      "time": {"type": "String"},
+      "rate": {"type": "String"}
+    }
+  },
   "promoDiscount": "Promo discount",
   "platformFee": "Platform fee",
   "totalPaid": "Total paid",
@@ -1006,13 +1025,8 @@
       "date": { "type": "String" }
     }
   },
-  "creditsHowItWorks": "Auto-applies at checkout · Up to {percent}% of ride fare (max ₹{max}) per trip",
-  "@creditsHowItWorks": {
-    "placeholders": {
-      "percent": { "type": "String" },
-      "max": { "type": "String" }
-    }
-  },
+  "creditsNote": "Cashback & ride refunds appear here · Referral rewards are issued as Coupons",
+  "creditsViewCoupons": "View Coupons",
   "creditsFilterAll": "All",
   "creditsFilterEarned": "Earned",
   "creditsFilterUsed": "Used",
@@ -1023,6 +1037,6 @@
   "creditsKindEarned": "Credits added",
   "creditsKindUsed": "Credits used",
   "creditsEmptyTitle": "No credit activity yet",
-  "creditsEmptySub": "Earn Prila Credits from referrals, cashback, and ride offers.",
+  "creditsEmptySub": "Referral rewards are added to your Coupons. Cashback and refunds will show up here.",
   "creditsFilterEmpty": "Nothing in this view yet."
 }

@@ -28,6 +28,7 @@ import 'package:customer/features/rides/data/nearby_pilots_repository.dart';
 import 'package:customer/features/rides/domain/ride_view.dart';
 import 'package:customer/features/rides/domain/trip_format.dart';
 import 'package:customer/features/rides/presentation/ride_complete_view.dart';
+import 'package:customer/features/rides/presentation/pilot_wait_strip.dart';
 import 'package:customer/features/rides/presentation/ride_map.dart';
 import 'package:customer/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
@@ -100,7 +101,10 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
   static String _pilotPhone(Map<String, dynamic>? ride) {
     const callable = {'pilot_assigned', 'pilot_arriving', 'pilot_arrived'};
     if (!callable.contains(ride?['status'])) return '';
-    return (ride?['pilotPhone'] ?? '').toString().replaceAll(RegExp(r'[^0-9+]'), '');
+    return (ride?['pilotPhone'] ?? '').toString().replaceAll(
+      RegExp(r'[^0-9+]'),
+      '',
+    );
   }
 
   Future<void> _callPilot(String phone) async {
@@ -350,7 +354,12 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
     final fareText = inrExact(fare?['totalPaise'] as num?);
     final pilotPhone = _pilotPhone(ride);
     // SOS stays one slide away for the whole live trip (pilot assigned -> trip in progress).
-    final showSos = const {'pilot_assigned', 'pilot_arriving', 'pilot_arrived', 'in_progress'}.contains(status);
+    final showSos = const {
+      'pilot_assigned',
+      'pilot_arriving',
+      'pilot_arrived',
+      'in_progress',
+    }.contains(status);
 
     final shareButton = (!isSearching && !terminal)
         ? Column(
@@ -359,7 +368,10 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
               _FloatingCircleButton(
                 tooltip: l10n.helpTitle,
                 icon: LucideIcons.circleHelp,
-                onPressed: () => HelpRouter.open(context, HelpContext.activeRide(widget.rideId)),
+                onPressed: () => HelpRouter.open(
+                  context,
+                  HelpContext.activeRide(widget.rideId),
+                ),
               ),
               const SizedBox(height: 8),
               _FloatingCircleButton(
@@ -452,6 +464,9 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
                     serviceType: ride?['serviceType']?.toString(),
                     serviceName: _serviceName(l10n, ride?['serviceType']),
                     paymentMethod: ride?['paymentMethod']?.toString(),
+                    waitStrip: status == 'pilot_arrived'
+                        ? PilotWaitStrip(ride: ride)
+                        : null,
                     onCallPilot: pilotPhone.isEmpty
                         ? null
                         : () => _callPilot(pilotPhone),
@@ -773,7 +788,11 @@ class RidePanel extends StatelessWidget {
     this.serviceName,
     this.paymentMethod,
     this.adBanner,
+    this.waitStrip,
   });
+
+  /// Free-wait / waiting-charge strip (pilot arrived only), under the pilot card.
+  final Widget? waitStrip;
 
   /// Optional sponsored banner (ACTIVE_RIDE), shown under the pilot / OTP cards.
   final Widget? adBanner;
@@ -939,6 +958,7 @@ class RidePanel extends StatelessWidget {
             const SizedBox(height: PrilaSpace.md),
             PilotInfoCard(pilot: pilot!, shakti: shakti, onCall: onCallPilot),
           ],
+          if (waitStrip != null) waitStrip!,
           if (hasOtp) ...[
             const SizedBox(height: PrilaSpace.md),
             _OtpFlipCard(
@@ -1004,7 +1024,8 @@ class RidePanel extends StatelessWidget {
                                   alignment: Alignment.centerRight,
                                   child: PrilaAnimatedAmount(
                                     paise:
-                                        (fare!['totalPaise'] as num?)?.toInt() ??
+                                        (fare!['totalPaise'] as num?)
+                                            ?.toInt() ??
                                         0,
                                     format: inrExact,
                                     style: text.titleLarge?.copyWith(

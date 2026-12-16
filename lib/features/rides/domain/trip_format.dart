@@ -130,3 +130,48 @@ List<FareLine> fareLines(Object? fare) {
       if (v(key) > 0) FareLine(kind, v(key)),
   ];
 }
+
+/// Where the pilot-arrived wait stands. Derived purely from server timestamps so it survives rebuilds.
+class WaitStatus {
+  const WaitStatus({
+    required this.elapsedSeconds,
+    required this.freeSeconds,
+    required this.ratePaisePerMin,
+  });
+  final int elapsedSeconds;
+  final int freeSeconds;
+  final int ratePaisePerMin;
+
+  bool get charging => elapsedSeconds >= freeSeconds;
+
+  /// Seconds left of the free wait, or seconds spent past it once charging.
+  int get displaySeconds =>
+      charging ? elapsedSeconds - freeSeconds : freeSeconds - elapsedSeconds;
+}
+
+/// Null when the ride has no arrival time (never guess).
+WaitStatus? waitStatus(Map<String, dynamic>? ride, DateTime now) {
+  if (ride == null) return null;
+  final raw = ride['arrivedAt'];
+  final arrived =
+      (raw is String ? DateTime.tryParse(raw)?.toLocal() : null) ??
+      timelineAt(ride['timeline'], 'pilot_arrived');
+  if (arrived == null) return null;
+  int n(String k, int d) {
+    final v = ride[k];
+    return v is num && v >= 0 ? v.toInt() : d;
+  }
+
+  final elapsed = now.difference(arrived).inSeconds;
+  return WaitStatus(
+    elapsedSeconds: elapsed < 0 ? 0 : elapsed,
+    freeSeconds: n('freeWaitSeconds', 180),
+    ratePaisePerMin: n('waitingPerMinutePaise', 100),
+  );
+}
+
+/// 125 → "02:05".
+String mmss(int seconds) {
+  final s = seconds < 0 ? 0 : seconds;
+  return '${(s ~/ 60).toString().padLeft(2, '0')}:${(s % 60).toString().padLeft(2, '0')}';
+}

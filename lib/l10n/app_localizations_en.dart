@@ -605,6 +605,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get creditsHint => 'Auto-applies from referrals & cashback';
 
   @override
+  String get creditsHintNoBalance =>
+      'Rider referral rewards appear as ride coupons below';
+
+  @override
+  String couponsActiveBadge(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count active',
+      one: '1 active',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String couponReadyBanner(String title) {
+    return '$title ready to use';
+  }
+
+  @override
   String get paymentMethods => 'Payment methods';
 
   @override
@@ -858,6 +878,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get waitingFare => 'Waiting';
+
+  @override
+  String waitFreeCountdown(String time, String rate) {
+    return 'Pilot is waiting · Free wait ends in $time (₹$rate/min after)';
+  }
+
+  @override
+  String waitChargeActive(String time, String rate) {
+    return 'Waiting charge active · $time (₹$rate/min added to fare)';
+  }
 
   @override
   String get promoDiscount => 'Promo discount';
@@ -2229,9 +2259,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String creditsHowItWorks(String percent, String max) {
-    return 'Auto-applies at checkout · Up to $percent% of ride fare (max ₹$max) per trip';
-  }
+  String get creditsNote =>
+      'Cashback & ride refunds appear here · Referral rewards are issued as Coupons';
+
+  @override
+  String get creditsViewCoupons => 'View Coupons';
 
   @override
   String get creditsFilterAll => 'All';
@@ -2265,7 +2297,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get creditsEmptySub =>
-      'Earn Prila Credits from referrals, cashback, and ride offers.';
+      'Referral rewards are added to your Coupons. Cashback and refunds will show up here.';
 
   @override
   String get creditsFilterEmpty => 'Nothing in this view yet.';

@@ -9,6 +9,7 @@ import 'package:customer/features/rides/domain/trip_format.dart';
 import 'package:customer/core/layout/responsive.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/features/coupons/application/coupon_providers.dart';
+import 'package:customer/features/coupons/data/coupon_repository.dart';
 import 'package:customer/features/referrals/application/referral_apply_state.dart';
 import 'package:customer/features/wallet/application/wallet_prefs.dart';
 import 'package:customer/features/wallet/data/wallet_repository.dart';
@@ -32,7 +33,8 @@ class WalletTab extends ConsumerWidget {
     // Coupons master switch: off = no Coupons / Add coupon code rows at all.
     final couponsOn = ref.watch(couponsEnabledProvider);
     final canApplyReferral = ref.watch(walletReferralApplyProvider).canApply;
-    final offerCount = couponsOn ? (ref.watch(availableCouponsProvider).valueOrNull?.length ?? 0) : 0;
+    final offers = couponsOn ? (ref.watch(availableCouponsProvider).valueOrNull ?? const []) : const <CouponOffer>[];
+    final offerCount = offers.length;
 
     return SafeArea(
       bottom: false,
@@ -54,13 +56,21 @@ class WalletTab extends ConsumerWidget {
                 const SizedBox(height: PrilaSpace.lg),
                 _CreditsCard(
                   label: l10n.prilaCredits,
-                  hint: l10n.creditsHint,
+                  hint: summary.creditsPaise == 0 ? l10n.creditsHintNoBalance : l10n.creditsHint,
                   historyLabel: l10n.creditsHistoryLink,
                   creditsPaise: summary.creditsPaise,
                   loading: loadingBalance,
                   onTap: () => context.push('/credits'),
                 ).prilaEnter(context),
                 const SizedBox(height: PrilaSpace.xl),
+                if (offerCount > 0) ...[
+                  _CouponBanner(
+                    key: const ValueKey('wallet-coupon-banner'),
+                    text: l10n.couponReadyBanner(offers.first.title),
+                    onTap: () => context.push('/coupons'),
+                  ),
+                  const SizedBox(height: PrilaSpace.xl),
+                ],
                 _SectionTitle(l10n.paymentMethods),
                 _Group(
                   children: [
@@ -105,7 +115,7 @@ class WalletTab extends ConsumerWidget {
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (offerCount > 0) _CountPill(count: offerCount),
+                          if (offerCount > 0) _CountPill(label: l10n.couponsActiveBadge(offerCount)),
                           const SizedBox(width: 4),
                           const _Chevron(),
                         ],
@@ -472,8 +482,8 @@ class _Chevron extends StatelessWidget {
 }
 
 class _CountPill extends StatelessWidget {
-  const _CountPill({required this.count});
-  final int count;
+  const _CountPill({required this.label});
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -486,10 +496,50 @@ class _CountPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(PrilaRadius.pill),
       ),
       child: Text(
-        '$count',
+        label,
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.labelMedium
             ?.copyWith(fontWeight: FontWeight.w700, color: c.brandAccent),
+      ),
+    );
+  }
+}
+
+/// Flat 1dp-bordered highlight for the rider's top active coupon (e.g. an earned referral reward).
+class _CouponBanner extends StatelessWidget {
+  const _CouponBanner({super.key, required this.text, required this.onTap});
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.prilaColors;
+    return Semantics(
+      button: true,
+      label: text,
+      child: PrilaPressable(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: PrilaSpace.lg, vertical: PrilaSpace.md),
+          decoration: BoxDecoration(
+            color: c.brandAccentSoft,
+            borderRadius: BorderRadius.circular(PrilaRadius.card),
+            border: Border.all(color: c.brandAccent),
+          ),
+          child: Row(
+            children: [
+              Icon(LucideIcons.ticket, size: 20, color: c.brandAccent),
+              const SizedBox(width: PrilaSpace.md),
+              Expanded(
+                child: Text(
+                  text,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700, color: c.brandAccent),
+                ),
+              ),
+              const _Chevron(),
+            ],
+          ),
+        ),
       ),
     );
   }

@@ -1220,6 +1220,24 @@ abstract class AppLocalizations {
   /// **'Auto-applies from referrals & cashback'**
   String get creditsHint;
 
+  /// No description provided for @creditsHintNoBalance.
+  ///
+  /// In en, this message translates to:
+  /// **'Rider referral rewards appear as ride coupons below'**
+  String get creditsHintNoBalance;
+
+  /// No description provided for @couponsActiveBadge.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 active} other{{count} active}}'**
+  String couponsActiveBadge(int count);
+
+  /// No description provided for @couponReadyBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'{title} ready to use'**
+  String couponReadyBanner(String title);
+
   /// No description provided for @paymentMethods.
   ///
   /// In en, this message translates to:
@@ -1717,6 +1735,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Waiting'**
   String get waitingFare;
+
+  /// No description provided for @waitFreeCountdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Pilot is waiting · Free wait ends in {time} (₹{rate}/min after)'**
+  String waitFreeCountdown(String time, String rate);
+
+  /// No description provided for @waitChargeActive.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting charge active · {time} (₹{rate}/min added to fare)'**
+  String waitChargeActive(String time, String rate);
 
   /// No description provided for @promoDiscount.
   ///
@@ -4118,11 +4148,17 @@ abstract class AppLocalizations {
   /// **'{amount} expires on {date}'**
   String creditsExpiresOn(String amount, String date);
 
-  /// No description provided for @creditsHowItWorks.
+  /// No description provided for @creditsNote.
   ///
   /// In en, this message translates to:
-  /// **'Auto-applies at checkout · Up to {percent}% of ride fare (max ₹{max}) per trip'**
-  String creditsHowItWorks(String percent, String max);
+  /// **'Cashback & ride refunds appear here · Referral rewards are issued as Coupons'**
+  String get creditsNote;
+
+  /// No description provided for @creditsViewCoupons.
+  ///
+  /// In en, this message translates to:
+  /// **'View Coupons'**
+  String get creditsViewCoupons;
 
   /// No description provided for @creditsFilterAll.
   ///
@@ -4187,7 +4223,7 @@ abstract class AppLocalizations {
   /// No description provided for @creditsEmptySub.
   ///
   /// In en, this message translates to:
-  /// **'Earn Prila Credits from referrals, cashback, and ride offers.'**
+  /// **'Referral rewards are added to your Coupons. Cashback and refunds will show up here.'**
   String get creditsEmptySub;
 
   /// No description provided for @creditsFilterEmpty.

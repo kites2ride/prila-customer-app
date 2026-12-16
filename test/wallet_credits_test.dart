@@ -30,7 +30,7 @@ Widget _host(WalletSummary summary, {String start = '/wallet'}) {
       GoRoute(path: '/wallet', builder: (_, __) => const Scaffold(body: WalletTab())),
       GoRoute(path: '/credits', builder: (_, __) => const PrilaCreditsPage()),
       GoRoute(path: '/referrals', builder: (_, __) => const CustomerReferralPage()),
-      GoRoute(path: '/coupons', builder: (_, __) => const Scaffold()),
+      GoRoute(path: '/coupons', builder: (_, __) => const Scaffold(body: Text('coupons-stub', key: ValueKey('coupons-stub')))),
     ],
   );
   return ProviderScope(
@@ -119,20 +119,55 @@ void main() {
       expect(find.byType(PrilaCreditsPage), findsOneWidget);
     });
 
-    testWidgets('empty state has no images and Refer & Earn opens the referral page', (t) async {
+    testWidgets('empty state: no images, no 10% text, View Coupons and Refer & Earn navigate', (t) async {
       _tall(t);
       await t.pumpWidget(_host(WalletSummary.empty, start: '/credits'));
       await _settle(t);
       expect(find.text('No credit activity yet'), findsOneWidget);
-      expect(find.text('Earn Prila Credits from referrals, cashback, and ride offers.'), findsOneWidget);
+      expect(find.text('Referral rewards are added to your Coupons. Cashback and refunds will show up here.'), findsOneWidget);
+      expect(find.text('Cashback & ride refunds appear here · Referral rewards are issued as Coupons'), findsOneWidget);
       expect(find.byType(Image), findsNothing);
-      expect(find.textContaining('Auto-applies at checkout · Up to 10% of ride fare (max ₹30) per trip'), findsOneWidget);
+      expect(find.textContaining('%'), findsNothing);
+      expect(find.textContaining('Up to'), findsNothing);
       expect(find.byKey(const ValueKey('credits-expiry')), findsNothing);
-      expect(t.getSize(find.ancestor(of: find.text('Refer & Earn'), matching: find.byType(PrilaButton))).height, greaterThanOrEqualTo(48));
+      for (final label in ['View Coupons', 'Refer & Earn']) {
+        expect(t.getSize(find.ancestor(of: find.text(label), matching: find.byType(PrilaButton))).height, greaterThanOrEqualTo(48));
+      }
+
+      await t.tap(find.text('View Coupons'));
+      await _settle(t);
+      expect(find.byKey(const ValueKey('coupons-stub')), findsOneWidget);
+      t.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await _settle(t);
 
       await t.tap(find.text('Refer & Earn'));
       await _settle(t);
       expect(find.byType(CustomerReferralPage), findsOneWidget);
+    });
+
+    testWidgets('balance and note share one card; filters are one horizontal row of compact chips', (t) async {
+      _tall(t);
+      await t.pumpWidget(_host(WalletSummary.empty, start: '/credits'));
+      await _settle(t);
+      final label = t.getTopLeft(find.text('Available Prila Credits'));
+      final note = t.getTopLeft(find.byKey(const ValueKey('credits-note')));
+      final card = find.ancestor(of: find.byKey(const ValueKey('credits-note')), matching: find.byType(Container)).evaluate().map((e) => e.widget as Container);
+      expect(card.any((c) => c.decoration is BoxDecoration && (c.decoration as BoxDecoration).border != null), isTrue);
+      expect(note.dy, greaterThan(label.dy));
+
+      final all = t.getRect(find.text('All')), earned = t.getRect(find.text('Earned')), used = t.getRect(find.text('Used'));
+      expect(earned.left, greaterThan(all.right));
+      expect(used.left, greaterThan(earned.right));
+      expect((all.center.dy - used.center.dy).abs(), lessThan(1));
+      final chipH = t.getSize(find.ancestor(of: find.text('All'), matching: find.byType(Material)).first).height;
+      expect(chipH, 36);
+
+      final scheme = Theme.of(t.element(find.byType(PrilaCreditsPage))).colorScheme;
+      final selected = t.widget<Material>(find.ancestor(of: find.text('All'), matching: find.byType(Material)).first);
+      final other = t.widget<Material>(find.ancestor(of: find.text('Used'), matching: find.byType(Material)).first);
+      expect(selected.color, scheme.primary);
+      expect(other.color, isNot(scheme.primary));
+      expect(t.widget<Text>(find.text('All')).style?.color, scheme.onPrimary);
     });
 
     testWidgets('populated: earned/used rows, expiry note, and All / Earned / Used filters', (t) async {

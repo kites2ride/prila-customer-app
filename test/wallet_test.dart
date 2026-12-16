@@ -100,7 +100,34 @@ void main() {
     ));
     await tester.pump();
     expect(find.text('₹125.50'), findsOneWidget);
-    expect(find.text('2'), findsOneWidget); // promotions count pill
+    expect(find.text('2 active'), findsOneWidget); // active count badge
+    expect(find.byKey(const ValueKey('wallet-coupon-banner')), findsOneWidget);
+    expect(find.text('Welcome ready to use'), findsOneWidget);
+    expect(find.text('Rider referral rewards appear as ride coupons below'), findsNothing); // balance > 0
+  });
+
+  testWidgets('zero credits + referral coupon: helper note, 1 active badge and banner; no coupons: no banner', (tester) async {
+    tester.view.physicalSize = const Size(390, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(host(const WalletTab(), extra: [
+      couponsEnabledProvider.overrideWithValue(true),
+      availableCouponsProvider.overrideWith((ref) async => const [CouponOffer(code: 'REF30', title: 'Referral Reward - ₹30 Off')]),
+    ]));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Rider referral rewards appear as ride coupons below'), findsOneWidget);
+    expect(find.text('1 active'), findsOneWidget);
+    expect(find.text('Referral Reward - ₹30 Off ready to use'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(host(const WalletTab(), extra: [
+      couponsEnabledProvider.overrideWithValue(true),
+      availableCouponsProvider.overrideWith((ref) async => const <CouponOffer>[]),
+    ]));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('wallet-coupon-banner')), findsNothing);
   });
 
   testWidgets('tapping UPI makes it the default payment method (cash is the default)', (tester) async {

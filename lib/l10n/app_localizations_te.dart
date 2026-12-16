@@ -608,6 +608,26 @@ class AppLocalizationsTe extends AppLocalizations {
   String get creditsHint => 'రిఫరల్స్, క్యాష్‌బ్యాక్ ఆటోమేటిక్‌గా వర్తిస్తుంది';
 
   @override
+  String get creditsHintNoBalance =>
+      'రైడర్ రిఫరల్ రివార్డులు కింద రైడ్ కూపన్లుగా కనిపిస్తాయి';
+
+  @override
+  String couponsActiveBadge(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count యాక్టివ్',
+      one: '1 యాక్టివ్',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String couponReadyBanner(String title) {
+    return '$title వాడటానికి సిద్ధం';
+  }
+
+  @override
   String get paymentMethods => 'చెల్లింపు పద్ధతులు';
 
   @override
@@ -861,6 +881,16 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get waitingFare => 'వెయిటింగ్';
+
+  @override
+  String waitFreeCountdown(String time, String rate) {
+    return 'పైలట్ వేచి ఉన్నారు · ఉచిత వేచి ఉండే సమయం $timeలో ముగుస్తుంది (తర్వాత నిమిషానికి ₹$rate)';
+  }
+
+  @override
+  String waitChargeActive(String time, String rate) {
+    return 'వేచి ఉండే ఛార్జీ అమలులో ఉంది · $time (నిమిషానికి ₹$rate ఛార్జీకి జతవుతుంది)';
+  }
 
   @override
   String get promoDiscount => 'ప్రోమో తగ్గింపు';
@@ -2236,9 +2266,11 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
-  String creditsHowItWorks(String percent, String max) {
-    return 'చెక్అవుట్‌లో ఆటోమేటిక్‌గా వర్తిస్తుంది · ప్రతి ట్రిప్‌కు రైడ్ ఛార్జీలో $percent% వరకు (గరిష్టంగా ₹$max)';
-  }
+  String get creditsNote =>
+      'క్యాష్‌బ్యాక్ & రైడ్ రీఫండ్‌లు ఇక్కడ కనిపిస్తాయి · రిఫరల్ రివార్డ్‌లు కూపన్లుగా ఇవ్వబడతాయి';
+
+  @override
+  String get creditsViewCoupons => 'కూపన్లు చూడండి';
 
   @override
   String get creditsFilterAll => 'అన్నీ';
@@ -2272,7 +2304,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get creditsEmptySub =>
-      'రిఫరల్స్, క్యాష్‌బ్యాక్ మరియు రైడ్ ఆఫర్ల నుండి ప్రిలా క్రెడిట్స్ సంపాదించండి.';
+      'రిఫరల్ రివార్డ్‌లు మీ కూపన్లలో చేరతాయి. క్యాష్‌బ్యాక్ మరియు రీఫండ్‌లు ఇక్కడ కనిపిస్తాయి.';
 
   @override
   String get creditsFilterEmpty => 'ఈ వీక్షణలో ఇంకా ఏమీ లేదు.';

@@ -187,6 +187,9 @@
   "hintBusStand": "బస్ స్టాండ్...",
   "prilaCredits": "ప్రిలా క్రెడిట్స్",
   "creditsHint": "రిఫరల్స్, క్యాష్‌బ్యాక్ ఆటోమేటిక్‌గా వర్తిస్తుంది",
+  "creditsHintNoBalance": "రైడర్ రిఫరల్ రివార్డులు కింద రైడ్ కూపన్లుగా కనిపిస్తాయి",
+  "couponsActiveBadge": "{count, plural, =1{1 యాక్టివ్} other{{count} యాక్టివ్}}",
+  "couponReadyBanner": "{title} వాడటానికి సిద్ధం",
   "paymentMethods": "చెల్లింపు పద్ధతులు",
   "upiScanPay": "UPI స్కాన్ & పే",
   "upiScanPayHint": "ఏదైనా UPI యాప్‌తో పైలట్‌కు చెల్లించండి",
@@ -270,6 +273,20 @@
   "distanceFare": "దూరం",
   "timeFare": "సమయం",
   "waitingFare": "వెయిటింగ్",
+  "waitFreeCountdown": "పైలట్ వేచి ఉన్నారు · ఉచిత వేచి ఉండే సమయం {time}లో ముగుస్తుంది (తర్వాత నిమిషానికి ₹{rate})",
+  "@waitFreeCountdown": {
+    "placeholders": {
+      "time": {"type": "String"},
+      "rate": {"type": "String"}
+    }
+  },
+  "waitChargeActive": "వేచి ఉండే ఛార్జీ అమలులో ఉంది · {time} (నిమిషానికి ₹{rate} ఛార్జీకి జతవుతుంది)",
+  "@waitChargeActive": {
+    "placeholders": {
+      "time": {"type": "String"},
+      "rate": {"type": "String"}
+    }
+  },
   "promoDiscount": "ప్రోమో తగ్గింపు",
   "platformFee": "ప్లాట్‌ఫామ్ ఫీజు",
   "totalPaid": "చెల్లించిన మొత్తం",
@@ -715,7 +732,8 @@
   "shortcutPlaceGone": "ఆ స్థలం ఇకపై సేవ్ చేయబడలేదు. బదులుగా మీ గమ్యాన్ని శోధించండి.",
   "creditsAvailable": "అందుబాటులో ఉన్న ప్రిలా క్రెడిట్స్",
   "creditsExpiresOn": "{amount} {date}న గడువు ముగుస్తుంది",
-  "creditsHowItWorks": "చెక్అవుట్‌లో ఆటోమేటిక్‌గా వర్తిస్తుంది · ప్రతి ట్రిప్‌కు రైడ్ ఛార్జీలో {percent}% వరకు (గరిష్టంగా ₹{max})",
+  "creditsNote": "క్యాష్‌బ్యాక్ & రైడ్ రీఫండ్‌లు ఇక్కడ కనిపిస్తాయి · రిఫరల్ రివార్డ్‌లు కూపన్లుగా ఇవ్వబడతాయి",
+  "creditsViewCoupons": "కూపన్లు చూడండి",
   "creditsFilterAll": "అన్నీ",
   "creditsFilterEarned": "సంపాదించినవి",
   "creditsFilterUsed": "వాడినవి",
@@ -726,6 +744,6 @@
   "creditsKindEarned": "క్రెడిట్స్ జోడించబడ్డాయి",
   "creditsKindUsed": "క్రెడిట్స్ వాడబడ్డాయి",
   "creditsEmptyTitle": "ఇంకా క్రెడిట్ కార్యకలాపం లేదు",
-  "creditsEmptySub": "రిఫరల్స్, క్యాష్‌బ్యాక్ మరియు రైడ్ ఆఫర్ల నుండి ప్రిలా క్రెడిట్స్ సంపాదించండి.",
+  "creditsEmptySub": "రిఫరల్ రివార్డ్‌లు మీ కూపన్లలో చేరతాయి. క్యాష్‌బ్యాక్ మరియు రీఫండ్‌లు ఇక్కడ కనిపిస్తాయి.",
   "creditsFilterEmpty": "ఈ వీక్షణలో ఇంకా ఏమీ లేదు."
 }
