@@ -17,6 +17,8 @@ import 'package:customer/features/support/presentation/login_help_sheet.dart';
 import 'package:customer/features/support/presentation/my_conversations_page.dart';
 import 'package:customer/l10n/app_localizations.dart';
 
+import 'helpers/support_fakes.dart';
+
 class _FakeSupportRepo extends SupportRepository {
   _FakeSupportRepo() : super(Dio());
   final created = <Map<String, String?>>[];
@@ -27,13 +29,13 @@ class _FakeSupportRepo extends SupportRepository {
   }
 }
 
-const _cfg = SupportConfig(phone: '+910000000001', whatsApp: '+910000000002', hoursEn: '9 AM - 9 PM');
+const _cfg = SupportConfig(phone: '+910000000001', whatsApp: '910000000002', hoursEn: '9 AM - 9 PM');
 
 Widget _host(Widget child, {List<Override> overrides = const []}) => ProviderScope(
       key: UniqueKey(),
       overrides: [
         riderPhoneProvider.overrideWith((_) async => '9876543210'),
-        supportConfigProvider.overrideWith((_) async => _cfg),
+        supportConfigProvider.overrideWith(() => FixedSupportConfig(_cfg)),
         supportTicketsProvider.overrideWith((_) async => <SupportTicket>[]),
         ...overrides,
       ],
@@ -62,7 +64,7 @@ void main() {
     addTearDown(tester.view.reset);
     // No riderPhoneProvider / session overrides: the sheet must not need them.
     await tester.pumpWidget(ProviderScope(
-      overrides: [supportConfigProvider.overrideWith((_) async => _cfg)],
+      overrides: [supportConfigProvider.overrideWith(() => FixedSupportConfig(_cfg))],
       child: MaterialApp(
         theme: PrilaTheme.light(),
         supportedLocales: AppLocalizations.supportedLocales,

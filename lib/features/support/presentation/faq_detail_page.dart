@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:customer/core/layout/responsive.dart';
+import 'package:customer/core/support/external_launcher.dart';
 import 'package:customer/core/support/support_config_service.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/prila_button.dart';
@@ -33,8 +34,8 @@ class _FaqDetailPageState extends ConsumerState<FaqDetailPage> {
     final l10n = AppLocalizations.of(context);
     final c = context.prilaColors;
     final text = Theme.of(context).textTheme;
-    final cfg =
-        ref.watch(supportConfigProvider).valueOrNull ?? const SupportConfig();
+    final cfg = ref.watch(supportConfigProvider);
+    final launcher = ref.read(externalLauncherProvider);
 
     return Scaffold(
       backgroundColor: c.bgScreen,
@@ -150,35 +151,44 @@ class _FaqDetailPageState extends ConsumerState<FaqDetailPage> {
                       ),
                     ),
                     const SizedBox(height: PrilaSpace.sm),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: PrilaButton(
-                            label: l10n.helplineCall,
-                            icon: LucideIcons.phone,
-                            kind: PrilaButtonKind.secondary,
-                            onPressed: () => dialSupport(context, cfg),
-                          ),
-                        ),
-                        const SizedBox(width: PrilaSpace.sm),
-                        Expanded(
-                          child: PrilaButton(
-                            label: l10n.helplineWhatsApp,
-                            icon: LucideIcons.messageCircle,
-                            kind: PrilaButtonKind.secondary,
-                            onPressed: () => whatsAppSupport(
-                              context,
-                              cfg,
-                              message: widget.help.rideId == null
-                                  ? null
-                                  : l10n.helpWhatsAppRideMessage(
-                                      widget.help.rideId!,
-                                    ),
+                    if (cfg.hasPhone || cfg.hasWhatsApp)
+                      Row(
+                        children: [
+                          if (cfg.hasPhone)
+                            Expanded(
+                              child: PrilaButton(
+                                label: l10n.helplineCall,
+                                icon: LucideIcons.phone,
+                                kind: PrilaButtonKind.secondary,
+                                onPressed: () => dialSupport(
+                                  context,
+                                  cfg,
+                                  launcher: launcher,
+                                ),
+                              ),
                             ),
-                          ),
-                        ),
-                      ],
-                    ),
+                          if (cfg.hasPhone && cfg.hasWhatsApp)
+                            const SizedBox(width: PrilaSpace.sm),
+                          if (cfg.hasWhatsApp)
+                            Expanded(
+                              child: PrilaButton(
+                                label: l10n.helplineWhatsApp,
+                                icon: LucideIcons.messageCircle,
+                                kind: PrilaButtonKind.secondary,
+                                onPressed: () => whatsAppSupport(
+                                  context,
+                                  cfg,
+                                  launcher: launcher,
+                                  message: widget.help.rideId == null
+                                      ? null
+                                      : l10n.helpWhatsAppRideMessage(
+                                          widget.help.rideId!,
+                                        ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
                   ],
                 ),
               ),

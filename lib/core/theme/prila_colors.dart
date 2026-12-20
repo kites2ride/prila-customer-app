@@ -195,7 +195,7 @@ class PrilaColors extends ThemeExtension<PrilaColors> {
     ),
   ];
 
-  static const splashCanvas = Color(0xFF0B0B12);
+  static const splashCanvas = Color(0xFF000000);
 
   // Brand & action
   final Color brandDark;

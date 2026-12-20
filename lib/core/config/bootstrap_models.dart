@@ -136,7 +136,6 @@ class BootstrapConfig {
     ],
     cityName: null,
     acceptTimeoutSec: 15,
-    sosNumbers: ['112'],
   );
 
   factory BootstrapConfig.fromJson(Map<String, dynamic> json) {
@@ -193,7 +192,7 @@ class BootstrapConfig {
       privacyUrl: _httpsOrNull(support['privacyUrl']),
       sosNumbers: sosRaw is List
           ? sosRaw.map((e) => e.toString()).toList()
-          : const ['112'],
+          : const <String>[],
       promoEnabled: promo['enabled'] == true,
       promoTitle: promo['title'] as String?,
       promoBody:

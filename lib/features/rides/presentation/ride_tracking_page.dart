@@ -23,6 +23,7 @@ import 'package:customer/features/ads/domain/ad_banner.dart';
 import 'package:customer/core/widgets/service_icon.dart';
 import 'package:customer/features/rides/domain/fare_boost.dart';
 import 'package:customer/features/rides/application/ride_session.dart';
+import 'package:customer/features/safety/presentation/refresh_pin_button.dart';
 import 'package:customer/features/rides/data/ride_repository.dart';
 import 'package:customer/features/rides/data/nearby_pilots_repository.dart';
 import 'package:customer/features/rides/domain/ride_view.dart';
@@ -34,6 +35,7 @@ import 'package:customer/l10n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:customer/features/safety/share_trip.dart';
+import 'package:customer/features/safety/application/sos_session.dart';
 import 'package:customer/features/safety/sos_flow.dart';
 import 'package:customer/features/support/help_router.dart';
 import 'package:customer/features/rides/presentation/cancel_ride_sheets.dart';
@@ -45,6 +47,15 @@ class RideTrackingPage extends ConsumerStatefulWidget {
   @override
   ConsumerState<RideTrackingPage> createState() => _RideTrackingPageState();
 }
+
+const _terminalStatuses = {
+  'completed',
+  'paid',
+  'cancelled_by_rider',
+  'cancelled_by_pilot',
+  'cancelled_by_system',
+  'no_pilot_found',
+};
 
 class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
   var _busy = false;
@@ -317,6 +328,10 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
     ref.listen(rideSessionProvider, (prev, next) {
       final r = next.valueOrNull;
       _buzzOnMilestone(prev?.valueOrNull, r);
+      // Ride over: SOS mode (live location pings) ends with it.
+      if (r != null && _terminalStatuses.contains(r['status'])) {
+        ref.read(sosSessionProvider.notifier).stop(rideId: widget.rideId);
+      }
       if (r != null &&
           r['status'] == 'no_pilot_found' &&
           r['shakti'] == true &&
@@ -336,14 +351,7 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
         ref.watch(bootstrapProvider).valueOrNull?.differentRideOtpPerRide ??
         false;
     final fare = (ride?['fare'] as Map?)?.cast<String, dynamic>();
-    final terminal = const {
-      'completed',
-      'paid',
-      'cancelled_by_rider',
-      'cancelled_by_pilot',
-      'cancelled_by_system',
-      'no_pilot_found',
-    }.contains(status);
+    final terminal = _terminalStatuses.contains(status);
     final canCancel = !terminal && status != 'in_progress';
     final isSearching = status == 'searching' || status == 'requested';
     final reassigned = isReassignedSearch(ride);
@@ -444,6 +452,14 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
                         : null,
                     reassigned: reassigned,
                     otp: otp,
+                    onPinUpdated: (otp != null && !terminal && status != 'in_progress')
+                        ? (pin) {
+                            final session = ref.read(rideSessionProvider.notifier);
+                            final cur = ref.read(rideSessionProvider).valueOrNull;
+                            if (cur != null) session.applySnapshot({...cur, 'startOtp': pin});
+                            session.refreshActive();
+                          }
+                        : null,
                     otpLabel: perRideOtp
                         ? l10n.rideOtpLabel
                         : l10n.ridePinLabel,
@@ -486,10 +502,12 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
                           children: [
                             if (showSos)
                               SosButton(
-                                onPressed: () => confirmAndSendSos(
+                                onPressed: () => showSosSheet(
                                   context,
-                                  ref,
                                   rideId: widget.rideId,
+                                  pilotName: pilot?['name'] as String?,
+                                  vehicleNumber:
+                                      pilot?['vehicleNumber'] as String?,
                                 ),
                               ),
                             if (showSos && canCancel)
@@ -771,6 +789,7 @@ class RidePanel extends StatelessWidget {
     required this.isSearching,
     required this.reassigned,
     required this.otp,
+    this.onPinUpdated,
     this.otpLabel,
     this.otpCaption,
     required this.fare,
@@ -813,6 +832,9 @@ class RidePanel extends StatelessWidget {
   final Widget? boostBar;
   final bool reassigned;
   final String? otp;
+
+  /// Set only before the trip starts: shows "Refresh PIN" and receives the new PIN.
+  final ValueChanged<String>? onPinUpdated;
 
   /// "Ride PIN" / "Ride OTP" (admin mode). Null → the generic share-OTP sentence.
   final String? otpLabel;
@@ -967,6 +989,13 @@ class RidePanel extends StatelessWidget {
               otpLabel: otpLabel ?? l10n.shareOtp,
               otpCaption: otpCaption,
             ),
+            if (onPinUpdated != null) ...[
+              const SizedBox(height: PrilaSpace.sm),
+              Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: RefreshPinButton(onUpdated: onPinUpdated!),
+              ),
+            ],
           ],
           if (adBanner != null) adBanner!,
           const SizedBox(height: PrilaSpace.md),

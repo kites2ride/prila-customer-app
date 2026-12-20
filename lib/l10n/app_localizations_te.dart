@@ -98,6 +98,10 @@ class AppLocalizationsTe extends AppLocalizations {
   String get updateNow => 'ఇప్పుడు అప్‌డేట్ చేయండి';
 
   @override
+  String get updateStoreUnavailable =>
+      'స్టోర్‌ను తెరవడం సాధ్యం కాలేదు. దయచేసి మీ యాప్ స్టోర్ నుండి Prila ను అప్‌డేట్ చేయండి.';
+
+  @override
   String get later => 'తర్వాత';
 
   @override
@@ -310,9 +314,6 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get sos => 'SOS';
-
-  @override
-  String get sosSent => 'సహాయ హెచ్చరిక పంపబడింది';
 
   @override
   String get notHereYetTitle => 'మేము ఇంకా ఇక్కడ లేము';
@@ -1479,16 +1480,6 @@ class AppLocalizationsTe extends AppLocalizations {
   }
 
   @override
-  String get slideToSendSos => 'SOS పంపడానికి స్లైడ్ చేయండి';
-
-  @override
-  String get sosSheetTitle => 'అత్యవసర అలర్ట్ పంపాలా?';
-
-  @override
-  String get sosSheetBody =>
-      'మీ లైవ్ లొకేషన్‌తో Prila సపోర్ట్‌కు మరియు మీ అత్యవసర కాంటాక్ట్‌కు అలర్ట్ పంపుతాము.';
-
-  @override
   String get tapToFlip => 'తిప్పడానికి నొక్కండి';
 
   @override
@@ -1513,6 +1504,29 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get ridePinCaption => 'మీ వ్యక్తిగత రైడ్ PIN';
+
+  @override
+  String get ridePinRefresh => 'PIN రిఫ్రెష్ చేయండి';
+
+  @override
+  String get ridePinRefreshTitle => 'మీ రైడ్ PIN ను రిఫ్రెష్ చేయాలా?';
+
+  @override
+  String get ridePinRefreshBody =>
+      'పాత PIN వెంటనే పనిచేయదు. కొత్త PIN ను మీ పైలట్‌కు చెప్పండి.';
+
+  @override
+  String get ridePinUpdated => 'రైడ్ PIN అప్డేట్ అయింది';
+
+  @override
+  String get ridePinRefreshFailed =>
+      'రైడ్ PIN ను అప్డేట్ చేయలేకపోయాం. దయచేసి మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get settingsSafety => 'భద్రత';
+
+  @override
+  String get ridePinSettingsSub => 'పికప్ సమయంలో మీ పైలట్‌తో మాత్రమే పంచుకోండి';
 
   @override
   String get rideOtpLabel => 'రైడ్ OTP';
@@ -2137,7 +2151,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get faqSafety1A =>
-      'రైడ్ సమయంలో SOS బటన్ ఉపయోగించండి.\nఇది మీ ఫోన్ నుండి అత్యవసర సేవలకు కాల్ చేస్తుంది.\nమీరు ప్రమాదంలో ఉంటే వెంటనే 112కు కాల్ చేయండి.';
+      'రైడ్ సమయంలో SOS బటన్ ఉపయోగించండి.\nఇది మీ లైవ్ లొకేషన్‌తో Prila సేఫ్టీకి అలర్ట్ పంపి, అత్యవసర సేవలకు కాల్ చేయడానికి వీలు కల్పిస్తుంది.\nమీరు ప్రమాదంలో ఉంటే వెంటనే మీ స్థానిక అత్యవసర నంబర్‌కు కాల్ చేయండి.';
 
   @override
   String get faqSafety2Q => 'నా పైలట్‌ను ఎలా ధృవీకరించుకోవాలి?';
@@ -2308,4 +2322,82 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get creditsFilterEmpty => 'ఈ వీక్షణలో ఇంకా ఏమీ లేదు.';
+
+  @override
+  String get sosEmergencyTitle => 'అత్యవసర SOS';
+
+  @override
+  String get sosEmergencySubtitle =>
+      'మీ లైవ్ లొకేషన్‌తో Prila సేఫ్టీకి అలర్ట్ పంపుతాము.';
+
+  @override
+  String sosCountdown(int seconds) {
+    return '$secondsసె.లో SOS అలర్ట్ పంపబడుతుంది…';
+  }
+
+  @override
+  String get sosSendNow => 'ఇప్పుడే SOS అలర్ట్ పంపండి';
+
+  @override
+  String get sosSending => 'SOS అలర్ట్ పంపుతోంది…';
+
+  @override
+  String get sosSentLive =>
+      'SOS పంపబడింది · Prila సేఫ్టీతో లైవ్ లొకేషన్ షేర్ అవుతోంది';
+
+  @override
+  String sosCallEmergency(String number) {
+    return 'అత్యవసర కాల్ ($number)';
+  }
+
+  @override
+  String get sosCallSafety => 'Prila సేఫ్టీ సపోర్ట్‌కు కాల్ చేయండి';
+
+  @override
+  String get sosShareLocation => 'లైవ్ లొకేషన్ షేర్ చేయండి (వాట్సాప్ / SMS)';
+
+  @override
+  String get sosStopSharing => 'నేను సురక్షితంగా ఉన్నాను, షేరింగ్ ఆపండి';
+
+  @override
+  String get sosLocationOff =>
+      'లొకేషన్ ఆఫ్‌లో ఉంది, అందుకే మీరు ఎక్కడ ఉన్నారో షేర్ చేయలేము. GPS ఆన్ చేయండి లేదా కింద అత్యవసర కాల్ చేయండి.';
+
+  @override
+  String get sosLocationDenied =>
+      'మీరు ఎక్కడ ఉన్నారో షేర్ చేయడానికి లొకేషన్ అనుమతి అవసరం. అనుమతించండి లేదా కింద అత్యవసర కాల్ చేయండి.';
+
+  @override
+  String get sosLocationDeniedForever =>
+      'Prilaకు లొకేషన్ బ్లాక్ చేయబడింది. యాప్ సెట్టింగ్‌లలో ఆన్ చేయండి లేదా కింద అత్యవసర కాల్ చేయండి.';
+
+  @override
+  String get sosLocationUnavailable =>
+      'ఇంకా మీ లొకేషన్ దొరకలేదు. మళ్లీ ప్రయత్నించండి లేదా కింద అత్యవసర కాల్ చేయండి.';
+
+  @override
+  String get sosSendFailed =>
+      'SOS అలర్ట్ పంపలేకపోయాము. మళ్లీ ప్రయత్నించండి లేదా కింద అత్యవసర కాల్ చేయండి.';
+
+  @override
+  String sosShareMessage(String link) {
+    return 'అత్యవసరం: నా Prila రైడ్‌లో నాకు సహాయం కావాలి. లైవ్ లొకేషన్: $link';
+  }
+
+  @override
+  String sosSharePilot(String pilot) {
+    return 'పైలట్: $pilot';
+  }
+
+  @override
+  String get sosShareCopied =>
+      'వాట్సాప్ లేదా SMS తెరవలేకపోయాము. బదులుగా సందేశం కాపీ చేయబడింది.';
+
+  @override
+  String sosShareWithContact(String name) {
+    return '$nameతో లైవ్ లొకేషన్ షేర్ చేయండి';
+  }
+
+  @override
+  String get sosContactDefaultName => 'మీ అత్యవసర కాంటాక్ట్';
 }

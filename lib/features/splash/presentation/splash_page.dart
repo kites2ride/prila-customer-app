@@ -3,8 +3,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
+import 'package:customer/core/support/support_config_service.dart';
 import 'package:customer/core/theme/prila_colors.dart';
-import 'package:customer/core/widgets/prila_brand.dart';
+import 'package:customer/core/widgets/prila_logo.dart';
 import 'package:customer/core/widgets/rive_hero.dart';
 import 'package:customer/features/analytics/data/analytics_repository.dart';
 import 'package:customer/core/storage/secure_store.dart';
@@ -26,6 +27,8 @@ class _SplashPageState extends ConsumerState<SplashPage> {
   }
 
   Future<void> _boot() async {
+    // Admin support / emergency numbers: cache first, refreshed in the background, so the pre-login Help is ready.
+    ref.read(supportConfigProvider);
     await ref.read(bootstrapProvider.notifier).refresh();
     ref.read(analyticsRepositoryProvider).track(name: 'app_open');
     await Future<void>.delayed(const Duration(milliseconds: 600));
@@ -60,10 +63,10 @@ class _SplashPageState extends ConsumerState<SplashPage> {
               const SizedBox(
                 width: 120,
                 height: 120,
-                child: RiveHero(asset: 'assets/rive/splash.riv', fallback: PrilaMark(size: 120)),
+                child: RiveHero(asset: 'assets/rive/splash.riv', fallback: PrilaLogo.mark(size: 120)),
               ),
               const SizedBox(height: 28),
-              const PrilaLockup(width: 240),
+              const PrilaLogo.full(width: 240, onDark: true),
             ],
           ),
         ),

@@ -19,6 +19,12 @@ class ShortcutTarget {
   final ShortcutKind kind;
   final PlacePoint? place;
 
+  /// Deep-link text is untrusted: strip control characters, trim and cap the length.
+  static String sanitizeLabel(String raw, {int maxLength = 80}) {
+    final clean = raw.replaceAll(RegExp(r'[\u0000-\u001F\u007F-\u009F]'), ' ').trim();
+    return clean.length <= maxLength ? clean : clean.substring(0, maxLength).trimRight();
+  }
+
   /// `prila://book`, `prila://book?type=home|work`, `prila://book?type=place&lat=..&lng=..&name=..`,
   /// `prila://rides`. Anything else is not ours (null).
   static ShortcutTarget? fromUri(Uri uri) {
@@ -35,10 +41,13 @@ class ShortcutTarget {
         final lat = double.tryParse(q['lat'] ?? '');
         final lng = double.tryParse(q['lng'] ?? '');
         if (lat == null || lng == null) return book;
+        if (!lat.isFinite || !lng.isFinite || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+          return book;
+        }
         return ShortcutTarget.place(
           PlacePoint(
-            name: q['name'] ?? '',
-            address: q['address'] ?? '',
+            name: sanitizeLabel(q['name'] ?? ''),
+            address: sanitizeLabel(q['address'] ?? '', maxLength: 160),
             lat: lat,
             lng: lng,
           ),

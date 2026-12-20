@@ -8,7 +8,7 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/errors/app_failure.dart';
-import 'package:customer/core/widgets/prila_brand.dart';
+import 'package:customer/core/widgets/prila_logo.dart';
 import 'package:customer/core/widgets/tilt_illustration.dart';
 import 'package:customer/features/auth/data/auth_repository.dart';
 import 'package:customer/features/support/help_router.dart';
@@ -135,7 +135,7 @@ class _PhoneLoginPageState extends ConsumerState<PhoneLoginPage> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const PrilaWordmark(height: 32),
+                          const PrilaLogo.full(width: 150),
                           const Spacer(),
                           OutlinePill(
                             label: l10n.helpTitle,

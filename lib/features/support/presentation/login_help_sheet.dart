@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:customer/core/support/external_launcher.dart';
 import 'package:customer/core/support/support_config_service.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/prila_button.dart';
@@ -17,16 +18,28 @@ Future<void> showLoginHelpSheet(BuildContext context) =>
 
 /// Pre-login help: OTP troubleshooting, support hours, Call / WhatsApp. Makes no authenticated calls
 /// (the support config endpoint is public), so it works before the rider has a session.
-class LoginHelpSheet extends ConsumerWidget {
+class LoginHelpSheet extends ConsumerStatefulWidget {
   const LoginHelpSheet({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LoginHelpSheet> createState() => _LoginHelpSheetState();
+}
+
+class _LoginHelpSheetState extends ConsumerState<LoginHelpSheet> {
+  @override
+  void initState() {
+    super.initState();
+    // Cached numbers show immediately; this refreshes them in the background (never awaited by the UI).
+    Future.microtask(() => ref.read(supportConfigProvider.notifier).refresh());
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final c = context.prilaColors;
     final text = Theme.of(context).textTheme;
-    final cfg =
-        ref.watch(supportConfigProvider).valueOrNull ?? const SupportConfig();
+    final cfg = ref.watch(supportConfigProvider);
+    final launcher = ref.read(externalLauncherProvider);
     final hours =
         Localizations.localeOf(context).languageCode == 'te' &&
             cfg.hoursTe.isNotEmpty
@@ -124,23 +137,69 @@ class LoginHelpSheet extends ConsumerWidget {
               ),
             ),
           ],
-          const SizedBox(height: PrilaSpace.lg),
-          PrilaButton(
-            label: l10n.callSupport,
-            icon: LucideIcons.phone,
-            onPressed: cfg.hasPhone ? () => dialSupport(context, cfg) : null,
-          ),
-          const SizedBox(height: PrilaSpace.sm),
-          PrilaButton(
-            label: l10n.whatsAppSupport,
-            icon: LucideIcons.messageCircle,
-            kind: PrilaButtonKind.secondary,
-            onPressed: cfg.hasWhatsApp || cfg.hasPhone
-                ? () => whatsAppSupport(context, cfg)
-                : null,
-          ),
+          if (cfg.hasPhone || cfg.hasWhatsApp)
+            const SizedBox(height: PrilaSpace.lg),
+          if (cfg.hasPhone)
+            _ContactAction(
+              label: l10n.callSupport,
+              number: cfg.phoneDisplay,
+              icon: LucideIcons.phone,
+              onPressed: () => dialSupport(context, cfg, launcher: launcher),
+            ),
+          if (cfg.hasPhone && cfg.hasWhatsApp)
+            const SizedBox(height: PrilaSpace.md),
+          if (cfg.hasWhatsApp)
+            _ContactAction(
+              label: l10n.whatsAppSupport,
+              number: cfg.whatsAppDisplay,
+              icon: LucideIcons.messageCircle,
+              secondary: true,
+              onPressed: () =>
+                  whatsAppSupport(context, cfg, launcher: launcher),
+            ),
         ],
       ),
+    );
+  }
+}
+
+/// A support button with the Admin-configured number shown cleanly underneath.
+class _ContactAction extends StatelessWidget {
+  const _ContactAction({
+    required this.label,
+    required this.number,
+    required this.icon,
+    required this.onPressed,
+    this.secondary = false,
+  });
+  final String label;
+  final String number;
+  final IconData icon;
+  final VoidCallback onPressed;
+  final bool secondary;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.prilaColors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PrilaButton(
+          label: label,
+          icon: icon,
+          kind: secondary ? PrilaButtonKind.secondary : PrilaButtonKind.primary,
+          onPressed: onPressed,
+        ),
+        const SizedBox(height: PrilaSpace.xs),
+        Text(
+          number,
+          textAlign: TextAlign.center,
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+            color: c.textMuted,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 }

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:customer/core/theme/prila_theme.dart';
-import 'package:customer/core/widgets/prila_brand.dart';
+import 'package:customer/core/widgets/prila_logo.dart';
 
 /// Home header: logo + bell on the first row, then a compact live-location block:
 /// muted "Pickup from" label above a tappable single-line address with a map pin and chevron.
@@ -40,7 +40,7 @@ class PrilaAppHeader extends StatelessWidget {
       children: [
         Row(
           children: [
-            const PrilaWordmark(height: 28),
+            const PrilaLogo.compact(height: 28),
             const Spacer(),
             if (onBell != null) _RoundAction(icon: LucideIcons.bell, onTap: onBell!, badge: bellBadge),
             ?trailing,

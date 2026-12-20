@@ -63,4 +63,11 @@ void main() {
     final heavy = offenders(RegExp(r'\belevation:\s*([3-9]|\d{2,})'));
     expect(heavy, isEmpty);
   });
+
+  test('no hardcoded support / emergency phone numbers in app code (Admin-managed only)', () {
+    // Quoted 10-13 digit numbers (optional +) and literal tel: / wa.me numbers. 112 lives only as the
+    // offline-first-run fallback constant and is 3 digits, so it is not matched.
+    final bad = offenders(RegExp(r'''['"]\+?\d{10,13}['"]|tel:\+?\d|wa\.me/\d'''));
+    expect(bad, isEmpty);
+  });
 }

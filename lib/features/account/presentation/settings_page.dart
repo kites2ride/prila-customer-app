@@ -10,6 +10,7 @@ import 'package:customer/features/account/presentation/about_prila_page.dart';
 import 'package:customer/features/auth/data/auth_repository.dart';
 import 'package:customer/features/coupons/application/seen_coupons.dart';
 import 'package:customer/features/places/data/places_repository.dart';
+import 'package:customer/features/safety/presentation/refresh_pin_button.dart';
 import 'package:customer/features/support/data/support_repository.dart';
 import 'package:customer/features/support/help_router.dart';
 import 'package:customer/features/support/presentation/support_widgets.dart';
@@ -128,6 +129,9 @@ class SettingsPage extends ConsumerWidget {
                       ),
                     ],
                   ),
+                  const SizedBox(height: PrilaSpace.xl),
+                  SectionLabel(l10n.settingsSafety),
+                  const RidePinSettingsCard(),
                   const SizedBox(height: PrilaSpace.xl),
                   SectionLabel(l10n.settingsOthers),
                   FlatCard(

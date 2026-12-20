@@ -254,6 +254,12 @@ abstract class AppLocalizations {
   /// **'Update now'**
   String get updateNow;
 
+  /// No description provided for @updateStoreUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the store. Please update Prila from your app store.'**
+  String get updateStoreUnavailable;
+
   /// No description provided for @later.
   ///
   /// In en, this message translates to:
@@ -667,12 +673,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'SOS'**
   String get sos;
-
-  /// No description provided for @sosSent.
-  ///
-  /// In en, this message translates to:
-  /// **'Help alert sent'**
-  String get sosSent;
 
   /// Title when pickup/drop is outside the service area. The explanation text comes from the server.
   ///
@@ -2810,24 +2810,6 @@ abstract class AppLocalizations {
   /// **'Slide to book {service}'**
   String slideToBook(String service);
 
-  /// No description provided for @slideToSendSos.
-  ///
-  /// In en, this message translates to:
-  /// **'Slide to send SOS'**
-  String get slideToSendSos;
-
-  /// No description provided for @sosSheetTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Send an emergency alert?'**
-  String get sosSheetTitle;
-
-  /// No description provided for @sosSheetBody.
-  ///
-  /// In en, this message translates to:
-  /// **'We alert Prila support and your emergency contact with your live location.'**
-  String get sosSheetBody;
-
   /// No description provided for @tapToFlip.
   ///
   /// In en, this message translates to:
@@ -2875,6 +2857,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your personal ride PIN'**
   String get ridePinCaption;
+
+  /// No description provided for @ridePinRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh PIN'**
+  String get ridePinRefresh;
+
+  /// No description provided for @ridePinRefreshTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh your Ride PIN?'**
+  String get ridePinRefreshTitle;
+
+  /// No description provided for @ridePinRefreshBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Your old PIN stops working right away. Tell your new PIN to your pilot.'**
+  String get ridePinRefreshBody;
+
+  /// No description provided for @ridePinUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Ride PIN updated'**
+  String get ridePinUpdated;
+
+  /// No description provided for @ridePinRefreshFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update your Ride PIN. Please try again.'**
+  String get ridePinRefreshFailed;
+
+  /// No description provided for @settingsSafety.
+  ///
+  /// In en, this message translates to:
+  /// **'Safety'**
+  String get settingsSafety;
+
+  /// No description provided for @ridePinSettingsSub.
+  ///
+  /// In en, this message translates to:
+  /// **'Share it only with your pilot at pickup'**
+  String get ridePinSettingsSub;
 
   /// No description provided for @rideOtpLabel.
   ///
@@ -3923,7 +3947,7 @@ abstract class AppLocalizations {
   /// No description provided for @faqSafety1A.
   ///
   /// In en, this message translates to:
-  /// **'Use the SOS button during your ride.\nIt calls emergency services from your phone.\nIf you are in danger, call 112 immediately.'**
+  /// **'Use the SOS button during your ride.\nIt alerts Prila Safety with your live location and lets you call emergency services.\nIf you are in danger, call your local emergency number immediately.'**
   String get faqSafety1A;
 
   /// No description provided for @faqSafety2Q.
@@ -4231,6 +4255,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nothing in this view yet.'**
   String get creditsFilterEmpty;
+
+  /// No description provided for @sosEmergencyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Emergency SOS'**
+  String get sosEmergencyTitle;
+
+  /// No description provided for @sosEmergencySubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'We alert Prila Safety with your live location.'**
+  String get sosEmergencySubtitle;
+
+  /// No description provided for @sosCountdown.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending SOS alert in {seconds}s…'**
+  String sosCountdown(int seconds);
+
+  /// No description provided for @sosSendNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Send SOS Alert Now'**
+  String get sosSendNow;
+
+  /// No description provided for @sosSending.
+  ///
+  /// In en, this message translates to:
+  /// **'Sending SOS alert…'**
+  String get sosSending;
+
+  /// No description provided for @sosSentLive.
+  ///
+  /// In en, this message translates to:
+  /// **'SOS sent · Sharing live location with Prila Safety'**
+  String get sosSentLive;
+
+  /// No description provided for @sosCallEmergency.
+  ///
+  /// In en, this message translates to:
+  /// **'Call Emergency ({number})'**
+  String sosCallEmergency(String number);
+
+  /// No description provided for @sosCallSafety.
+  ///
+  /// In en, this message translates to:
+  /// **'Call Prila Safety Support'**
+  String get sosCallSafety;
+
+  /// No description provided for @sosShareLocation.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Live Location (WhatsApp / SMS)'**
+  String get sosShareLocation;
+
+  /// No description provided for @sosStopSharing.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m safe, stop sharing'**
+  String get sosStopSharing;
+
+  /// No description provided for @sosLocationOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Location is off, so we can\'t share where you are. Turn on GPS, or call emergency below.'**
+  String get sosLocationOff;
+
+  /// No description provided for @sosLocationDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Location permission is needed to share where you are. Allow it, or call emergency below.'**
+  String get sosLocationDenied;
+
+  /// No description provided for @sosLocationDeniedForever.
+  ///
+  /// In en, this message translates to:
+  /// **'Location is blocked for Prila. Enable it in app settings, or call emergency below.'**
+  String get sosLocationDeniedForever;
+
+  /// No description provided for @sosLocationUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t get your location yet. Try again, or call emergency below.'**
+  String get sosLocationUnavailable;
+
+  /// No description provided for @sosSendFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t send the SOS alert. Try again, or call emergency below.'**
+  String get sosSendFailed;
+
+  /// No description provided for @sosShareMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'EMERGENCY: I need help on my Prila ride. Live location: {link}'**
+  String sosShareMessage(String link);
+
+  /// No description provided for @sosSharePilot.
+  ///
+  /// In en, this message translates to:
+  /// **'Pilot: {pilot}'**
+  String sosSharePilot(String pilot);
+
+  /// No description provided for @sosShareCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t open WhatsApp or SMS. The message was copied instead.'**
+  String get sosShareCopied;
+
+  /// No description provided for @sosShareWithContact.
+  ///
+  /// In en, this message translates to:
+  /// **'Share live location with {name}'**
+  String sosShareWithContact(String name);
+
+  /// No description provided for @sosContactDefaultName.
+  ///
+  /// In en, this message translates to:
+  /// **'your emergency contact'**
+  String get sosContactDefaultName;
 }
 
 class _AppLocalizationsDelegate

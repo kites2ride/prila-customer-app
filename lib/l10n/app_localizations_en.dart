@@ -96,6 +96,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get updateNow => 'Update now';
 
   @override
+  String get updateStoreUnavailable =>
+      'Could not open the store. Please update Prila from your app store.';
+
+  @override
   String get later => 'Later';
 
   @override
@@ -307,9 +311,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sos => 'SOS';
-
-  @override
-  String get sosSent => 'Help alert sent';
 
   @override
   String get notHereYetTitle => 'We\'re not here yet';
@@ -1470,16 +1471,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get slideToSendSos => 'Slide to send SOS';
-
-  @override
-  String get sosSheetTitle => 'Send an emergency alert?';
-
-  @override
-  String get sosSheetBody =>
-      'We alert Prila support and your emergency contact with your live location.';
-
-  @override
   String get tapToFlip => 'Tap to flip';
 
   @override
@@ -1504,6 +1495,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get ridePinCaption => 'Your personal ride PIN';
+
+  @override
+  String get ridePinRefresh => 'Refresh PIN';
+
+  @override
+  String get ridePinRefreshTitle => 'Refresh your Ride PIN?';
+
+  @override
+  String get ridePinRefreshBody =>
+      'Your old PIN stops working right away. Tell your new PIN to your pilot.';
+
+  @override
+  String get ridePinUpdated => 'Ride PIN updated';
+
+  @override
+  String get ridePinRefreshFailed =>
+      'Couldn\'t update your Ride PIN. Please try again.';
+
+  @override
+  String get settingsSafety => 'Safety';
+
+  @override
+  String get ridePinSettingsSub => 'Share it only with your pilot at pickup';
 
   @override
   String get rideOtpLabel => 'Ride OTP';
@@ -2130,7 +2144,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get faqSafety1A =>
-      'Use the SOS button during your ride.\nIt calls emergency services from your phone.\nIf you are in danger, call 112 immediately.';
+      'Use the SOS button during your ride.\nIt alerts Prila Safety with your live location and lets you call emergency services.\nIf you are in danger, call your local emergency number immediately.';
 
   @override
   String get faqSafety2Q => 'How can I verify my pilot?';
@@ -2301,4 +2315,82 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get creditsFilterEmpty => 'Nothing in this view yet.';
+
+  @override
+  String get sosEmergencyTitle => 'Emergency SOS';
+
+  @override
+  String get sosEmergencySubtitle =>
+      'We alert Prila Safety with your live location.';
+
+  @override
+  String sosCountdown(int seconds) {
+    return 'Sending SOS alert in ${seconds}s…';
+  }
+
+  @override
+  String get sosSendNow => 'Send SOS Alert Now';
+
+  @override
+  String get sosSending => 'Sending SOS alert…';
+
+  @override
+  String get sosSentLive =>
+      'SOS sent · Sharing live location with Prila Safety';
+
+  @override
+  String sosCallEmergency(String number) {
+    return 'Call Emergency ($number)';
+  }
+
+  @override
+  String get sosCallSafety => 'Call Prila Safety Support';
+
+  @override
+  String get sosShareLocation => 'Share Live Location (WhatsApp / SMS)';
+
+  @override
+  String get sosStopSharing => 'I\'m safe, stop sharing';
+
+  @override
+  String get sosLocationOff =>
+      'Location is off, so we can\'t share where you are. Turn on GPS, or call emergency below.';
+
+  @override
+  String get sosLocationDenied =>
+      'Location permission is needed to share where you are. Allow it, or call emergency below.';
+
+  @override
+  String get sosLocationDeniedForever =>
+      'Location is blocked for Prila. Enable it in app settings, or call emergency below.';
+
+  @override
+  String get sosLocationUnavailable =>
+      'Couldn\'t get your location yet. Try again, or call emergency below.';
+
+  @override
+  String get sosSendFailed =>
+      'Couldn\'t send the SOS alert. Try again, or call emergency below.';
+
+  @override
+  String sosShareMessage(String link) {
+    return 'EMERGENCY: I need help on my Prila ride. Live location: $link';
+  }
+
+  @override
+  String sosSharePilot(String pilot) {
+    return 'Pilot: $pilot';
+  }
+
+  @override
+  String get sosShareCopied =>
+      'Couldn\'t open WhatsApp or SMS. The message was copied instead.';
+
+  @override
+  String sosShareWithContact(String name) {
+    return 'Share live location with $name';
+  }
+
+  @override
+  String get sosContactDefaultName => 'your emergency contact';
 }

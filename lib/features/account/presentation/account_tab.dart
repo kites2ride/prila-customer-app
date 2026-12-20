@@ -57,7 +57,7 @@ class AccountTab extends ConsumerWidget {
     final phone = ref.watch(riderPhoneProvider).valueOrNull;
     final profile = ref.watch(riderProfileProvider);
 
-    Future<void> confirmSos() => confirmAndSendSos(context, ref);
+    Future<void> confirmSos() => showSosSheet(context);
 
     final tileSections = sections.where((s) => s.layout == AccountLayout.tiles).toList();
     final otherSections = sections.where((s) => s.layout != AccountLayout.tiles).toList();

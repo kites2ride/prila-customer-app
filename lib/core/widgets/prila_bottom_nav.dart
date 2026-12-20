@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:customer/core/theme/prila_theme.dart';
-import 'package:customer/core/widgets/prila_brand.dart';
+import 'package:customer/core/widgets/prila_logo.dart';
 
 /// Outlined (inactive) / filled (active) icon pair per tab: Home, Rides, Wallet, Account.
 const _tabIcons = <({IconData outlined, IconData filled})>[
@@ -171,7 +171,7 @@ class PrilaNavRail extends StatelessWidget {
           groupAlignment: -0.6,
           leading: const Padding(
             padding: EdgeInsets.symmetric(vertical: PrilaSpace.lg),
-            child: PrilaMark(size: 40),
+            child: PrilaLogo.mark(size: 40),
           ),
           destinations: [
             for (var i = 0; i < labels.length; i++)
