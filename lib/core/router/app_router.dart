@@ -33,6 +33,7 @@ import 'package:customer/features/wallet/presentation/prila_credits_page.dart';
 import 'package:customer/features/rides/presentation/trip_details_page.dart';
 import 'package:customer/features/rides/presentation/ride_tracking_page.dart';
 import 'package:customer/features/splash/presentation/splash_page.dart';
+import 'package:customer/core/widgets/prila_morph_page.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier(0);
@@ -44,11 +45,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     refreshListenable: refresh,
     routes: [
       GoRoute(path: '/splash', builder: (_, __) => const SplashPage()),
-      GoRoute(path: '/permissions', builder: (_, __) => const PermissionsPage()),
+      GoRoute(path: '/permissions', pageBuilder: (_, state) => prilaMorphPage(state: state, child: const PermissionsPage())),
       GoRoute(
         path: '/login',
         // `extra.phone` hands the number back from "Change number" when the OTP page has no back stack.
-        builder: (_, state) => PhoneLoginPage(initialPhone: (state.extra as Map<String, dynamic>?)?['phone'] as String?),
+        pageBuilder: (_, state) => prilaMorphPage(
+          state: state,
+          child: PhoneLoginPage(initialPhone: (state.extra as Map<String, dynamic>?)?['phone'] as String?),
+        ),
       ),
       GoRoute(
         path: '/otp',
@@ -60,8 +64,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           );
         },
       ),
-      GoRoute(path: '/profile-setup', builder: (_, __) => const ProfileSetupPage()),
-      GoRoute(path: '/home', builder: (_, __) => const HomeShell()),
+      // Same soft fade-up as Home, so the step after a verified OTP never hard-slides in.
+      GoRoute(path: '/profile-setup', pageBuilder: (_, state) => prilaMorphPage(state: state, child: const ProfileSetupPage())),
+      GoRoute(path: '/home', pageBuilder: (_, state) => prilaMorphPage(state: state, child: const HomeShell(), quick: true)),
       GoRoute(path: '/notifications', builder: (_, __) => const NotificationsPage()),
       GoRoute(path: '/coupons', builder: (_, state) => const CouponsPage()),
       GoRoute(path: '/credits', builder: (_, __) => const PrilaCreditsPage()),

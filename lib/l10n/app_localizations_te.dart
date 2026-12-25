@@ -63,7 +63,14 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get otpSendFailed =>
-      'OTP పంపడం సాధ్యపడలేదు. దయచేసి మళ్లీ ప్రయత్నించండి.';
+      'OTP పంపడం సాధ్యపడలేదు. దయచేసి కొద్దిసేపట్లో మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get otpCooldown =>
+      'మరో OTP అడిగే ముందు దయచేసి కొన్ని సెకన్లు వేచి ఉండండి.';
+
+  @override
+  String get otpExpired => 'ఈ OTP గడువు ముగిసింది. దయచేసి కొత్తది అడగండి.';
 
   @override
   String get otpInvalid => 'ఆ OTP సరిపోలేదు. దయచేసి చూసి మళ్లీ ప్రయత్నించండి.';
@@ -1652,6 +1659,10 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get couponErrGeneric => 'ఆ కూపన్ పని చేయలేదు. మరొకటి ప్రయత్నించండి.';
+
+  @override
+  String get paymentMethodUnavailable =>
+      'ఆ చెల్లింపు విధానం ప్రస్తుతం అందుబాటులో లేదు. దయచేసి నగదు ఎంచుకోండి.';
 
   @override
   String get close => 'మూసివేయి';

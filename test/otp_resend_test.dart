@@ -67,6 +67,7 @@ Future<_FakeAuth> _pump(
   // true: OTP is pushed on top of the login screen (the real flow); false: it is the only screen.
   bool pushedFromLogin = false,
   double textScale = 1,
+  String? debugCode,
 }) async {
   final auth = _FakeAuth();
   final router = GoRouter(
@@ -76,7 +77,7 @@ Future<_FakeAuth> _pump(
         path: '/login',
         builder: (_, state) => _LoginStub(phone: (state.extra as Map<String, dynamic>?)?['phone'] as String?),
       ),
-      GoRoute(path: '/otp', builder: (_, _) => const OtpPage(phone: '9876543210')),
+      GoRoute(path: '/otp', builder: (_, _) => OtpPage(phone: '9876543210', debugCode: debugCode)),
       GoRoute(path: '/home', builder: (_, _) => const Scaffold(body: Text('HOME'))),
       GoRoute(path: '/profile-setup', builder: (_, _) => const Scaffold(body: Text('SETUP'))),
     ],
@@ -129,12 +130,20 @@ void main() {
   setUp(() => AppEnv.debugOtpOverride = false);
   tearDown(() => AppEnv.debugOtpOverride = null);
 
-  testWidgets('demo/debug builds prefill a 4-digit code and do not auto-verify it', (tester) async {
+  testWidgets('debug builds prefill only a code the server returned and do not auto-verify it', (tester) async {
+    AppEnv.debugOtpOverride = true;
+    final auth = await _pump(tester, debugCode: '4821');
+    expect(_input, findsOneWidget);
+    expect([for (var i = 0; i < 4; i++) _cellText(tester, i)].join(), '4821');
+    expect(auth.verified, isEmpty);
+    await _drain(tester);
+  });
+
+  testWidgets('debug builds never invent a code when the server sends none', (tester) async {
     AppEnv.debugOtpOverride = true;
     final auth = await _pump(tester);
-    expect(_input, findsOneWidget);
     for (var i = 0; i < 4; i++) {
-      expect(_cellText(tester, i), hasLength(1));
+      expect(_cellText(tester, i), isEmpty);
     }
     expect(auth.verified, isEmpty);
     await _drain(tester);
@@ -247,7 +256,7 @@ void main() {
       await tester.tap(find.text('Resend code'));
       await tester.pump();
       await tester.pump();
-      expect(find.text("Couldn't send the OTP. Please try again."), findsOneWidget);
+      expect(find.text("Couldn't send the OTP. Please try again in a moment."), findsOneWidget);
       expect(find.text('Resend code'), findsOneWidget);
     });
 
@@ -296,6 +305,22 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(auth.verified, ['1234']);
+      await tester.pump(const Duration(milliseconds: 400)); // success hand-off (green cells, keyboard down)
+      await tester.pump();
+      expect(find.text('HOME'), findsOneWidget);
+    });
+
+    testWidgets('a verified code locks the boxes and drops the keyboard before Home opens', (tester) async {
+      await _pump(tester);
+      await tester.enterText(_input, '1234');
+      await tester.pump();
+      await tester.pump();
+      // Success state: still on the OTP screen, input locked, keyboard dismissed, no flash back to "Verify".
+      expect(find.text('HOME'), findsNothing);
+      expect(tester.widget<TextField>(_input).readOnly, isTrue);
+      expect(FocusManager.instance.primaryFocus?.context?.widget is EditableText, isFalse);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
       expect(find.text('HOME'), findsOneWidget);
     });
 
@@ -305,6 +330,8 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(auth.verified, ['4821']);
+      await tester.pump(const Duration(milliseconds: 400)); // success hand-off (green cells, keyboard down)
+      await tester.pump();
       expect(find.text('HOME'), findsOneWidget);
     });
 
@@ -326,6 +353,8 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(auth.verified, ['1111', '2222']);
+      await tester.pump(const Duration(milliseconds: 400)); // success hand-off (green cells, keyboard down)
+      await tester.pump();
       expect(find.text('HOME'), findsOneWidget);
     });
   });
@@ -341,6 +370,7 @@ void main() {
       }
       await tester.pump();
       expect(auth.verified, ['1234']);
+      await tester.pump(const Duration(milliseconds: 400)); // let the success hand-off finish
     });
 
     testWidgets('no selection handles or caret: interactive selection and cursor are off, digits only', (

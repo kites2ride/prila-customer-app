@@ -191,8 +191,20 @@ abstract class AppLocalizations {
   /// No description provided for @otpSendFailed.
   ///
   /// In en, this message translates to:
-  /// **'Couldn\'t send the OTP. Please try again.'**
+  /// **'Couldn\'t send the OTP. Please try again in a moment.'**
   String get otpSendFailed;
+
+  /// No description provided for @otpCooldown.
+  ///
+  /// In en, this message translates to:
+  /// **'Please wait a few seconds before requesting another OTP.'**
+  String get otpCooldown;
+
+  /// No description provided for @otpExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'This OTP has expired. Please request a new one.'**
+  String get otpExpired;
 
   /// No description provided for @otpInvalid.
   ///
@@ -3115,6 +3127,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That coupon didn\'t work. Try another one.'**
   String get couponErrGeneric;
+
+  /// No description provided for @paymentMethodUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'That payment method isn\'t available right now. Please pick cash.'**
+  String get paymentMethodUnavailable;
 
   /// No description provided for @close.
   ///

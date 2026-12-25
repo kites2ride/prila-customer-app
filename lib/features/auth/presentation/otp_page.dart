@@ -1,24 +1,34 @@
 import 'dart:async';
-import 'dart:math' show Random;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:customer/features/profile/data/account_profile.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:customer/core/config/app_env.dart';
 import 'package:customer/core/errors/app_failure.dart';
+import 'package:customer/core/errors/error_text.dart';
 import 'package:customer/core/widgets/otp_boxes.dart';
 import 'package:customer/core/layout/responsive.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/prila_button.dart';
 import 'package:customer/features/auth/data/auth_repository.dart';
+import 'package:customer/features/auth/presentation/auth_shell.dart';
 import 'package:customer/l10n/app_localizations.dart';
 
 class OtpPage extends ConsumerStatefulWidget {
-  const OtpPage({super.key, required this.phone, this.debugCode});
+  const OtpPage({super.key, required this.phone, this.debugCode, this.embedded = false, this.onChangeNumber, this.busy});
 
   final String phone;
   final String? debugCode;
+
+  /// Rendered inside the sign-in shell (`PhoneLoginPage`) instead of as its own route: no Scaffold /
+  /// app bar, "Change" calls [onChangeNumber] to flip back to the phone step in place.
+  final bool embedded;
+  final VoidCallback? onChangeNumber;
+
+  /// Embedded only: true while a code is being verified, so the host can lock its Back button.
+  final ValueNotifier<bool>? busy;
 
   /// `+91 98765 43210` for a bare 10-digit number; anything else is shown as given.
   static String formatPhone(String p) {
@@ -49,20 +59,23 @@ class _OtpPageState extends ConsumerState<OtpPage> {
   String? _error;
   // Red outline on the cells after a wrong code; cleared the moment the rider edits a digit.
   var _codeError = false;
+  // Code accepted: green cells + button stays busy until the next screen takes over (no flash back to "Verify").
+  var _verified = false;
 
   @override
   void initState() {
     super.initState();
     _startCountdown();
-    // Debug builds or a DEMO_OTP demo build only (SMS provider not set up yet, see AppEnv.demoOtp).
+    // Only a DEMO_OTP=true build (see AppEnv.demoOtp); every other build waits for the SMS code.
     // Never auto-fill an OTP a server sends in a normal release build.
     if (AppEnv.showDebugOtp) {
-      // TEMP (no SMS provider yet): show the server's code when it sent one; otherwise fill random
-      // digits so the boxes are never empty in a demo. A random code is only for looks: the server
-      // checks the real one, so login succeeds only when `debugCode` came from the server.
-      // TODO(sms): remove with AppEnv.demoOtp once the SMS provider is live.
-      _otpCode = widget.debugCode ?? _randomDemoCode();
-      _otpLength = _otpCode.length;
+      // Pre-fill only a code the server really returned (non-prod dev backend). Never fake digits:
+      // with SMS_PROVIDER=msg91 the server sends no code, so the rider types the SMS code.
+      final code = widget.debugCode;
+      if (code != null && code.isNotEmpty) {
+        _otpCode = code;
+        _otpLength = code.length;
+      }
     }
   }
 
@@ -109,13 +122,13 @@ class _OtpPageState extends ConsumerState<OtpPage> {
       if (e is RateLimitFailure) {
         // 429: honour the server's cooldown (Retry-After) instead of letting the rider hammer Resend.
         final wait = (e.retryAfter?.inSeconds ?? _resendWait).clamp(1, 3600);
-        setState(() => _error = l10n.otpRateLimited);
+        setState(() => _error = otpErrorText(l10n, e) ?? l10n.otpRateLimited);
         _startCountdown(wait);
       } else {
         setState(
           () => _error = e is NetworkFailure
               ? l10n.noInternet
-              : l10n.otpSendFailed,
+              : otpErrorText(l10n, e) ?? l10n.otpSendFailed,
         );
       }
     } finally {
@@ -128,6 +141,10 @@ class _OtpPageState extends ConsumerState<OtpPage> {
   /// Also used by the app-bar arrow and the system back gesture: the keyboard is dismissed first so it
   /// doesn't hang over the previous screen during the transition.
   Future<void> _changeNumber() async {
+    if (widget.embedded) {
+      widget.onChangeNumber?.call();
+      return;
+    }
     final hadFocus = FocusManager.instance.primaryFocus != null;
     FocusManager.instance.primaryFocus?.unfocus();
     if (hadFocus) await Future<void>.delayed(const Duration(milliseconds: 120));
@@ -143,35 +160,29 @@ class _OtpPageState extends ConsumerState<OtpPage> {
   static String _mmss(int seconds) =>
       '${(seconds ~/ 60).toString().padLeft(2, '0')}:${(seconds % 60).toString().padLeft(2, '0')}';
 
-  String _randomDemoCode() {
-    final r = Random();
-    return List.generate(_otpDigits, (_) => r.nextInt(10)).join();
-  }
-
   Future<void> _verify() async {
     // Double taps (button + keyboard "done" / auto-submit) must never start two verifications.
-    if (_loading || !mounted) return;
+    if (_loading || _verified || !mounted) return;
     // Incomplete code: the Verify button is disabled for this too.
     if (_otpCode.length != _otpLength) return;
     setState(() {
       _loading = true;
       _error = null;
     });
+    widget.busy?.value = true;
+    final bool isNewUser;
     try {
-      final isNewUser = await ref
-          .read(authRepositoryProvider)
-          .verifyOtp(widget.phone, _otpCode.trim());
-      ref.invalidate(authSessionProvider);
-      ref.invalidate(accountProfileProvider);
-      if (!mounted) return;
-      context.go(isNewUser ? '/profile-setup' : '/home');
+      isNewUser = await ref.read(authRepositoryProvider).verifyOtp(widget.phone, _otpCode.trim());
     } catch (e) {
+      widget.busy?.value = false;
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
       setState(() {
+        _loading = false;
         _error = switch (e) {
-          RateLimitFailure() => l10n.otpRateLimited,
           NetworkFailure() => l10n.noInternet,
+          AppFailure() when otpErrorText(l10n, e) != null => otpErrorText(l10n, e)!,
+          RateLimitFailure() => l10n.otpRateLimited,
           AppFailure(:final message) => message,
           _ => l10n.otpInvalid,
         };
@@ -180,10 +191,105 @@ class _OtpPageState extends ConsumerState<OtpPage> {
         _codeError = true;
         _boxesGeneration++;
       });
-    } finally {
-      if (mounted) setState(() => _loading = false);
+      return;
     }
+    if (!mounted) return;
+    await _handOff(isNewUser ? '/profile-setup' : '/home');
   }
+
+  /// Success: confirm (haptic + green cells), drop the keyboard so the next screen does not open
+  /// mid-resize, then navigate exactly once. The session providers are refreshed after the route
+  /// change: refreshing them first re-ran the router redirect from /login and raced this `go`.
+  Future<void> _handOff(String target) async {
+    HapticFeedback.lightImpact();
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _verified = true);
+    if (!MediaQuery.disableAnimationsOf(context)) {
+      await Future<void>.delayed(const Duration(milliseconds: 380));
+    }
+    if (!mounted) return;
+    final router = GoRouter.of(context);
+    router.go(target);
+    ref.invalidate(authSessionProvider);
+    ref.invalidate(accountProfileProvider);
+  }
+
+  List<Widget> _content(ThemeData base, AppLocalizations l10n, Color muted) => [
+        Text(
+          l10n.otpTitle,
+          style: base.textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 4,
+          children: [
+            Text(
+              OtpPage.formatPhone(widget.phone),
+              key: const ValueKey('otp-phone'),
+              style: base.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+            TextButton(
+              onPressed: _loading ? null : _changeNumber,
+              child: Text(l10n.otpChangeNumber),
+            ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        OtpBoxes(
+          key: ValueKey(_boxesGeneration),
+          // Fixed per code (set on mount / resend), never derived from the typed text.
+          length: _otpLength,
+          initialCode: _otpCode, // pre-filled only in demo / debug builds (empty otherwise)
+          hasError: _codeError,
+          success: _verified,
+          successColor: context.prilaColors.pickupGreen,
+          onChanged: (code) => setState(() {
+            _otpCode = code;
+            if (_codeError || _error != null) {
+              _codeError = false;
+              _error = null;
+            }
+          }),
+          onCompleted: (_) => _verify(),
+        ),
+        if (_error != null) ...[
+          const SizedBox(height: 12),
+          Text(
+            _error!,
+            style: TextStyle(color: base.colorScheme.error),
+            key: const ValueKey('otp-error'),
+          ),
+        ],
+        const SizedBox(height: 12),
+        if (_secondsLeft > 0)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 14),
+            child: Text(
+              l10n.otpResendIn(_mmss(_secondsLeft)),
+              style: base.textTheme.bodyMedium?.copyWith(
+                color: muted,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            ),
+          )
+        else
+          TextButton(
+            onPressed: _resending || _loading ? null : _resend,
+            child: _resending
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(l10n.otpResend),
+          ),
+      ];
 
   @override
   Widget build(BuildContext context) {
@@ -191,22 +297,35 @@ class _OtpPageState extends ConsumerState<OtpPage> {
     final base = Theme.of(context);
     final primary = base.colorScheme.primary;
     final muted = context.prilaColors.textMuted;
+    final cta = PrilaButton(
+      label: l10n.verifyOtp,
+      minHeight: 52,
+      onPressed: _otpCode.length == _otpLength ? _verify : null,
+      loading: _loading,
+    );
     // Pin every accent on this screen to colorScheme.primary (no stray Material purple / brand accent).
-    return Theme(
-      data: base.copyWith(
-        textSelectionTheme: TextSelectionThemeData(
-          cursorColor: primary,
-          selectionHandleColor: primary,
-          selectionColor: primary.withValues(alpha: 0.2),
-        ),
-        textButtonTheme: TextButtonThemeData(
-          style: TextButton.styleFrom(
-            foregroundColor: primary,
-            minimumSize: const Size(48, 48),
-            textStyle: base.textTheme.labelLarge?.copyWith(fontSize: 14),
-          ),
+    final themed = base.copyWith(
+      textSelectionTheme: TextSelectionThemeData(
+        cursorColor: primary,
+        selectionHandleColor: primary,
+        selectionColor: primary.withValues(alpha: 0.2),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: primary,
+          minimumSize: const Size(48, 48),
+          textStyle: base.textTheme.labelLarge?.copyWith(fontSize: 14),
         ),
       ),
+    );
+    if (widget.embedded) {
+      return Theme(
+        data: themed,
+        child: AuthStepLayout(children: _content(base, l10n, muted), cta: cta),
+      );
+    }
+    return Theme(
+      data: themed,
       child: PopScope(
         canPop: false, // intercept so the keyboard is dismissed before the pop
         onPopInvokedWithResult: (didPop, _) {
@@ -217,86 +336,8 @@ class _OtpPageState extends ConsumerState<OtpPage> {
             leading: BackButton(onPressed: _loading ? null : _changeNumber),
           ),
           body: PrilaFormLayout(
-            bottom: PrilaButton(
-              label: l10n.verifyOtp,
-              minHeight: 52,
-              onPressed: _otpCode.length == _otpLength ? _verify : null,
-              loading: _loading,
-            ),
-            children: [
-              Text(
-                l10n.otpTitle,
-                style: base.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 4,
-                children: [
-                  Text(
-                    OtpPage.formatPhone(widget.phone),
-                    key: const ValueKey('otp-phone'),
-                    style: base.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: _loading ? null : _changeNumber,
-                    child: Text(l10n.otpChangeNumber),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-              OtpBoxes(
-                key: ValueKey(_boxesGeneration),
-                // Fixed per code (set on mount / resend), never derived from the typed text.
-                length: _otpLength,
-                initialCode: _otpCode, // pre-filled only in demo / debug builds (empty otherwise)
-                hasError: _codeError,
-                onChanged: (code) => setState(() {
-                  _otpCode = code;
-                  if (_codeError || _error != null) {
-                    _codeError = false;
-                    _error = null;
-                  }
-                }),
-                onCompleted: (_) => _verify(),
-              ),
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Text(
-                  _error!,
-                  style: TextStyle(color: base.colorScheme.error),
-                  key: const ValueKey('otp-error'),
-                ),
-              ],
-              const SizedBox(height: 12),
-              if (_secondsLeft > 0)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  child: Text(
-                    l10n.otpResendIn(_mmss(_secondsLeft)),
-                    style: base.textTheme.bodyMedium?.copyWith(
-                      color: muted,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                )
-              else
-                TextButton(
-                  onPressed: _resending || _loading ? null : _resend,
-                  child: _resending
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : Text(l10n.otpResend),
-                ),
-            ],
+            bottom: cta,
+            children: _content(base, l10n, muted),
           ),
         ),
       ),

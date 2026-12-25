@@ -13,6 +13,8 @@ class OtpBoxes extends StatefulWidget {
     this.initialCode = '',
     this.autofocus = true,
     this.hasError = false,
+    this.success = false,
+    this.successColor,
   });
 
   final int length;
@@ -27,6 +29,10 @@ class OtpBoxes extends StatefulWidget {
 
   /// Error outline (1.5dp, colorScheme.error) on every cell. The parent clears it when [onChanged] fires.
   final bool hasError;
+
+  /// Code accepted: cells turn [successColor] (green) and stop taking input while the app moves on.
+  final bool success;
+  final Color? successColor;
 
   static const cellWidth = 56.0;
   static const cellHeight = 60.0;
@@ -70,7 +76,8 @@ class _OtpBoxesState extends State<OtpBoxes> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final text = _controller.text;
-    final activeIndex = _focus.hasFocus
+    final ok = widget.successColor;
+    final activeIndex = !widget.success && _focus.hasFocus
         ? (text.length < widget.length ? text.length : widget.length - 1)
         : -1;
     final digitStyle = theme.textTheme.titleLarge!.copyWith(
@@ -92,6 +99,7 @@ class _OtpBoxesState extends State<OtpBoxes> {
                 focusNode: _focus,
                 autofocus: widget.autofocus,
                 enableInteractiveSelection: false,
+                readOnly: widget.success,
                 showCursor: false,
                 keyboardType: TextInputType.number,
                 maxLength: widget.length,
@@ -108,7 +116,7 @@ class _OtpBoxesState extends State<OtpBoxes> {
           ),
           GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: () => _focus.requestFocus(),
+            onTap: widget.success ? null : () => _focus.requestFocus(),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -120,17 +128,15 @@ class _OtpBoxesState extends State<OtpBoxes> {
                     height: OtpBoxes.cellHeight,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: theme.cardColor,
+                      color: widget.success && ok != null ? ok.withValues(alpha: 0.08) : theme.cardColor,
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: widget.hasError
-                            ? scheme.error
-                            : (i == activeIndex
-                                  ? scheme.primary
-                                  : theme.dividerColor),
-                        width: widget.hasError
-                            ? 1.5
-                            : (i == activeIndex ? 2 : 1),
+                        color: widget.success && ok != null
+                            ? ok
+                            : widget.hasError
+                                ? scheme.error
+                                : (i == activeIndex ? scheme.primary : theme.dividerColor),
+                        width: widget.success || widget.hasError ? 1.5 : (i == activeIndex ? 2 : 1),
                       ),
                     ),
                     child: Text(

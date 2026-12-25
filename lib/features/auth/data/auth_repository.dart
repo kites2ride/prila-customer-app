@@ -23,8 +23,8 @@ class AuthRepository {
         '/auth/otp/request',
         data: {'phone': phone, 'app': 'customer'},
       );
-      // Only surfaced in debug builds or a DEMO_OTP demo build (SMS provider not set up yet, see
-      // AppEnv.demoOtp); normal release builds ignore it even if the server sends one.
+      // Only surfaced in a DEMO_OTP=true build (see AppEnv.demoOtp); every other build ignores it
+      // even if the server sends one.
       return AppEnv.showDebugOtp ? (res.data?['debugCode'] as String?) : null;
     } catch (e) {
       throw mapDioError(e);
@@ -57,6 +57,22 @@ class AuthRepository {
 
   /// Removes this phone's push token first (needs the session), then clears it.
   Future<void> logout() async {
+    // Revoke the refresh token server-side first (needs it, so before the wipe). Short timeout,
+    // errors swallowed: sign-out always completes locally.
+    try {
+      final refresh = await _store.read(SecureStore.refreshTokenKey);
+      if (refresh != null && refresh.isNotEmpty) {
+        await _dio
+            .post<Map<String, dynamic>>(
+              '/auth/logout',
+              data: {'refreshToken': refresh},
+              options: Options(sendTimeout: const Duration(seconds: 4), receiveTimeout: const Duration(seconds: 4)),
+            )
+            .timeout(const Duration(seconds: 5));
+      }
+    } catch (_) {
+      // offline / expired / server down: never blocks sign-out
+    }
     try {
       final token = await FirebaseMessaging.instance.getToken();
       if (token != null && token.isNotEmpty) {

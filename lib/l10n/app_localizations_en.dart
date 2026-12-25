@@ -62,7 +62,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Too many OTP requests. Please wait and try again.';
 
   @override
-  String get otpSendFailed => 'Couldn\'t send the OTP. Please try again.';
+  String get otpSendFailed =>
+      'Couldn\'t send the OTP. Please try again in a moment.';
+
+  @override
+  String get otpCooldown =>
+      'Please wait a few seconds before requesting another OTP.';
+
+  @override
+  String get otpExpired => 'This OTP has expired. Please request a new one.';
 
   @override
   String get otpInvalid => 'That OTP didn\'t work. Please check and try again.';
@@ -1645,6 +1653,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get couponErrGeneric => 'That coupon didn\'t work. Try another one.';
+
+  @override
+  String get paymentMethodUnavailable =>
+      'That payment method isn\'t available right now. Please pick cash.';
 
   @override
   String get close => 'Close';

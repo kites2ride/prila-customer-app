@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kDebugMode, kReleaseMode, visibleForTesting;
+import 'package:flutter/foundation.dart' show kReleaseMode, visibleForTesting;
 
 class AppEnv {
   const AppEnv._();
@@ -18,21 +18,13 @@ class AppEnv {
     defaultValue: 'customer',
   );
 
-  /// TEMPORARY: auto-fill the OTP boxes in ALL builds, prod included (default ON).
-  ///
-  /// The SMS (DLT) provider is NOT bought / configured yet, so no real OTP can be sent. Until it is,
-  /// the app pre-fills the code the server returns (`debugCode`, which the backend only sends while
-  /// its `ALLOW_OTP_DEBUG=true`) so the team can log in and show the app to the business. If the
-  /// server sends no code, random digits are shown so the boxes are never empty (they will not log in).
-  ///
-  /// TODO(sms): when the SMS provider is live, flip the default to false (or delete this flag and
-  /// every `showDebugOtp` use) AND turn the backend's `ALLOW_OTP_DEBUG` off.
-  /// SECURITY: while this and the backend flag are on, anyone can log in without owning the phone.
-  /// Real-rider launch must not happen in this state. Opt out with `--dart-define=DEMO_OTP=false`.
-  static const demoOtp = bool.fromEnvironment('DEMO_OTP', defaultValue: true);
+  /// Opt-in demo auto-fill of the OTP boxes. OFF in every build, debug included: riders type the code
+  /// from the SMS (MSG91). Only `--dart-define=DEMO_OTP=true` pre-fills the `debugCode` a non-production
+  /// backend returns (it sends one only with ALLOW_OTP_DEBUG / DEMO_OTP_AUTOFILL). Never for store builds.
+  static const demoOtp = bool.fromEnvironment('DEMO_OTP', defaultValue: false);
 
-  /// Show / auto-fill the server's `debugCode`: everywhere unless built with DEMO_OTP=false.
-  static bool get showDebugOtp => debugOtpOverride ?? (kDebugMode || demoOtp);
+  /// Show / auto-fill the server's `debugCode`: only when built with DEMO_OTP=true.
+  static bool get showDebugOtp => debugOtpOverride ?? demoOtp;
 
   /// Tests only: `flutter test` always runs in debug mode, so this lets a test exercise the real-SMS
   /// path (empty boxes) as well as the demo prefill.

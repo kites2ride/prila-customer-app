@@ -784,6 +784,10 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
             .showSnackBar(SnackBar(content: Text(couponErrorMessage(l10n, e))));
         _couponCtx = null;
         _syncCoupon();
+      } else if (e is AppFailure && e.code == 'PAYMENT_METHOD_UNAVAILABLE') {
+        // e.g. UPI switched off: nothing was booked, tell the rider to pick cash.
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(l10n.paymentMethodUnavailable)));
       } else if (e is AppFailure &&
           (e.code == 'QUOTE_EXPIRED' || e.code == 'QUOTE_USED')) {
         await _estimate(); // fares may have changed — show the fresh ones, rider taps again
