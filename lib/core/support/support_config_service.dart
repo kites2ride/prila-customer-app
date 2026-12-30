@@ -21,6 +21,7 @@ class SupportConfig {
     this.emergencyNumber = kFallbackEmergencyNumber,
     this.hoursEn = '',
     this.hoursTe = '',
+    this.email = '',
   });
 
   factory SupportConfig.fromJson(Map<String, dynamic> json) {
@@ -33,6 +34,7 @@ class SupportConfig {
       emergencyNumber: emergency.isEmpty ? kFallbackEmergencyNumber : emergency,
       hoursEn: s('supportHoursEn'),
       hoursTe: s('supportHoursTe'),
+      email: first('supportEmail', 'customerSupportEmail'),
     );
   }
 
@@ -42,6 +44,7 @@ class SupportConfig {
     'emergencyNumber': emergencyNumber,
     'supportHoursEn': hoursEn,
     'supportHoursTe': hoursTe,
+    'supportEmail': email,
   };
 
   final String phone;
@@ -50,10 +53,14 @@ class SupportConfig {
   final String hoursEn;
   final String hoursTe;
 
+  /// Customer support email (account-restore requests). Admin-managed; empty until the first fetch.
+  final String email;
+
   static final _valid = RegExp(r'^\+?[0-9 ()\-]{3,20}$');
   bool get hasPhone => _valid.hasMatch(phone);
   bool get hasWhatsApp => _valid.hasMatch(whatsApp);
   bool get hasEmergency => emergencyNumber.trim().isNotEmpty;
+  bool get hasEmail => RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email);
 
   /// Digits only (`91XXXXXXXXXX`) for `https://wa.me/{digits}`.
   String get whatsAppDigits => whatsApp.replaceAll(RegExp(r'[^0-9]'), '');

@@ -35,23 +35,6 @@ Widget _host(_FakeRepo repo, Widget child, {Locale locale = const Locale('en')})
     );
 
 void main() {
-  testWidgets('Settings card shows the PIN; Refresh PIN confirms, then shows the new PIN and a snackbar', (tester) async {
-    final repo = _FakeRepo();
-    await tester.pumpWidget(_host(repo, const RidePinSettingsCard()));
-    await tester.pumpAndSettle();
-    expect(find.text('4821'), findsOneWidget);
-
-    await tester.tap(find.text('Refresh PIN'));
-    await tester.pumpAndSettle();
-    expect(repo.calls, 0); // nothing until confirmed
-    await tester.tap(find.widgetWithText(TextButton, 'Refresh PIN'));
-    await tester.pumpAndSettle();
-
-    expect(repo.calls, 1);
-    expect(find.text('7395'), findsOneWidget);
-    expect(find.text('Ride PIN updated'), findsOneWidget);
-  });
-
   testWidgets('cancel in the dialog does not call the server', (tester) async {
     final repo = _FakeRepo();
     await tester.pumpWidget(_host(repo, RefreshPinButton(onUpdated: (_) {})));

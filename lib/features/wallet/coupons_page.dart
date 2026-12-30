@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:customer/core/ui/app_transitions.dart';
 import 'package:customer/core/layout/responsive.dart';
 import 'package:customer/core/motion/prila_tactile.dart';
 import 'package:customer/core/theme/prila_theme.dart';
@@ -26,10 +27,23 @@ void bookWithCoupon(BuildContext context, WidgetRef ref, String code) {
   context.push('/book');
 }
 
+/// Set (then consumed by [CouponsPage]) when the rider tapped **Add coupon code**: the page opens with
+/// the code field focused and the keyboard up, unlike **Coupons** which opens the browse list.
+final couponCodeEntryRequestProvider = StateProvider<bool>((ref) => false);
+
+/// "Add coupon code": opens Coupons straight into code entry (field focused, keyboard up).
+void openCouponCodeEntry(BuildContext context, WidgetRef ref) {
+  ref.read(couponCodeEntryRequestProvider.notifier).state = true;
+  context.push('/coupons');
+}
+
 /// Full-screen "Coupons": an `Add coupon code` bar, then one flat row per offer the server lists for this
 /// rider (`GET /coupons/available`) with `Book now` and `Details`. Everything shown is a server field.
 class CouponsPage extends ConsumerStatefulWidget {
-  const CouponsPage({super.key});
+  const CouponsPage({super.key, this.autofocusCode = false});
+
+  /// Focus the code field on open (also requested via [couponCodeEntryRequestProvider]).
+  final bool autofocusCode;
 
   @override
   ConsumerState<CouponsPage> createState() => _CouponsPageState();
@@ -37,12 +51,28 @@ class CouponsPage extends ConsumerStatefulWidget {
 
 class _CouponsPageState extends ConsumerState<CouponsPage> {
   final _ctrl = TextEditingController();
+  final _focus = FocusNode();
   String? _error;
   String? _savedCode;
+  late final bool _autofocus;
+
+  @override
+  void initState() {
+    super.initState();
+    final requested = ref.read(couponCodeEntryRequestProvider);
+    _autofocus = widget.autofocusCode || requested;
+    if (requested) {
+      // One-shot: a later plain "Coupons" open must not focus the field.
+      Future.microtask(() {
+        if (mounted) ref.read(couponCodeEntryRequestProvider.notifier).state = false;
+      });
+    }
+  }
 
   @override
   void dispose() {
     _ctrl.dispose();
+    _focus.dispose();
     super.dispose();
   }
 
@@ -113,6 +143,8 @@ class _CouponsPageState extends ConsumerState<CouponsPage> {
                     children: [
                       _CodeInputCard(
                         controller: _ctrl,
+                        focusNode: _focus,
+                        autofocus: _autofocus,
                         error: _error,
                         savedCode: _savedCode,
                         onChanged: () => setState(() => _error = null),
@@ -208,6 +240,7 @@ class _CouponsPageState extends ConsumerState<CouponsPage> {
   void _showDetails(BuildContext context, CouponOffer offer) {
     showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppTransitions.sheetStyle(context),
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
@@ -226,12 +259,16 @@ class _CouponsPageState extends ConsumerState<CouponsPage> {
 class _CodeInputCard extends StatelessWidget {
   const _CodeInputCard({
     required this.controller,
+    this.focusNode,
+    this.autofocus = false,
     required this.error,
     required this.savedCode,
     required this.onChanged,
     required this.onApply,
   });
   final TextEditingController controller;
+  final FocusNode? focusNode;
+  final bool autofocus;
   final String? error;
   final String? savedCode;
   final VoidCallback onChanged;
@@ -263,7 +300,8 @@ class _CodeInputCard extends StatelessWidget {
                   child: TextField(
                     key: const ValueKey('coupon-code-input'),
                     controller: controller,
-                    autofocus: false,
+                    focusNode: focusNode,
+                    autofocus: autofocus,
                     textCapitalization: TextCapitalization.characters,
                     textInputAction: TextInputAction.done,
                     inputFormatters: [

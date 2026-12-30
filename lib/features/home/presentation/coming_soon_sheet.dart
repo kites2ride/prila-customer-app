@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:customer/core/ui/app_transitions.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/prila_button.dart';
 import 'package:customer/core/widgets/prila_vehicle_icon.dart';
@@ -14,6 +15,7 @@ Future<void> showComingSoonSheet(
 }) {
   return showModalBottomSheet<void>(
     context: context,
+    sheetAnimationStyle: AppTransitions.sheetStyle(context),
     useSafeArea: false,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(

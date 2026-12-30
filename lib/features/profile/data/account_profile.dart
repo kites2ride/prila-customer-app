@@ -18,6 +18,7 @@ class AccountProfile {
     this.studentRejectionReason,
     this.studentVerifiedUntil,
     this.referralApply = ReferralApplyState.open,
+    this.accountRestoreUsed = false,
   });
 
   final String? name;
@@ -35,6 +36,9 @@ class AccountProfile {
   final DateTime? studentVerifiedUntil;
   final ReferralApplyState referralApply;
 
+  /// This phone already used its one-time restore: deleting again is permanent.
+  final bool accountRestoreUsed;
+
   bool get isFemale => gender == 'female';
 
   factory AccountProfile.fromJson(Map<String, dynamic>? json) {
@@ -48,6 +52,7 @@ class AccountProfile {
     }
     return AccountProfile(
       referralApply: ReferralApplyState.fromJson(json),
+      accountRestoreUsed: json['accountRestoreUsed'] == true,
       name: json['name'] as String?,
       gender: g == 'female' || g == 'male' || g == 'other' ? g as String : null,
       dob: dob,

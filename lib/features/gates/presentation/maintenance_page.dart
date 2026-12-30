@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/widgets/prila_button.dart';
+import 'package:customer/features/gates/presentation/back_to_ride_button.dart';
 import 'package:customer/l10n/app_localizations.dart';
 
 class MaintenancePage extends ConsumerWidget {
@@ -26,6 +27,8 @@ class MaintenancePage extends ConsumerWidget {
                 label: l10n.retry,
                 onPressed: () => ref.read(bootstrapProvider.notifier).refresh(),
               ),
+              // A live ride stays reachable during maintenance (tracking, SOS, chat).
+              const BackToRideButton(),
             ],
           ),
         ),

@@ -18,6 +18,10 @@
 		<string>Prila</string>
 		<key>GMSApiKey</key>
 		<string>$(MAPS_API_KEY)</string>
+		<key>NSCameraUsageDescription</key>
+		<string>Prila uses the camera to photograph your student ID for verification.</string>
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>Prila lets you choose a photo of your student ID for verification.</string>
 		<key>NSLocationWhenInUseUsageDescription</key>
 		<string>Prila uses your location to find nearby pilots and show pickup points.</string>
 		<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>

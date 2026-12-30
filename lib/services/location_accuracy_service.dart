@@ -1,6 +1,6 @@
 import 'dart:io' show Platform;
 
-import 'package:flutter/foundation.dart' show debugPrint, kIsWeb;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -52,7 +52,7 @@ class LocationAccuracyService {
           ? AccuracyOutcome.enabled
           : AccuracyOutcome.declined;
     } catch (e) {
-      debugPrint('PrilaLocation: ensure failed: $e');
+      _log('PrilaLocation: ensure failed: $e');
       return AccuracyOutcome.declined;
     }
   }
@@ -68,7 +68,7 @@ class LocationAccuracyService {
   /// Live on/off of the phone's location switch (true = on).
   Stream<bool> serviceStatus() => Geolocator.getServiceStatusStream()
       .map((s) => s == ServiceStatus.enabled)
-      .handleError((Object e) => debugPrint('PrilaLocation: status stream error: $e'));
+      .handleError((Object e) => _log('PrilaLocation: status stream error: $e'));
 
   Future<void> openAppSettings() => Geolocator.openAppSettings();
 
@@ -78,10 +78,10 @@ class LocationAccuracyService {
         final ok = await _channel.invokeMethod<bool>('requestLocationAccuracy');
         return ok ?? false;
       } on PlatformException catch (e) {
-        debugPrint('PrilaLocation: requestLocationAccuracy failed: $e');
+        _log('PrilaLocation: requestLocationAccuracy failed: $e');
         return serviceEnabled();
       } on MissingPluginException catch (e) {
-        debugPrint('PrilaLocation: location_settings channel missing: $e');
+        _log('PrilaLocation: location_settings channel missing: $e');
         return serviceEnabled();
       }
     }
@@ -90,4 +90,9 @@ class LocationAccuracyService {
     await Geolocator.openLocationSettings();
     return false;
   }
+}
+
+/// Location diagnostics only in debug builds (no location state in release logcat).
+void _log(String message) {
+  if (kDebugMode) debugPrint(message);
 }

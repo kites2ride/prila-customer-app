@@ -2,12 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:customer/core/ui/app_transitions.dart';
+import 'package:customer/core/errors/error_text.dart';
 import 'package:customer/core/motion/prila_motion.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/empty_error_states.dart';
 import 'package:customer/features/notifications/application/notification_inbox.dart';
-import 'package:customer/features/push/customer_notification_service.dart';
 import 'package:customer/features/push/data/devices_repository.dart';
+import 'package:customer/features/push/push_navigation.dart';
+import 'package:customer/features/coupons/application/coupon_providers.dart';
+import 'package:customer/features/home/application/home_tab_request.dart';
 import 'package:customer/features/push/push_bootstrap.dart' show syncCityTopic;
 import 'package:customer/l10n/app_localizations.dart';
 
@@ -47,8 +51,14 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
       if (n['data'] is Map) ...(n['data'] as Map).cast<String, dynamic>(),
       'type': n['type'],
     };
-    final route = customerRouteFromData(data);
-    if (route != null && mounted) context.push(route);
+    if (!mounted) return;
+    openCustomerPushTarget(
+      data,
+      couponsEnabled: ref.read(couponsEnabledProvider),
+      go: context.go,
+      push: context.push,
+      selectTab: (i) => ref.read(homeTabRequestProvider.notifier).state = i,
+    );
   }
 
   Future<void> _preferences() async {
@@ -57,6 +67,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     if (!mounted) return;
     await showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppTransitions.sheetStyle(context),
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(PrilaRadius.sheet)),
       ),
@@ -159,7 +170,7 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
           Expanded(
             child: async.when(
               loading: () => const ShimmerLoader(),
-              error: (e, _) => ErrorState(message: e.toString(), onRetry: _refresh),
+              error: (e, _) => ErrorState(message: errorText(l10n, e), onRetry: _refresh),
               data: (inbox) {
                 final items = inbox.items;
                 if (items.isEmpty) {

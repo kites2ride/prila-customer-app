@@ -294,6 +294,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get submitRating => 'Submit rating';
 
   @override
+  String get ratingThanks => 'Thanks for rating!';
+
+  @override
   String get noRidesYet => 'No rides yet — book your first trip';
 
   @override
@@ -737,12 +740,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appAndMore => 'App & More';
 
   @override
-  String get earnTitle => 'Earn by driving or delivering';
-
-  @override
-  String get earnSub => 'Join as a Prila Pilot';
-
-  @override
   String get languageTitle => 'Choose language';
 
   @override
@@ -868,12 +865,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get receipt => 'Receipt';
 
   @override
-  String get invoice => 'Invoice';
-
-  @override
-  String get invoiceSoon => 'Invoices are not available yet';
-
-  @override
   String get fareBreakdown => 'Fare breakdown';
 
   @override
@@ -912,15 +903,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get payUpi => 'UPI';
-
-  @override
-  String get noTip => 'No tip added';
-
-  @override
-  String get addTip => 'Add tip';
-
-  @override
-  String get tipSoon => 'Tipping is coming soon';
 
   @override
   String get noRating => 'No rating';
@@ -1022,12 +1004,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String tripMinDrop(String min, String time) {
     return '$min min · Drop $time';
   }
-
-  @override
-  String get addStop => 'Add stop';
-
-  @override
-  String get addStopSoon => 'Multiple stops are coming soon';
 
   @override
   String get offers => 'Offers';
@@ -1197,6 +1173,43 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get callCaptain => 'Call Captain';
+
+  @override
+  String get chatWithCaptain => 'Chat with Captain';
+
+  @override
+  String get chatMessageHint => 'Type a message';
+
+  @override
+  String get chatSend => 'Send';
+
+  @override
+  String get chatEmpty =>
+      'No messages yet. Tap a quick reply or type a message.';
+
+  @override
+  String get chatClosed => 'Chat is closed for this ride.';
+
+  @override
+  String get chatUnavailable => 'Chat is not available right now.';
+
+  @override
+  String get chatQuickRepliesLabel => 'Quick replies';
+
+  @override
+  String get chatQuickWhereAreYou => 'Where are you?';
+
+  @override
+  String get chatQuickAtPickup => 'I\'m at the pickup point';
+
+  @override
+  String get chatQuickComingNow => 'Coming now';
+
+  @override
+  String get chatQuickWait2 => 'Please wait 2 mins';
+
+  @override
+  String get chatQuickCallMe => 'Call me';
 
   @override
   String get nudgeFindAnother =>
@@ -1520,12 +1533,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get ridePinRefreshFailed =>
       'Couldn\'t update your Ride PIN. Please try again.';
-
-  @override
-  String get settingsSafety => 'Safety';
-
-  @override
-  String get ridePinSettingsSub => 'Share it only with your pilot at pickup';
 
   @override
   String get rideOtpLabel => 'Ride OTP';
@@ -1971,7 +1978,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsDeleteAccountBody =>
-      'Your account, ride history and saved places will be permanently deleted. This cannot be undone.';
+      'Your account will be closed immediately and your saved places removed. You can\'t undo this yourself: to get the account back you must email our support team, and a restore can be done only once.';
 
   @override
   String get settingsDeleteAccountAction => 'Delete';
@@ -1979,6 +1986,13 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get deleteAccountActiveRide =>
       'You have a ride in progress. Finish or cancel it before deleting your account.';
+
+  @override
+  String get logoutBlockedActiveRide =>
+      'You have a ride in progress. Finish or cancel it before logging out.';
+
+  @override
+  String get gateBackToRide => 'Back to your ride';
 
   @override
   String get deleteAccountFailed =>
@@ -2405,4 +2419,66 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sosContactDefaultName => 'your emergency contact';
+
+  @override
+  String get updateContactSupport =>
+      'Still can\'t update? Contact Prila support and we\'ll help you.';
+
+  @override
+  String get errorSignInAgain => 'Please sign in again';
+
+  @override
+  String get errorTooManyRequests =>
+      'Too many requests. Please wait a moment and try again.';
+
+  @override
+  String get promoImageLabel => 'Offer';
+
+  @override
+  String get promoDismiss => 'Hide this offer';
+
+  @override
+  String get settingsDeleteAccountBodyPermanent =>
+      'Your account will be closed immediately and permanently. Your one-time restore has already been used, so this account can never be restored again.';
+
+  @override
+  String get accountDeletedTitle => 'Account deleted';
+
+  @override
+  String get accountDeletedRestoreBody =>
+      'You cannot get it back automatically—if you want to request it back, please email our support team. This restore can only be done once.';
+
+  @override
+  String get accountPermanentlyDeletedTitle => 'Account permanently deleted';
+
+  @override
+  String get accountPermanentlyDeletedBody =>
+      'Because your one-time restore request was already used, this account cannot be restored again.';
+
+  @override
+  String get accountDeletedEmailSupport => 'Email support';
+
+  @override
+  String get accountDeletedDone => 'Done';
+
+  @override
+  String get accountDeletedOk => 'OK';
+
+  @override
+  String get accountDeletedCopyEmail => 'Copy email address';
+
+  @override
+  String get accountDeletedEmailCopied => 'Email address copied';
+
+  @override
+  String get accountDeletedNoMailApp =>
+      'No email app found. We copied the support email address: paste it into any email app.';
+
+  @override
+  String get accountDeletedLoginError => 'This account was deleted.';
+
+  @override
+  String accountRestoreEmailBody(String phone) {
+    return 'Hi Prila Support,\n\nPlease restore my deleted Prila account.\nRegistered phone number: $phone\n\nThank you.';
+  }
 }

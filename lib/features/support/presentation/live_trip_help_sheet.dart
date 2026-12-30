@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:customer/core/ui/app_transitions.dart';
 import 'package:customer/core/support/external_launcher.dart';
 import 'package:customer/core/support/support_config_service.dart';
 import 'package:customer/features/safety/share_trip.dart';
@@ -12,6 +13,7 @@ Future<void> showLiveTripHelpSheet(
   required String rideId,
 }) => showModalBottomSheet<void>(
   context: context,
+  sheetAnimationStyle: AppTransitions.sheetStyle(context),
   useSafeArea: true,
   showDragHandle: true,
   builder: (_) => LiveTripHelpSheet(rideId: rideId),

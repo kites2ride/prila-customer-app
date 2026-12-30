@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:customer/core/ui/app_transitions.dart';
 import 'package:customer/core/layout/responsive.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/prila_button.dart';
@@ -327,6 +328,7 @@ class _FieldRow extends StatelessWidget {
 Future<void> _sheet(BuildContext context, WidgetBuilder builder) =>
     showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppTransitions.sheetStyle(context),
       isScrollControlled: true,
       useSafeArea: true,
       builder: (ctx) => Padding(

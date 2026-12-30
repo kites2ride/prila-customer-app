@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:customer/core/errors/error_text.dart';
 import 'package:customer/core/config/bootstrap_models.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/layout/responsive.dart';
@@ -71,7 +72,7 @@ class SavedPlacesPage extends ConsumerWidget {
       ),
       body: places.when(
         loading: () => const ShimmerLoader(lines: 3),
-        error: (e, _) => ErrorState(message: e.toString(), onRetry: () => ref.invalidate(myPlacesProvider)),
+        error: (e, _) => ErrorState(message: errorText(l10n, e), onRetry: () => ref.invalidate(myPlacesProvider)),
         data: (mine) {
           if (mine.saved.isEmpty) {
             return PrilaMaxWidth(

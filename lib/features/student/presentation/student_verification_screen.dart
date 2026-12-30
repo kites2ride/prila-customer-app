@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:customer/core/ui/app_transitions.dart';
+import 'package:customer/core/errors/error_text.dart';
 import 'package:customer/core/layout/responsive.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/features/profile/data/account_profile.dart';
@@ -14,6 +17,15 @@ import 'package:customer/features/student/data/student_repository.dart';
 import 'package:customer/features/student/domain/perk_slide.dart';
 import 'package:customer/features/student/presentation/student_perks_carousel.dart';
 import 'package:customer/l10n/app_localizations.dart';
+
+/// The picker writes its compressed copy to the app cache. Delete it once it is uploaded, replaced,
+/// or the rider leaves without submitting, so ID photos never linger on the device. Never throws.
+Future<void> deleteTempPhoto(File? f) async {
+  if (f == null) return;
+  try {
+    if (await f.exists()) await f.delete();
+  } catch (_) {}
+}
 
 /// Upload the front and back of a college ID. Photos are compressed on-device by the picker
 /// (max width 1280 px, JPEG quality 80) so they upload fast on district 4G.
@@ -42,6 +54,9 @@ class _StudentVerificationScreenState extends ConsumerState<StudentVerificationS
   @override
   void dispose() {
     _college.dispose();
+    // Left without submitting (or after success): drop any cached ID photos.
+    unawaited(deleteTempPhoto(_front));
+    unawaited(deleteTempPhoto(_back));
     super.dispose();
   }
 
@@ -51,6 +66,7 @@ class _StudentVerificationScreenState extends ConsumerState<StudentVerificationS
     final l10n = AppLocalizations.of(context);
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
+      sheetAnimationStyle: AppTransitions.sheetStyle(context),
       showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Column(
@@ -73,10 +89,16 @@ class _StudentVerificationScreenState extends ConsumerState<StudentVerificationS
     if (source == null) return;
     try {
       final x = await _picker.pickImage(source: source, maxWidth: 1280, imageQuality: 80);
-      if (x == null || !mounted) return;
+      if (x == null) return;
+      if (!mounted) {
+        unawaited(deleteTempPhoto(File(x.path)));
+        return;
+      }
+      final old = front ? _front : _back;
       setState(() => front ? _front = File(x.path) : _back = File(x.path));
+      if (old != null && old.path != x.path) unawaited(deleteTempPhoto(old));
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = errorText(AppLocalizations.of(context), e));
     }
   }
 
@@ -117,9 +139,12 @@ class _StudentVerificationScreenState extends ConsumerState<StudentVerificationS
       final keys = await Future.wait([repo.uploadPhoto(_front!), repo.uploadPhoto(_back!)]);
       await repo.submit(collegeName: _college.text.trim(), frontKey: keys[0], backKey: keys[1]);
       ref.invalidate(accountProfileProvider);
+      // Uploaded: the cached copies are no longer needed.
+      await Future.wait([deleteTempPhoto(_front), deleteTempPhoto(_back)]);
       if (mounted) setState(() => _submitted = true);
     } catch (e) {
-      if (mounted) setState(() => _error = e.toString());
+      // Kept on failure so the rider can retry without re-taking the photos.
+      if (mounted) setState(() => _error = errorText(AppLocalizations.of(context), e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

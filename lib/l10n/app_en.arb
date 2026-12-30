@@ -132,6 +132,7 @@
   "backHome": "Back to home",
   "howWasRide": "How was your ride?",
   "submitRating": "Submit rating",
+  "ratingThanks": "Thanks for rating!",
   "noRidesYet": "No rides yet — book your first trip",
   "activeRideBanner": "Active ride",
   "couponsOn": "Coupons available",
@@ -282,9 +283,21 @@
   "creditsHint": "Auto-applies from referrals & cashback",
   "creditsHintNoBalance": "Rider referral rewards appear as ride coupons below",
   "couponsActiveBadge": "{count, plural, =1{1 active} other{{count} active}}",
-  "@couponsActiveBadge": {"placeholders": {"count": {"type": "int"}}},
+  "@couponsActiveBadge": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "couponReadyBanner": "{title} ready to use",
-  "@couponReadyBanner": {"placeholders": {"title": {"type": "String"}}},
+  "@couponReadyBanner": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
   "paymentMethods": "Payment methods",
   "upiScanPay": "UPI Scan and Pay",
   "upiScanPayHint": "Pay pilot via any UPI app",
@@ -319,8 +332,6 @@
   "referralSoon": "Your invite code will appear here soon.",
   "couponsAutoSub": "We'll automatically apply the one that saves you the most",
   "appAndMore": "App & More",
-  "earnTitle": "Earn by driving or delivering",
-  "earnSub": "Join as a Prila Pilot",
   "languageTitle": "Choose language",
   "langEnglish": "English",
   "langTelugu": "తెలుగు",
@@ -368,8 +379,6 @@
   "tripDetails": "Trip details",
   "tripWith": "{service} with {driver}",
   "receipt": "Receipt",
-  "invoice": "Invoice",
-  "invoiceSoon": "Invoices are not available yet",
   "fareBreakdown": "Fare breakdown",
   "baseFare": "Base fare",
   "distanceFare": "Distance",
@@ -378,15 +387,23 @@
   "waitFreeCountdown": "Pilot is waiting · Free wait ends in {time} (₹{rate}/min after)",
   "@waitFreeCountdown": {
     "placeholders": {
-      "time": {"type": "String"},
-      "rate": {"type": "String"}
+      "time": {
+        "type": "String"
+      },
+      "rate": {
+        "type": "String"
+      }
     }
   },
   "waitChargeActive": "Waiting charge active · {time} (₹{rate}/min added to fare)",
   "@waitChargeActive": {
     "placeholders": {
-      "time": {"type": "String"},
-      "rate": {"type": "String"}
+      "time": {
+        "type": "String"
+      },
+      "rate": {
+        "type": "String"
+      }
     }
   },
   "promoDiscount": "Promo discount",
@@ -394,9 +411,6 @@
   "totalPaid": "Total paid",
   "paymentMethodLabel": "Payment method",
   "payUpi": "UPI",
-  "noTip": "No tip added",
-  "addTip": "Add tip",
-  "tipSoon": "Tipping is coming soon",
   "noRating": "No rating",
   "ratedStars": "Rated {n} ★",
   "getHelpRide": "Get help with this ride",
@@ -455,8 +469,6 @@
       }
     }
   },
-  "addStop": "Add stop",
-  "addStopSoon": "Multiple stops are coming soon",
   "offers": "Offers",
   "offersTitle": "Offers & promo codes",
   "noOffers": "No offers right now",
@@ -556,6 +568,18 @@
   "editPickupDrop": "Edit pickup / drop",
   "nudgeUnreachable": "Try calling your Captain once more before cancelling.",
   "callCaptain": "Call Captain",
+  "chatWithCaptain": "Chat with Captain",
+  "chatMessageHint": "Type a message",
+  "chatSend": "Send",
+  "chatEmpty": "No messages yet. Tap a quick reply or type a message.",
+  "chatClosed": "Chat is closed for this ride.",
+  "chatUnavailable": "Chat is not available right now.",
+  "chatQuickRepliesLabel": "Quick replies",
+  "chatQuickWhereAreYou": "Where are you?",
+  "chatQuickAtPickup": "I'm at the pickup point",
+  "chatQuickComingNow": "Coming now",
+  "chatQuickWait2": "Please wait 2 mins",
+  "chatQuickCallMe": "Call me",
   "nudgeFindAnother": "We'll release this Captain and find you a new one right away.",
   "keepMyRide": "Keep my ride",
   "findAnotherCaptain": "Find another Captain",
@@ -683,8 +707,6 @@
   "ridePinRefreshBody": "Your old PIN stops working right away. Tell your new PIN to your pilot.",
   "ridePinUpdated": "Ride PIN updated",
   "ridePinRefreshFailed": "Couldn't update your Ride PIN. Please try again.",
-  "settingsSafety": "Safety",
-  "ridePinSettingsSub": "Share it only with your pilot at pickup",
   "rideOtpLabel": "Ride OTP",
   "perkFreeRidePill": "1 FREE RIDE · up to ₹40",
   "perkRoutePickup": "College Gate",
@@ -699,27 +721,39 @@
   "couponOffersAvailable": "{n} offers available",
   "@couponOffersAvailable": {
     "placeholders": {
-      "n": { "type": "String" }
+      "n": {
+        "type": "String"
+      }
     }
   },
   "couponBestOffer": "Save {amount} with {code}",
   "@couponBestOffer": {
     "placeholders": {
-      "amount": { "type": "String" },
-      "code": { "type": "String" }
+      "amount": {
+        "type": "String"
+      },
+      "code": {
+        "type": "String"
+      }
     }
   },
   "couponSave": "Save {amount}",
   "@couponSave": {
     "placeholders": {
-      "amount": { "type": "String" }
+      "amount": {
+        "type": "String"
+      }
     }
   },
   "couponPill": "{code} · -{amount}",
   "@couponPill": {
     "placeholders": {
-      "code": { "type": "String" },
-      "amount": { "type": "String" }
+      "code": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
     }
   },
   "couponRemove": "Remove coupon",
@@ -727,15 +761,21 @@
   "couponClearedNote": "{code} was removed: {reason}",
   "@couponClearedNote": {
     "placeholders": {
-      "code": { "type": "String" },
-      "reason": { "type": "String" }
+      "code": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
     }
   },
   "couponStackingHint": "A discount is already applied to this fare",
   "couponMinFareTag": "Min fare {amount}",
   "@couponMinFareTag": {
     "placeholders": {
-      "amount": { "type": "String" }
+      "amount": {
+        "type": "String"
+      }
     }
   },
   "couponShakthiTag": "Prila Shakthi only",
@@ -877,20 +917,62 @@
   },
   "couponChange": "Change",
   "couponTicketGet": "Get {offer}",
-  "@couponTicketGet": {"placeholders": {"offer": {"type": "String"}}},
+  "@couponTicketGet": {
+    "placeholders": {
+      "offer": {
+        "type": "String"
+      }
+    }
+  },
   "couponTicketDetails": "Coupon details",
   "couponsAutoNote": "Best eligible coupon auto-applies when you book",
   "couponsAvailable": "Available coupons ({count})",
-  "@couponsAvailable": {"placeholders": {"count": {"type": "int"}}},
+  "@couponsAvailable": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "couponValidTill": "Valid till {date}",
-  "@couponValidTill": {"placeholders": {"date": {"type": "String"}}},
+  "@couponValidTill": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "couponsTermsNote": "All terms & conditions apply",
   "couponOff": "{amount} off",
-  "@couponOff": {"placeholders": {"amount": {"type": "String"}}},
+  "@couponOff": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "couponAppliedAuto": "{code} · Auto-applied · Saving {amount}",
-  "@couponAppliedAuto": {"placeholders": {"code": {"type": "String"}, "amount": {"type": "String"}}},
+  "@couponAppliedAuto": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "couponAppliedManual": "{code} · Saving {amount}",
-  "@couponAppliedManual": {"placeholders": {"code": {"type": "String"}, "amount": {"type": "String"}}},
+  "@couponAppliedManual": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "couponRemoveShort": "Remove",
   "haveReferralCode": "Have a referral code?",
   "referralFieldHint": "Enter friend's referral code",
@@ -902,13 +984,34 @@
   "referralErrDisabled": "Referrals are paused right now. Check back soon!",
   "referralProgramBreak": "Referral program is currently on break. Check back soon!",
   "referredWithCode": "Referred with code {code}",
-  "@referredWithCode": { "placeholders": { "code": { "type": "String" } } },
+  "@referredWithCode": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "referralErrGeneric": "Couldn't add this referral code. Try again.",
   "referEarnSub": "Invite friends, you both get a ₹{amount} ride coupon",
-  "@referEarnSub": {"placeholders": {"amount": {"type": "String"}}},
+  "@referEarnSub": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "referEarnSubGeneric": "Invite friends, you both get a ride coupon",
   "referralExplain": "Invite friends to Prila. When they complete {requiredTrips, plural, =1{1 ride} other{{requiredTrips} rides}}, you both get a ₹{amount} ride coupon.",
-  "@referralExplain": {"placeholders": {"requiredTrips": {"type": "int"}, "amount": {"type": "String"}}},
+  "@referralExplain": {
+    "placeholders": {
+      "requiredTrips": {
+        "type": "int"
+      },
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
   "referralLoadError": "Couldn't load your referral details.",
   "referralRetry": "Retry",
   "referralCopyCode": "Copy Code",
@@ -920,7 +1023,16 @@
   "referralNoInvites": "No invites yet. Share your code to get started.",
   "referralFriendDefault": "Friend",
   "referralProgress": "{done} / {total} rides",
-  "@referralProgress": {"placeholders": {"done": {"type": "int"}, "total": {"type": "int"}}},
+  "@referralProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "referralStatusPending": "In progress",
   "referralStatusQualified": "Qualified",
   "referralStatusCredited": "Reward received",
@@ -929,9 +1041,11 @@
   "adDismiss": "Dismiss ad",
   "settingsHelpButton": "Help",
   "settingsDeleteAccountTitle": "Delete your account?",
-  "settingsDeleteAccountBody": "Your account, ride history and saved places will be permanently deleted. This cannot be undone.",
+  "settingsDeleteAccountBody": "Your account will be closed immediately and your saved places removed. You can't undo this yourself: to get the account back you must email our support team, and a restore can be done only once.",
   "settingsDeleteAccountAction": "Delete",
   "deleteAccountActiveRide": "You have a ride in progress. Finish or cancel it before deleting your account.",
+  "logoutBlockedActiveRide": "You have a ride in progress. Finish or cancel it before logging out.",
+  "gateBackToRide": "Back to your ride",
   "deleteAccountFailed": "Couldn't delete your account. Please try again.",
   "aboutPrilaTitle": "About Prila",
   "aboutPrivacyPolicy": "Privacy Policy",
@@ -1004,9 +1118,21 @@
   "shareLiveTrip": "Share Live Trip",
   "callHelpline": "Call Helpline",
   "emergencyCall": "Emergency {number}",
-  "@emergencyCall": {"placeholders": {"number": {"type": "String"}}},
+  "@emergencyCall": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
   "helpWhatsAppRideMessage": "Hi Prila, I need help with my ride (ID: {rideId}).",
-  "@helpWhatsAppRideMessage": {"placeholders": {"rideId": {"type": "String"}}},
+  "@helpWhatsAppRideMessage": {
+    "placeholders": {
+      "rideId": {
+        "type": "String"
+      }
+    }
+  },
   "helpRideIdLabel": "Ride ID",
   "appShortcuts": "App shortcuts",
   "appShortcutsSub": "Create shortcuts on home launcher",
@@ -1028,8 +1154,12 @@
   "creditsExpiresOn": "{amount} expires on {date}",
   "@creditsExpiresOn": {
     "placeholders": {
-      "amount": { "type": "String" },
-      "date": { "type": "String" }
+      "amount": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
     }
   },
   "creditsNote": "Cashback & ride refunds appear here · Referral rewards are issued as Coupons",
@@ -1049,12 +1179,24 @@
   "sosEmergencyTitle": "Emergency SOS",
   "sosEmergencySubtitle": "We alert Prila Safety with your live location.",
   "sosCountdown": "Sending SOS alert in {seconds}s…",
-  "@sosCountdown": {"placeholders": {"seconds": {"type": "int"}}},
+  "@sosCountdown": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "sosSendNow": "Send SOS Alert Now",
   "sosSending": "Sending SOS alert…",
   "sosSentLive": "SOS sent · Sharing live location with Prila Safety",
   "sosCallEmergency": "Call Emergency ({number})",
-  "@sosCallEmergency": {"placeholders": {"number": {"type": "String"}}},
+  "@sosCallEmergency": {
+    "placeholders": {
+      "number": {
+        "type": "String"
+      }
+    }
+  },
   "sosCallSafety": "Call Prila Safety Support",
   "sosShareLocation": "Share Live Location (WhatsApp / SMS)",
   "sosStopSharing": "I'm safe, stop sharing",
@@ -1064,11 +1206,67 @@
   "sosLocationUnavailable": "Couldn't get your location yet. Try again, or call emergency below.",
   "sosSendFailed": "Couldn't send the SOS alert. Try again, or call emergency below.",
   "sosShareMessage": "EMERGENCY: I need help on my Prila ride. Live location: {link}",
-  "@sosShareMessage": {"placeholders": {"link": {"type": "String"}}},
+  "@sosShareMessage": {
+    "placeholders": {
+      "link": {
+        "type": "String"
+      }
+    }
+  },
   "sosSharePilot": "Pilot: {pilot}",
-  "@sosSharePilot": {"placeholders": {"pilot": {"type": "String"}}},
+  "@sosSharePilot": {
+    "placeholders": {
+      "pilot": {
+        "type": "String"
+      }
+    }
+  },
   "sosShareCopied": "Couldn't open WhatsApp or SMS. The message was copied instead.",
   "sosShareWithContact": "Share live location with {name}",
-  "@sosShareWithContact": {"placeholders": {"name": {"type": "String"}}},
-  "sosContactDefaultName": "your emergency contact"
+  "@sosShareWithContact": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "sosContactDefaultName": "your emergency contact",
+  "updateContactSupport": "Still can't update? Contact Prila support and we'll help you.",
+  "errorSignInAgain": "Please sign in again",
+  "errorTooManyRequests": "Too many requests. Please wait a moment and try again.",
+  "promoImageLabel": "Offer",
+  "@promoImageLabel": {
+    "description": "Screen-reader label of an image-only Home promo"
+  },
+  "promoDismiss": "Hide this offer",
+  "@promoDismiss": {
+    "description": "Screen-reader label of the close (x) button on the Home promo"
+  },
+  "settingsDeleteAccountBodyPermanent": "Your account will be closed immediately and permanently. Your one-time restore has already been used, so this account can never be restored again.",
+  "@settingsDeleteAccountBodyPermanent": {
+    "description": "Delete-account confirmation when the phone's one-time restore was already used"
+  },
+  "accountDeletedTitle": "Account deleted",
+  "accountDeletedRestoreBody": "You cannot get it back automatically—if you want to request it back, please email our support team. This restore can only be done once.",
+  "accountPermanentlyDeletedTitle": "Account permanently deleted",
+  "accountPermanentlyDeletedBody": "Because your one-time restore request was already used, this account cannot be restored again.",
+  "accountDeletedEmailSupport": "Email support",
+  "accountDeletedDone": "Done",
+  "accountDeletedOk": "OK",
+  "accountDeletedCopyEmail": "Copy email address",
+  "accountDeletedEmailCopied": "Email address copied",
+  "accountDeletedNoMailApp": "No email app found. We copied the support email address: paste it into any email app.",
+  "accountDeletedLoginError": "This account was deleted.",
+  "@accountDeletedLoginError": {
+    "description": "Inline error under the OTP boxes when the number belongs to a deleted account"
+  },
+  "accountRestoreEmailBody": "Hi Prila Support,\n\nPlease restore my deleted Prila account.\nRegistered phone number: {phone}\n\nThank you.",
+  "@accountRestoreEmailBody": {
+    "description": "Pre-filled body of the account-restore email (subject stays in English)",
+    "placeholders": {
+      "phone": {
+        "type": "String"
+      }
+    }
+  }
 }

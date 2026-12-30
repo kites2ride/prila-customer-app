@@ -186,7 +186,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Trip details'), findsOneWidget);
     expect(find.text('Bike'), findsOneWidget); // no driver name from the server → just the service
-    expect(find.text('No tip added'), findsOneWidget);
+    // Placeholders hidden until the features exist: no tip row, no invoice pill.
+    expect(find.text('No tip added'), findsNothing);
+    expect(find.text('Add tip'), findsNothing);
+    expect(find.text('Invoice'), findsNothing);
+    expect(find.text('Receipt'), findsOneWidget);
     expect(find.text('No rating'), findsOneWidget);
     expect(find.text('Rate ride'), findsOneWidget);
     expect(find.text('Get help with this ride'), findsOneWidget);

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
@@ -82,7 +82,7 @@ class LocationStatusController extends StateNotifier<LocationStatus>
     if (s == AppLifecycleState.resumed) {
       _sub ??= _gw.serviceStatus().listen(
         handleServiceStatus,
-        onError: (Object e) => debugPrint('PrilaLocation: status stream: $e'),
+        onError: (Object e) => _log('PrilaLocation: status stream: $e'),
       );
       refresh();
     } else {
@@ -114,7 +114,7 @@ class LocationStatusController extends StateNotifier<LocationStatus>
         _ => LocationIssue.none,
       });
     } catch (e) {
-      debugPrint('PrilaLocation: refresh failed: $e'); // unknown: never nag
+      _log('PrilaLocation: refresh failed: $e'); // unknown: never nag
     }
   }
 
@@ -162,3 +162,8 @@ final locationStatusProvider =
     StateNotifierProvider<LocationStatusController, LocationStatus>(
   (ref) => LocationStatusController(gateway: ref.watch(locationGatewayProvider)),
 );
+
+/// Location diagnostics only in debug builds (no location state in release logcat).
+void _log(String message) {
+  if (kDebugMode) debugPrint(message);
+}

@@ -1,10 +1,12 @@
+import 'package:customer/core/ui/app_transitions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:package_info_plus/package_info_plus.dart';
+import 'package:customer/features/chat/presentation/ride_chat_page.dart';
 import 'package:customer/features/student/presentation/student_perks_showcase_page.dart';
 import 'package:customer/features/student/presentation/student_verification_screen.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
+import 'package:customer/core/router/gate_redirect.dart';
 import 'package:customer/core/storage/secure_store.dart';
 import 'package:customer/features/account/presentation/account_feature_page.dart';
 import 'package:customer/features/account/presentation/coming_soon_page.dart';
@@ -88,30 +90,54 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       // Booking: search (set_route) → optional map pin → confirm (quote_ready).
       GoRoute(
         path: '/book',
-        builder: (_, state) => SearchPlacePage(
-          focus: state.uri.queryParameters['focus'] == 'pickup' ? TripEnd.pickup : TripEnd.drop,
+        // Picker route: slides up from the bottom (no map on this page).
+        pageBuilder: (_, state) => AppTransitions.modalPage(
+          state: state,
+          child: SearchPlacePage(
+            focus: state.uri.queryParameters['focus'] == 'pickup' ? TripEnd.pickup : TripEnd.drop,
+          ),
         ),
       ),
       GoRoute(
         path: '/book/map',
-        builder: (_, state) => PinPickerPage(
-          end: state.uri.queryParameters['end'] == 'pickup' ? TripEnd.pickup : TripEnd.drop,
+        // Map screens fade only: the Google Map is never slid or scaled.
+        pageBuilder: (_, state) => AppTransitions.fadePage(
+          state: state,
+          child: PinPickerPage(
+            end: state.uri.queryParameters['end'] == 'pickup' ? TripEnd.pickup : TripEnd.drop,
+          ),
         ),
       ),
-      GoRoute(path: '/book/confirm', builder: (_, state) => ConfirmRidePage(
-        fromRecent: state.extra == 'recent',
-        initialEstimate: state.extra is Map<String, dynamic> ? state.extra as Map<String, dynamic> : null,
-      )),
+      GoRoute(
+        path: '/book/confirm',
+        pageBuilder: (_, state) => AppTransitions.fadePage(
+          state: state,
+          child: ConfirmRidePage(
+            fromRecent: state.extra == 'recent',
+            initialEstimate: state.extra is Map<String, dynamic> ? state.extra as Map<String, dynamic> : null,
+          ),
+        ),
+      ),
       GoRoute(
         path: '/ride/:id',
-        builder: (_, state) => RideTrackingPage(rideId: state.pathParameters['id']!),
+        pageBuilder: (_, state) => AppTransitions.fadePage(
+          state: state,
+          child: RideTrackingPage(rideId: state.pathParameters['id']!),
+        ),
       ),
       GoRoute(
         path: '/trip/:id',
-        builder: (_, state) => TripDetailsPage(
-          rideId: state.pathParameters['id'],
-          trip: state.extra is Map ? (state.extra as Map).cast<String, dynamic>() : null,
+        pageBuilder: (_, state) => AppTransitions.fadePage(
+          state: state,
+          child: TripDetailsPage(
+            rideId: state.pathParameters['id'],
+            trip: state.extra is Map ? (state.extra as Map).cast<String, dynamic>() : null,
+          ),
         ),
+      ),
+      GoRoute(
+        path: '/ride/:id/chat',
+        builder: (_, state) => RideChatPage(rideId: state.pathParameters['id']!),
       ),
       GoRoute(
         path: '/ride/:id/rate',
@@ -134,28 +160,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final loc = state.matchedLocation;
       if (loc == '/splash') return null;
 
-      final boot = ref.read(bootstrapProvider);
-      final cfg = boot.valueOrNull;
-      if (cfg != null && cfg.maintenanceEnabled && loc != '/maintenance') {
-        return '/maintenance';
-      }
-      if (loc == '/maintenance' && (cfg == null || !cfg.maintenanceEnabled)) {
-        return '/home';
-      }
-
-      if (cfg != null) {
-        final info = await PackageInfo.fromPlatform();
-        final build = int.tryParse(info.buildNumber) ?? 0;
-        if (cfg.updateMode == 'required' && loc != '/update') {
-          return '/update?required=1';
-        }
-        if (cfg.updateMode == 'optional' &&
-            loc == '/home' &&
-            cfg.latestBuild > 0 &&
-            build < cfg.latestBuild) {
-          // optional gate once — handled lightly: allow home, no hard redirect
-        }
-      }
+      // Maintenance / forced update first. bootstrapProvider bumps refreshListenable, so a Retry
+      // that clears the flag re-runs this and leaves the gate page.
+      final gate = gateRedirect(loc: loc, uri: state.uri, cfg: ref.read(bootstrapProvider).valueOrNull);
+      if (gate != null) return gate.location;
 
       final store = ref.read(secureStoreProvider);
       final perms = await store.read(SecureStore.permissionsDoneKey);

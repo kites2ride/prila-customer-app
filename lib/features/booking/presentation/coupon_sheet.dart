@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:customer/core/motion/prila_motion.dart';
 import 'package:customer/core/motion/prila_tactile.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/prila_button.dart';
@@ -78,7 +79,12 @@ class _CouponSheetState extends State<CouponSheet> {
       child: SafeArea(
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(PrilaSpace.lg, 0, PrilaSpace.lg, PrilaSpace.lg),
+          padding: const EdgeInsets.fromLTRB(
+            PrilaSpace.lg,
+            0,
+            PrilaSpace.lg,
+            PrilaSpace.lg,
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -88,8 +94,14 @@ class _CouponSheetState extends State<CouponSheet> {
               if (widget.appliedCode != null && widget.onRemove != null) ...[
                 _AppliedRow(
                   summary: widget.appliedAuto
-                      ? l10n.couponAppliedAuto(widget.appliedCode!, widget.appliedSaving ?? '')
-                      : l10n.couponAppliedManual(widget.appliedCode!, widget.appliedSaving ?? ''),
+                      ? l10n.couponAppliedAuto(
+                          widget.appliedCode!,
+                          widget.appliedSaving ?? '',
+                        )
+                      : l10n.couponAppliedManual(
+                          widget.appliedCode!,
+                          widget.appliedSaving ?? '',
+                        ),
                   onRemove: () {
                     widget.onRemove!();
                     Navigator.of(context).pop();
@@ -97,25 +109,33 @@ class _CouponSheetState extends State<CouponSheet> {
                 ),
                 const SizedBox(height: PrilaSpace.md),
               ],
-              TextField(
-                key: const ValueKey('coupon-code-field'),
-                autofocus: false,
-                controller: _ctrl,
-                textCapitalization: TextCapitalization.characters,
-                textInputAction: TextInputAction.done,
-                inputFormatters: [
-                  FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9_-]')),
-                  LengthLimitingTextInputFormatter(24),
-                  _UpperCase(),
-                ],
-                onChanged: (_) {
-                  if (_error != null) setState(() => _error = null);
-                },
-                onSubmitted: _apply,
-                style: text.titleSmall,
-                decoration: InputDecoration(hintText: l10n.couponEnterCode, errorText: _error, errorMaxLines: 3),
+              // The error line under the field grows/shrinks the sheet smoothly instead of jumping.
+              _SmoothSize(
+                child: TextField(
+                  key: const ValueKey('coupon-code-field'),
+                  autofocus: false,
+                  controller: _ctrl,
+                  textCapitalization: TextCapitalization.characters,
+                  textInputAction: TextInputAction.done,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9_-]')),
+                    LengthLimitingTextInputFormatter(24),
+                    _UpperCase(),
+                  ],
+                  onChanged: (_) {
+                    if (_error != null) setState(() => _error = null);
+                  },
+                  onSubmitted: _apply,
+                  style: text.titleSmall,
+                  decoration: InputDecoration(
+                    hintText: l10n.couponEnterCode,
+                    errorText: _error,
+                    errorMaxLines: 3,
+                  ),
+                ),
               ),
               const SizedBox(height: PrilaSpace.md),
+              // PrilaButton cross-fades its label and spinner while [_busy] (fixed height, so no jump).
               PrilaButton(
                 key: const ValueKey('coupon-apply'),
                 label: l10n.apply,
@@ -134,13 +154,35 @@ class _CouponSheetState extends State<CouponSheet> {
                 )
               else
                 for (final o in widget.offers) ...[
-                  _OfferTile(offer: o, applied: o.code == widget.appliedCode, onTap: _busy ? null : () => _apply(o.code)),
+                  _OfferTile(
+                    offer: o,
+                    applied: o.code == widget.appliedCode,
+                    onTap: _busy ? null : () => _apply(o.code),
+                  ),
                   const SizedBox(height: PrilaSpace.sm),
                 ],
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// AnimatedSize (220 ms easeOutCubic) for the field + error line; reduce-motion gets the child as is
+/// (a zero-duration AnimatedSize re-dirties itself during layout).
+class _SmoothSize extends StatelessWidget {
+  const _SmoothSize({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (PrilaMotion.reduced(context)) return child;
+    return AnimatedSize(
+      duration: PrilaMotion.normal,
+      curve: PrilaMotion.curve,
+      alignment: Alignment.topCenter,
+      child: child,
     );
   }
 }
@@ -171,7 +213,13 @@ class _AppliedRow extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: PrilaSpace.sm),
-              child: Text(summary, style: text.labelLarge?.copyWith(color: c.pickupGreen, fontWeight: FontWeight.w700)),
+              child: Text(
+                summary,
+                style: text.labelLarge?.copyWith(
+                  color: c.pickupGreen,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ),
           ),
           Semantics(
@@ -185,12 +233,17 @@ class _AppliedRow extends StatelessWidget {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: PrilaSpace.md),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: PrilaSpace.md,
+                  ),
                   child: Center(
                     widthFactor: 1,
                     child: Text(
                       l10n.couponRemoveShort,
-                      style: text.labelLarge?.copyWith(color: c.textPrimary, fontWeight: FontWeight.w700),
+                      style: text.labelLarge?.copyWith(
+                        color: c.textPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ),
@@ -205,12 +258,18 @@ class _AppliedRow extends StatelessWidget {
 
 class _UpperCase extends TextInputFormatter {
   @override
-  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) =>
-      newValue.copyWith(text: newValue.text.toUpperCase());
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) => newValue.copyWith(text: newValue.text.toUpperCase());
 }
 
 class _OfferTile extends StatelessWidget {
-  const _OfferTile({required this.offer, required this.applied, required this.onTap});
+  const _OfferTile({
+    required this.offer,
+    required this.applied,
+    required this.onTap,
+  });
   final CouponOffer offer;
   final bool applied;
   final VoidCallback? onTap;
@@ -222,7 +281,8 @@ class _OfferTile extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final saving = offer.discountPaise;
     final tags = <String>[
-      if (!offer.applicable && offer.minFarePaise > 0) l10n.couponMinFareTag(inrExact(offer.minFarePaise)),
+      if (!offer.applicable && offer.minFarePaise > 0)
+        l10n.couponMinFareTag(inrExact(offer.minFarePaise)),
       if (offer.requiresShakthi) l10n.couponShakthiTag,
     ];
     return Opacity(
@@ -240,18 +300,30 @@ class _OfferTile extends StatelessWidget {
             padding: const EdgeInsets.all(PrilaSpace.md + 2),
             child: Row(
               children: [
-                Icon(applied ? LucideIcons.circleCheck : LucideIcons.percent, size: 20, color: applied ? c.pickupGreen : c.textPrimary),
+                Icon(
+                  applied ? LucideIcons.circleCheck : LucideIcons.percent,
+                  size: 20,
+                  color: applied ? c.pickupGreen : c.textPrimary,
+                ),
                 const SizedBox(width: PrilaSpace.md),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(offer.code, style: text.titleSmall?.copyWith(letterSpacing: 0.5)),
+                      Text(
+                        offer.code,
+                        style: text.titleSmall?.copyWith(letterSpacing: 0.5),
+                      ),
                       Text(offer.title, style: text.bodySmall),
                       if (tags.isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 2),
-                          child: Text(tags.join(' · '), style: text.labelSmall?.copyWith(color: c.textMuted)),
+                          child: Text(
+                            tags.join(' · '),
+                            style: text.labelSmall?.copyWith(
+                              color: c.textMuted,
+                            ),
+                          ),
                         ),
                     ],
                   ),
@@ -260,7 +332,10 @@ class _OfferTile extends StatelessWidget {
                   const SizedBox(width: PrilaSpace.md),
                   Text(
                     l10n.couponSave(inrExact(saving)),
-                    style: text.labelLarge?.copyWith(color: c.pickupGreen, fontWeight: FontWeight.w700),
+                    style: text.labelLarge?.copyWith(
+                      color: c.pickupGreen,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ],
               ],

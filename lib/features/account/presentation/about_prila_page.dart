@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:customer/core/config/bootstrap_models.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/layout/responsive.dart';
 import 'package:customer/core/theme/prila_theme.dart';
@@ -41,8 +42,8 @@ class AboutPrilaPage extends ConsumerWidget {
                   const SizedBox(height: PrilaSpace.lg),
                   FlatCard(
                     children: [
-                      NavRow(icon: LucideIcons.shield, title: l10n.aboutPrivacyPolicy, onTap: () => open(boot?.privacyUrl)),
-                      NavRow(icon: LucideIcons.fileText, title: l10n.aboutTermsOfUse, onTap: () => open(boot?.termsUrl)),
+                      NavRow(icon: LucideIcons.shield, title: l10n.aboutPrivacyPolicy, onTap: () => open(boot?.privacyUrl ?? kDefaultPrivacyUrl)),
+                      NavRow(icon: LucideIcons.fileText, title: l10n.aboutTermsOfUse, onTap: () => open(boot?.termsUrl ?? kDefaultTermsUrl)),
                       NavRow(
                         icon: LucideIcons.scale,
                         title: l10n.aboutLicenses,

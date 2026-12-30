@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:customer/core/theme/prila_theme.dart';
+import 'package:customer/core/ui/app_transitions.dart';
 import 'package:customer/core/widgets/prila_logo.dart';
 
 /// Outlined (inactive) / filled (active) icon pair per tab: Home, Rides, Wallet, Account.
@@ -110,9 +111,10 @@ class _NavItem extends StatelessWidget {
         child: Center(
           child: FittedBox(
             fit: BoxFit.scaleDown,
+            // Active pill: crisp fill change in step with the tab fade-through (instant with reduce-motion).
             child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOutCubic,
+              duration: AppMotion.of(context, AppMotion.tab),
+              curve: AppMotion.curve,
               padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
               decoration: BoxDecoration(color: pillFill, borderRadius: BorderRadius.circular(26)),
               child: Column(

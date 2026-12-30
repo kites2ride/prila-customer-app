@@ -17,6 +17,11 @@ const kTerminalRideStatuses = {
   'no_pilot_found',
 };
 
+/// A ride that is still going (requested … in_progress): same rule as Home's "Active ride" banner.
+/// The session keeps a finished ride after polling stops, so "something held" is not enough.
+bool isLiveRide(Map<String, dynamic>? ride) =>
+    ride != null && !kTerminalRideStatuses.contains(ride['status'] as String?);
+
 /// Facade: REST is source of truth; polling keeps UI in sync (socket optional later).
 final rideSessionProvider =
     StateNotifierProvider<
@@ -119,9 +124,38 @@ class RideSessionController
     });
   }
 
-  void _managePoll(Map<String, dynamic>? ride) {
+  /// Stops polling and invalidates any `tick()` already in flight, so its late answer can never write
+  /// over what we just applied (a cancelled ride, or "no active ride").
+  void _stopWatching() {
     _poll?.cancel();
-    if (ride == null) return;
+    _poll = null;
+    _watchGen++;
+    _ref.read(rideReconnectingProvider.notifier).state = false;
+  }
+
+  /// The ride ended on this device (e.g. the rider's own cancel succeeded): mark it finished locally
+  /// instead of waiting for a round-trip. Polling stops and an in-flight poll is dropped. Map, pickup and
+  /// drop stay, so a screen still fading out never redraws empty, and Home treats it as ended at once
+  /// (`kTerminalRideStatuses`). A different ride, or nothing held, is left alone.
+  void markTerminalLocal(String rideId, String status) {
+    if (!mounted) return;
+    _stopWatching();
+    final cur = state.valueOrNull;
+    if (cur == null || cur['id'] != rideId) return;
+    state = AsyncValue.data({
+      ...cur,
+      'status': status,
+      // Newer than any snapshot already sent, so a stray older response is rejected by isStale().
+      'updatedAt': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
+  void _managePoll(Map<String, dynamic>? ride) {
+    if (ride == null) {
+      _stopWatching(); // an in-flight tick from the old watch() must not bring the ride back
+      return;
+    }
+    _poll?.cancel();
     final id = ride['id'] as String?;
     if (id != null) watch(id);
   }

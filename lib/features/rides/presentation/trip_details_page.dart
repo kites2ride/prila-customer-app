@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:customer/core/ui/app_transitions.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/errors/app_failure.dart';
 import 'package:customer/core/layout/responsive.dart';
@@ -295,13 +296,7 @@ class _TripBody extends ConsumerWidget {
                     label: l10n.receipt,
                     onTap: () => _showReceipt(context, trip),
                   ),
-                  _PillButton(
-                    icon: LucideIcons.fileText,
-                    label: l10n.invoice,
-                    onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(l10n.invoiceSoon)),
-                    ),
-                  ),
+                  // "Invoice" stays hidden until GST invoices exist.
                 ],
               ),
               const SizedBox(height: 20),
@@ -321,15 +316,7 @@ class _TripBody extends ConsumerWidget {
             const SizedBox(height: 20),
             Divider(height: 1, indent: 44, color: c.borderNav),
             if (completed) ...[
-              _ActionRow(
-                icon: LucideIcons.handCoins,
-                title: l10n.noTip,
-                action: l10n.addTip,
-                onAction: () =>
-                    ScaffoldMessenger.of(context)
-                        .showSnackBar(SnackBar(content: Text(l10n.tipSoon))),
-              ),
-              Divider(height: 1, indent: 44, color: c.borderNav),
+              // "Add tip" stays hidden until tipping exists.
               _ActionRow(
                 icon: LucideIcons.star,
                 iconColor: rating != null ? c.ratingAmber : null,
@@ -696,6 +683,7 @@ class _ActionRow extends StatelessWidget {
 Future<void> _sheet(BuildContext context, WidgetBuilder builder) =>
     showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppTransitions.sheetStyle(context),
       isScrollControlled: true,
       useSafeArea: true,
       builder: (ctx) => Padding(

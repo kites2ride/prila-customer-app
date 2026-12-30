@@ -91,6 +91,28 @@ class _RideHistoryTabState extends ConsumerState<RideHistoryTab> {
       items.where((r) => _isCancelled(r['status']?.toString() ?? '')).toList(),
   };
 
+  Future<void> _refresh() async {
+    try {
+      ref.invalidate(rideHistoryProvider);
+      await ref.read(rideHistoryProvider.future);
+    } catch (_) {}
+  }
+
+  /// Empty / error states stay centred but can still be pulled to refresh.
+  Widget _pullable(Widget child) => RefreshIndicator(
+    color: Theme.of(context).colorScheme.primary,
+    onRefresh: _refresh,
+    child: LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.maxHeight),
+          child: child,
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -146,17 +168,21 @@ class _RideHistoryTabState extends ConsumerState<RideHistoryTab> {
             Expanded(
               child: async.when(
                 loading: () => const TripListSkeleton(),
-                error: (e, _) => ErrorState(
-                  message: e.toString(),
-                  onRetry: () => ref.invalidate(rideHistoryProvider),
+                error: (e, _) => _pullable(
+                  ErrorState(
+                    message: e.toString(),
+                    onRetry: () => ref.invalidate(rideHistoryProvider),
+                  ),
                 ),
                 data: (all) {
                   final items = _filtered(all);
                   if (items.isEmpty)
-                    return EmptyState(message: l10n.noRidesYet);
+                    return _pullable(EmptyState(message: l10n.noRidesYet));
                   return RefreshIndicator(
-                    onRefresh: () async => ref.invalidate(rideHistoryProvider),
+                    color: Theme.of(context).colorScheme.primary,
+                    onRefresh: _refresh,
                     child: ListView.separated(
+                      physics: const AlwaysScrollableScrollPhysics(),
                       padding: EdgeInsets.only(bottom: context.navBottomSpace),
                       itemCount: items.length,
                       // Inset past the vehicle tile so the line starts under the text.

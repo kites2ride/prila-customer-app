@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:customer/core/ui/app_transitions.dart';
 import 'package:customer/core/support/external_launcher.dart';
 import 'package:customer/core/support/support_config_service.dart';
 import 'package:customer/core/theme/prila_theme.dart';
@@ -10,6 +11,7 @@ import 'package:customer/l10n/app_localizations.dart';
 Future<void> showLoginHelpSheet(BuildContext context) =>
     showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppTransitions.sheetStyle(context),
       isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,

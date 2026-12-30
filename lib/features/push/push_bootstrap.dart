@@ -13,6 +13,9 @@ import 'package:customer/features/notifications/application/notification_inbox.d
 import 'package:customer/features/push/data/devices_repository.dart';
 import 'package:customer/features/profile/data/account_profile.dart' show accountProfileProvider;
 import 'package:customer/features/push/topic_subscription.dart';
+import 'package:customer/features/push/push_navigation.dart';
+import 'package:customer/features/coupons/application/coupon_providers.dart';
+import 'package:customer/features/home/application/home_tab_request.dart';
 
 var _listenersWired = false;
 
@@ -53,7 +56,14 @@ Future<void> bootstrapPush(ProviderContainer ref) async {
 
     void open(Map<String, dynamic> data) {
       ref.invalidate(accountProfileProvider); // e.g. student approval: never show a stale status
-      router.push(customerRouteFromData(data) ?? '/notifications');
+      openCustomerPushTarget(
+        data,
+        couponsEnabled: ref.read(couponsEnabledProvider),
+        go: router.go,
+        push: router.push,
+        selectTab: (i) => ref.read(homeTabRequestProvider.notifier).state = i,
+        fallback: '/notifications',
+      );
     }
 
     // A city change (new bootstrap) moves the subscription to the new topic.

@@ -5,11 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:customer/core/config/bootstrap_models.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/errors/app_failure.dart';
 import 'package:customer/core/errors/error_text.dart';
 import 'package:customer/core/widgets/tilt_illustration.dart';
 import 'package:customer/features/auth/data/auth_repository.dart';
+import 'package:customer/features/auth/data/phone_hint_source.dart';
 import 'package:customer/features/auth/presentation/auth_shell.dart';
 import 'package:customer/features/auth/presentation/otp_page.dart';
 import 'package:customer/features/support/help_router.dart';
@@ -63,11 +65,24 @@ class _PhoneLoginPageState extends ConsumerState<PhoneLoginPage> with SingleTick
   @override
   void initState() {
     super.initState();
-    _termsTap = TapGestureRecognizer()..onTap = () => _openLegal(ref.read(bootstrapProvider).valueOrNull?.termsUrl);
-    _privacyTap = TapGestureRecognizer()..onTap = () => _openLegal(ref.read(bootstrapProvider).valueOrNull?.privacyUrl);
+    _termsTap = TapGestureRecognizer()..onTap = () => _openLegal(ref.read(bootstrapProvider).valueOrNull?.termsUrl ?? kDefaultTermsUrl);
+    _privacyTap = TapGestureRecognizer()..onTap = () => _openLegal(ref.read(bootstrapProvider).valueOrNull?.privacyUrl ?? kDefaultPrivacyUrl);
     _controller.text = widget.initialPhone ?? '';
     _controller.addListener(() => setState(() {}));
     _focus.addListener(() => setState(() {}));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _maybeAskPhoneHint());
+  }
+
+  // Android Phone Number Hint: offered at most once per page session (on open with an empty field,
+  // else on the first tap of the empty field). Fills the number; the user still taps Next.
+  var _hintAsked = false;
+
+  Future<void> _maybeAskPhoneHint() async {
+    if (!mounted || _hintAsked || _otpPhone != null || _controller.text.isNotEmpty) return;
+    _hintAsked = true;
+    final phone = normalizeIndianMobile(await ref.read(phoneHintSourceProvider).request());
+    if (!mounted || phone == null || _controller.text.isNotEmpty) return;
+    _controller.value = TextEditingValue(text: phone, selection: TextSelection.collapsed(offset: phone.length));
   }
 
   @override
@@ -195,6 +210,7 @@ class _PhoneLoginPageState extends ConsumerState<PhoneLoginPage> with SingleTick
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       textInputAction: TextInputAction.done,
                       onSubmitted: (_) => _submit(),
+                      onTap: _maybeAskPhoneHint,
                       cursorColor: ink,
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ink, fontFeatures: const [FontFeature.tabularFigures()]),
                       decoration: InputDecoration(

@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:customer/core/network/api_client.dart';
+import 'package:customer/features/account/domain/account_deleted_info.dart';
 import 'package:customer/features/support/domain/support_ticket.dart';
 
 final supportRepositoryProvider = Provider<SupportRepository>(
@@ -51,9 +52,12 @@ class SupportRepository {
   }
 
   /// `DELETE /rider/account`. 409 `ACTIVE_RIDE_IN_PROGRESS` while a ride is live.
-  Future<void> deleteAccount() async {
+  /// Returns whether the one-time restore can still be requested (drives the post-delete popup).
+  Future<AccountDeletedInfo> deleteAccount() async {
     try {
-      await _dio.delete<dynamic>('/rider/account');
+      final res = await _dio.delete<dynamic>('/rider/account');
+      final d = res.data;
+      return AccountDeletedInfo.fromJson(d is Map ? d.cast<String, dynamic>() : null);
     } catch (e) {
       throw mapDioError(e);
     }

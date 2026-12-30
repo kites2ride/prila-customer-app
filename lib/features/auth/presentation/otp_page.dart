@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:flutter/services.dart';
 import 'package:customer/features/profile/data/account_profile.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,9 +14,31 @@ import 'package:customer/core/widgets/otp_boxes.dart';
 import 'package:customer/core/layout/responsive.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/prila_button.dart';
+import 'package:customer/core/widgets/prila_map.dart' show mapStylesProvider;
 import 'package:customer/features/auth/data/auth_repository.dart';
+import 'package:customer/features/auth/data/sms_code_source.dart';
+import 'package:customer/features/home/application/current_area.dart';
+import 'package:customer/features/places/data/places_repository.dart' show myPlacesProvider;
 import 'package:customer/features/auth/presentation/auth_shell.dart';
+import 'package:customer/features/account/domain/account_deleted_info.dart';
+import 'package:customer/features/account/presentation/account_deleted_dialog.dart';
 import 'package:customer/l10n/app_localizations.dart';
+
+/// Warms what Home paints first (map style, area chip, saved places) while the green "verified"
+/// pause plays, so Home opens populated. Fire-and-forget; errors are ignored (Home retries anyway).
+/// None of these watch the session providers, so reading them before they are invalidated is safe.
+/// Overridden with a no-op in widget tests.
+final homeWarmupProvider = Provider<void Function()>((ref) => () {
+      for (final f in <Future<Object?> Function()>[
+        () => ref.read(mapStylesProvider.future),
+        () => ref.read(currentAreaProvider.future),
+        () => ref.read(myPlacesProvider.future),
+      ]) {
+        try {
+          unawaited(f().then<void>((_) {}, onError: (Object _) {}));
+        } catch (_) {}
+      }
+    });
 
 class OtpPage extends ConsumerStatefulWidget {
   const OtpPage({super.key, required this.phone, this.debugCode, this.embedded = false, this.onChangeNumber, this.busy});
@@ -61,11 +85,22 @@ class _OtpPageState extends ConsumerState<OtpPage> {
   var _codeError = false;
   // Code accepted: green cells + button stays busy until the next screen takes over (no flash back to "Verify").
   var _verified = false;
+  // Android SMS Retriever: bumped on every (re)start / dispose so a stale SMS result is ignored.
+  late final SmsCodeSource _sms;
+  var _smsGen = 0;
 
   @override
   void initState() {
     super.initState();
     _startCountdown();
+    _sms = ref.read(smsCodeSourceProvider);
+    _listenForSms();
+    if (kDebugMode) {
+      // Add this hash to the end of the MSG91 OTP template (debug and release hashes differ).
+      _sms.appSignature().then((h) {
+        if (h != null) debugPrint('Prila SMS Retriever app hash: $h');
+      });
+    }
     // Only a DEMO_OTP=true build (see AppEnv.demoOtp); every other build waits for the SMS code.
     // Never auto-fill an OTP a server sends in a normal release build.
     if (AppEnv.showDebugOtp) {
@@ -89,9 +124,28 @@ class _OtpPageState extends ConsumerState<OtpPage> {
     });
   }
 
+  /// Waits for the OTP SMS (Android only; a no-op elsewhere). A code that arrives fills the boxes
+  /// and verifies exactly like a typed full code.
+  void _listenForSms() {
+    final gen = ++_smsGen;
+    _sms.listen(digits: _otpDigits).then((code) {
+      if (!mounted || gen != _smsGen || code == null || _loading || _verified) return;
+      setState(() {
+        _otpCode = code;
+        _otpLength = code.length;
+        _codeError = false;
+        _error = null;
+        _boxesGeneration++; // rebuild the boxes showing the SMS code
+      });
+      _verify();
+    });
+  }
+
   @override
   void dispose() {
     _timer?.cancel();
+    _smsGen++;
+    unawaited(_sms.cancel());
     super.dispose();
   }
 
@@ -113,6 +167,7 @@ class _OtpPageState extends ConsumerState<OtpPage> {
         _boxesGeneration++; // fresh, empty boxes: no stale digits from the previous code
       });
       _startCountdown();
+      _listenForSms(); // a new SMS is on its way
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context).otpResent)),
       );
@@ -177,6 +232,28 @@ class _OtpPageState extends ConsumerState<OtpPage> {
       widget.busy?.value = false;
       if (!mounted) return;
       final l10n = AppLocalizations.of(context);
+      if (e is AppFailure && e.code == 'ACCOUNT_DELETED') {
+        // Deleted account: no session was issued. Explain restore options and stay off /home.
+        setState(() {
+          _loading = false;
+          _error = otpErrorText(l10n, e);
+          _otpCode = '';
+          _boxesGeneration++;
+        });
+        // Drop the keyboard first so the popup doesn't open mid-resize (same settle as "Change number").
+        _smsGen++;
+        final hadFocus = FocusManager.instance.primaryFocus != null;
+        FocusManager.instance.primaryFocus?.unfocus();
+        HapticFeedback.mediumImpact();
+        if (hadFocus) await Future<void>.delayed(const Duration(milliseconds: 120));
+        if (!mounted) return;
+        await showAccountDeletedDialog(
+          context,
+          AccountDeletedInfo.fromJson(e is ServerFailure ? e.details : null),
+          phone: widget.phone,
+        );
+        return;
+      }
       setState(() {
         _loading = false;
         _error = switch (e) {
@@ -204,6 +281,10 @@ class _OtpPageState extends ConsumerState<OtpPage> {
     HapticFeedback.lightImpact();
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _verified = true);
+    _smsGen++;
+    unawaited(_sms.cancel());
+    // Existing riders land on Home: start its first reads during the pause below.
+    if (target == '/home') ref.read(homeWarmupProvider)();
     if (!MediaQuery.disableAnimationsOf(context)) {
       await Future<void>.delayed(const Duration(milliseconds: 380));
     }
@@ -212,6 +293,9 @@ class _OtpPageState extends ConsumerState<OtpPage> {
     router.go(target);
     ref.invalidate(authSessionProvider);
     ref.invalidate(accountProfileProvider);
+    // Re-read bootstrap now that requests carry the rider's token: per-user parts (the "new users only" Home
+    // promo) were answered for a signed-out caller at splash. Failures fall back to the cached copy.
+    unawaited(ref.read(bootstrapProvider.notifier).refresh());
   }
 
   List<Widget> _content(ThemeData base, AppLocalizations l10n, Color muted) => [
@@ -321,7 +405,7 @@ class _OtpPageState extends ConsumerState<OtpPage> {
     if (widget.embedded) {
       return Theme(
         data: themed,
-        child: AuthStepLayout(children: _content(base, l10n, muted), cta: cta),
+        child: AuthStepLayout(cta: cta, children: _content(base, l10n, muted)),
       );
     }
     return Theme(

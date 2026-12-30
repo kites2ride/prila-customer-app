@@ -29,6 +29,8 @@ class BootstrapConfig {
     this.promoImageUrl,
     this.promoCta,
     this.promoAction,
+    this.promoKey,
+    this.promoFrequency = 'once',
     this.searchMinChars = 3,
     this.searchDebounceMs = 400,
     this.inServiceArea,
@@ -83,6 +85,17 @@ class BootstrapConfig {
   /// Validated deep link of the promo (https or an allowlisted route); null → the banner has no button.
   final AccountAction? promoAction;
 
+  /// Version key of the live promo (changes whenever Admin edits or replaces it); dismissals are stored per key.
+  final String? promoKey;
+
+  /// How often a dismissed promo may come back: `once`, `daily`, `weekly` or `every_open`.
+  final String promoFrequency;
+
+  /// Whether the home promo has anything to show: a title or an https image (same rule as Admin's validation).
+  bool get promoHasContent =>
+      promoEnabled &&
+      ((promoTitle?.trim().isNotEmpty ?? false) || promoImageUrl != null);
+
   /// Server-driven search tuning (maps config) — never hardcode business numbers.
   final int searchMinChars;
   final int searchDebounceMs;
@@ -136,6 +149,8 @@ class BootstrapConfig {
     ],
     cityName: null,
     acceptTimeoutSec: 15,
+    termsUrl: kDefaultTermsUrl,
+    privacyUrl: kDefaultPrivacyUrl,
   );
 
   factory BootstrapConfig.fromJson(Map<String, dynamic> json) {
@@ -188,23 +203,26 @@ class BootstrapConfig {
           ? (matching['boostMaxPaise'] as num).toInt()
           : 0,
       supportPhone: support['phone'] as String?,
-      termsUrl: _httpsOrNull(support['termsUrl']),
-      privacyUrl: _httpsOrNull(support['privacyUrl']),
+      termsUrl: _httpsOrNull(support['termsUrl']) ?? kDefaultTermsUrl,
+      privacyUrl: _httpsOrNull(support['privacyUrl']) ?? kDefaultPrivacyUrl,
       sosNumbers: sosRaw is List
           ? sosRaw.map((e) => e.toString()).toList()
           : const <String>[],
       promoEnabled: promo['enabled'] == true,
       promoTitle: promo['title'] as String?,
-      promoBody:
-          promo['body'] as String? ??
-          promo['cta'] as String? ??
-          promo['subtitle'] as String?,
-      promoImageUrl: promo['imageUrl'] as String?,
+      // The CTA is the button label, never repeated as the message.
+      promoBody: promo['body'] as String? ?? promo['subtitle'] as String?,
+      promoImageUrl: _httpsOrNull(promo['imageUrl']),
       promoCta:
           promo['cta'] is String && (promo['cta'] as String).trim().isNotEmpty
           ? (promo['cta'] as String).trim()
           : null,
       promoAction: AccountAction.fromLink(promo['deepLink']),
+      promoKey: _promoKeyOf(promo),
+      promoFrequency: switch (promo['frequency']) {
+        final String f when const {'once', 'daily', 'weekly', 'every_open'}.contains(f) => f,
+        _ => 'once',
+      },
       searchMinChars: ((maps['autocompleteMinChars'] as num?)?.toInt() ?? 3)
           .clamp(1, 10),
       searchDebounceMs:
@@ -338,6 +356,27 @@ class ServiceTile {
     'badge': badge.toJson(),
     'capacity': capacity,
   };
+}
+
+/// Safe defaults (rule 01: fall back when config is blank/unavailable) so the legal links on the sign-in and About
+/// pages always open something. Admin → Settings → Legal (`termsUrl` / `privacyUrl`) overrides these.
+const kDefaultTermsUrl = 'https://prila.in/terms';
+const kDefaultPrivacyUrl = 'https://prila.in/privacy';
+
+/// Server `key`; older servers send none, so fall back to the campaign id, then to the visible content.
+String? _promoKeyOf(Map<String, dynamic> promo) {
+  final k = promo['key'];
+  if (k is String && k.trim().isNotEmpty) return k.trim();
+  final c = promo['campaignId'];
+  if (c is String && c.trim().isNotEmpty) return 'c:${c.trim()}';
+  final parts = [promo['title'], promo['body'], promo['imageUrl'], promo['deepLink']].whereType<String>().join('|');
+  if (parts.isEmpty) return null;
+  // FNV-1a: stable across app runs (String.hashCode is not guaranteed to be).
+  var h = 0x811c9dc5;
+  for (final unit in parts.codeUnits) {
+    h = ((h ^ unit) * 0x01000193) & 0xffffffff;
+  }
+  return 'h:${h.toRadixString(16)}';
 }
 
 String? _httpsOrNull(Object? v) {

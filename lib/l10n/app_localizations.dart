@@ -632,6 +632,12 @@ abstract class AppLocalizations {
   /// **'Submit rating'**
   String get submitRating;
 
+  /// No description provided for @ratingThanks.
+  ///
+  /// In en, this message translates to:
+  /// **'Thanks for rating!'**
+  String get ratingThanks;
+
   /// No description provided for @noRidesYet.
   ///
   /// In en, this message translates to:
@@ -1454,18 +1460,6 @@ abstract class AppLocalizations {
   /// **'App & More'**
   String get appAndMore;
 
-  /// No description provided for @earnTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Earn by driving or delivering'**
-  String get earnTitle;
-
-  /// No description provided for @earnSub.
-  ///
-  /// In en, this message translates to:
-  /// **'Join as a Prila Pilot'**
-  String get earnSub;
-
   /// No description provided for @languageTitle.
   ///
   /// In en, this message translates to:
@@ -1706,18 +1700,6 @@ abstract class AppLocalizations {
   /// **'Receipt'**
   String get receipt;
 
-  /// No description provided for @invoice.
-  ///
-  /// In en, this message translates to:
-  /// **'Invoice'**
-  String get invoice;
-
-  /// No description provided for @invoiceSoon.
-  ///
-  /// In en, this message translates to:
-  /// **'Invoices are not available yet'**
-  String get invoiceSoon;
-
   /// No description provided for @fareBreakdown.
   ///
   /// In en, this message translates to:
@@ -1789,24 +1771,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'UPI'**
   String get payUpi;
-
-  /// No description provided for @noTip.
-  ///
-  /// In en, this message translates to:
-  /// **'No tip added'**
-  String get noTip;
-
-  /// No description provided for @addTip.
-  ///
-  /// In en, this message translates to:
-  /// **'Add tip'**
-  String get addTip;
-
-  /// No description provided for @tipSoon.
-  ///
-  /// In en, this message translates to:
-  /// **'Tipping is coming soon'**
-  String get tipSoon;
 
   /// No description provided for @noRating.
   ///
@@ -1993,18 +1957,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{min} min · Drop {time}'**
   String tripMinDrop(String min, String time);
-
-  /// No description provided for @addStop.
-  ///
-  /// In en, this message translates to:
-  /// **'Add stop'**
-  String get addStop;
-
-  /// No description provided for @addStopSoon.
-  ///
-  /// In en, this message translates to:
-  /// **'Multiple stops are coming soon'**
-  String get addStopSoon;
 
   /// No description provided for @offers.
   ///
@@ -2305,6 +2257,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Call Captain'**
   String get callCaptain;
+
+  /// No description provided for @chatWithCaptain.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat with Captain'**
+  String get chatWithCaptain;
+
+  /// No description provided for @chatMessageHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Type a message'**
+  String get chatMessageHint;
+
+  /// No description provided for @chatSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send'**
+  String get chatSend;
+
+  /// No description provided for @chatEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No messages yet. Tap a quick reply or type a message.'**
+  String get chatEmpty;
+
+  /// No description provided for @chatClosed.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat is closed for this ride.'**
+  String get chatClosed;
+
+  /// No description provided for @chatUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Chat is not available right now.'**
+  String get chatUnavailable;
+
+  /// No description provided for @chatQuickRepliesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick replies'**
+  String get chatQuickRepliesLabel;
+
+  /// No description provided for @chatQuickWhereAreYou.
+  ///
+  /// In en, this message translates to:
+  /// **'Where are you?'**
+  String get chatQuickWhereAreYou;
+
+  /// No description provided for @chatQuickAtPickup.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m at the pickup point'**
+  String get chatQuickAtPickup;
+
+  /// No description provided for @chatQuickComingNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Coming now'**
+  String get chatQuickComingNow;
+
+  /// No description provided for @chatQuickWait2.
+  ///
+  /// In en, this message translates to:
+  /// **'Please wait 2 mins'**
+  String get chatQuickWait2;
+
+  /// No description provided for @chatQuickCallMe.
+  ///
+  /// In en, this message translates to:
+  /// **'Call me'**
+  String get chatQuickCallMe;
 
   /// No description provided for @nudgeFindAnother.
   ///
@@ -2899,18 +2923,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t update your Ride PIN. Please try again.'**
   String get ridePinRefreshFailed;
-
-  /// No description provided for @settingsSafety.
-  ///
-  /// In en, this message translates to:
-  /// **'Safety'**
-  String get settingsSafety;
-
-  /// No description provided for @ridePinSettingsSub.
-  ///
-  /// In en, this message translates to:
-  /// **'Share it only with your pilot at pickup'**
-  String get ridePinSettingsSub;
 
   /// No description provided for @rideOtpLabel.
   ///
@@ -3623,7 +3635,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsDeleteAccountBody.
   ///
   /// In en, this message translates to:
-  /// **'Your account, ride history and saved places will be permanently deleted. This cannot be undone.'**
+  /// **'Your account will be closed immediately and your saved places removed. You can\'t undo this yourself: to get the account back you must email our support team, and a restore can be done only once.'**
   String get settingsDeleteAccountBody;
 
   /// No description provided for @settingsDeleteAccountAction.
@@ -3637,6 +3649,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'You have a ride in progress. Finish or cancel it before deleting your account.'**
   String get deleteAccountActiveRide;
+
+  /// No description provided for @logoutBlockedActiveRide.
+  ///
+  /// In en, this message translates to:
+  /// **'You have a ride in progress. Finish or cancel it before logging out.'**
+  String get logoutBlockedActiveRide;
+
+  /// No description provided for @gateBackToRide.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to your ride'**
+  String get gateBackToRide;
 
   /// No description provided for @deleteAccountFailed.
   ///
@@ -4393,6 +4417,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'your emergency contact'**
   String get sosContactDefaultName;
+
+  /// No description provided for @updateContactSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Still can\'t update? Contact Prila support and we\'ll help you.'**
+  String get updateContactSupport;
+
+  /// No description provided for @errorSignInAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Please sign in again'**
+  String get errorSignInAgain;
+
+  /// No description provided for @errorTooManyRequests.
+  ///
+  /// In en, this message translates to:
+  /// **'Too many requests. Please wait a moment and try again.'**
+  String get errorTooManyRequests;
+
+  /// Screen-reader label of an image-only Home promo
+  ///
+  /// In en, this message translates to:
+  /// **'Offer'**
+  String get promoImageLabel;
+
+  /// Screen-reader label of the close (x) button on the Home promo
+  ///
+  /// In en, this message translates to:
+  /// **'Hide this offer'**
+  String get promoDismiss;
+
+  /// Delete-account confirmation when the phone's one-time restore was already used
+  ///
+  /// In en, this message translates to:
+  /// **'Your account will be closed immediately and permanently. Your one-time restore has already been used, so this account can never be restored again.'**
+  String get settingsDeleteAccountBodyPermanent;
+
+  /// No description provided for @accountDeletedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Account deleted'**
+  String get accountDeletedTitle;
+
+  /// No description provided for @accountDeletedRestoreBody.
+  ///
+  /// In en, this message translates to:
+  /// **'You cannot get it back automatically—if you want to request it back, please email our support team. This restore can only be done once.'**
+  String get accountDeletedRestoreBody;
+
+  /// No description provided for @accountPermanentlyDeletedTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Account permanently deleted'**
+  String get accountPermanentlyDeletedTitle;
+
+  /// No description provided for @accountPermanentlyDeletedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Because your one-time restore request was already used, this account cannot be restored again.'**
+  String get accountPermanentlyDeletedBody;
+
+  /// No description provided for @accountDeletedEmailSupport.
+  ///
+  /// In en, this message translates to:
+  /// **'Email support'**
+  String get accountDeletedEmailSupport;
+
+  /// No description provided for @accountDeletedDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get accountDeletedDone;
+
+  /// No description provided for @accountDeletedOk.
+  ///
+  /// In en, this message translates to:
+  /// **'OK'**
+  String get accountDeletedOk;
+
+  /// No description provided for @accountDeletedCopyEmail.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy email address'**
+  String get accountDeletedCopyEmail;
+
+  /// No description provided for @accountDeletedEmailCopied.
+  ///
+  /// In en, this message translates to:
+  /// **'Email address copied'**
+  String get accountDeletedEmailCopied;
+
+  /// No description provided for @accountDeletedNoMailApp.
+  ///
+  /// In en, this message translates to:
+  /// **'No email app found. We copied the support email address: paste it into any email app.'**
+  String get accountDeletedNoMailApp;
+
+  /// Inline error under the OTP boxes when the number belongs to a deleted account
+  ///
+  /// In en, this message translates to:
+  /// **'This account was deleted.'**
+  String get accountDeletedLoginError;
+
+  /// Pre-filled body of the account-restore email (subject stays in English)
+  ///
+  /// In en, this message translates to:
+  /// **'Hi Prila Support,\n\nPlease restore my deleted Prila account.\nRegistered phone number: {phone}\n\nThank you.'**
+  String accountRestoreEmailBody(String phone);
 }
 
 class _AppLocalizationsDelegate

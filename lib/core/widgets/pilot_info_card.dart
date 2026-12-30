@@ -9,7 +9,7 @@ import 'package:customer/l10n/app_localizations.dart';
 /// against the vehicle at the pickup. Never shows the pilot's phone number; a Call button appears only
 /// when the page passes [onCall] (server sends `pilotPhone` just until pickup).
 class PilotInfoCard extends StatelessWidget {
-  const PilotInfoCard({super.key, required this.pilot, this.shakti = false, this.onCall});
+  const PilotInfoCard({super.key, required this.pilot, this.shakti = false, this.onCall, this.onChat});
 
   /// `ride.pilot` from the API: {name, vehicleType, vehicleNumber, rating, ratingCount, photoUrl}.
   final Map<String, dynamic> pilot;
@@ -20,6 +20,9 @@ class PilotInfoCard extends StatelessWidget {
 
   /// Dials the pilot. Null hides the button (no phone, or the trip has started).
   final VoidCallback? onCall;
+
+  /// Opens the in-ride chat. Null hides the button (chat switched off, or closed for this ride).
+  final VoidCallback? onChat;
 
   String _vehicleLabel(AppLocalizations l10n, String? type) => switch (type) {
         'bike' => l10n.vehicleBike,
@@ -102,6 +105,30 @@ class PilotInfoCard extends StatelessWidget {
                 ],
               ),
             ),
+            if (onChat != null) ...[
+              const SizedBox(width: PrilaSpace.sm),
+              Tooltip(
+                message: l10n.chatWithCaptain,
+                child: Semantics(
+                  button: true,
+                  label: l10n.chatWithCaptain,
+                  excludeSemantics: true,
+                  child: Material(
+                    color: colors.bgSecondary,
+                    shape: CircleBorder(side: BorderSide(color: colors.borderStrong, width: 1.5)),
+                    child: InkWell(
+                      customBorder: const CircleBorder(),
+                      onTap: onChat,
+                      child: SizedBox(
+                        width: 52,
+                        height: 52,
+                        child: Icon(LucideIcons.messageCircle, size: 22, color: colors.textPrimary),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
             if (onCall != null) ...[
               const SizedBox(width: PrilaSpace.sm),
               Tooltip(
@@ -148,9 +175,16 @@ class _Plate extends StatelessWidget {
         borderRadius: BorderRadius.circular(PrilaRadius.chip),
         border: Border.all(color: c.borderDefault),
       ),
-      child: Text(
-        number.toUpperCase(),
-        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 1.2),
+      // One line always ("TS 09 AB 1234"): shrink to fit on narrow phones / big text instead of wrapping.
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: AlignmentDirectional.centerStart,
+        child: Text(
+          number.toUpperCase(),
+          maxLines: 1,
+          softWrap: false,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 1.2),
+        ),
       ),
     );
   }

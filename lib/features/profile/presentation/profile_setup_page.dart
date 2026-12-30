@@ -6,7 +6,7 @@ import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/errors/app_failure.dart';
 import 'package:customer/core/layout/responsive.dart';
 import 'package:customer/core/storage/secure_store.dart';
-import 'package:customer/features/auth/data/auth_repository.dart';
+import 'package:customer/features/account/application/rider_logout.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/prila_button.dart';
 import 'package:customer/core/widgets/success_check.dart';
@@ -132,8 +132,15 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
 
   /// Wrong number? Sign out cleanly and start again from login.
   Future<void> _logout() async {
-    await ref.read(authRepositoryProvider).logout();
-    ref.invalidate(authSessionProvider);
+    // Same guarded sign-out as Settings: never while a ride is live.
+    if (await ref.read(riderLogoutFlowProvider).run() == RiderLogoutResult.blockedActiveRide) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).logoutBlockedActiveRide)),
+        );
+      }
+      return;
+    }
     ref.invalidate(accountProfileProvider);
     if (mounted) context.go('/login');
   }

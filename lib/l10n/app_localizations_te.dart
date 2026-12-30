@@ -275,7 +275,7 @@ class AppLocalizationsTe extends AppLocalizations {
   String get searchingPilots => 'సమీప పైలట్లను వెతుకుతున్నాం';
 
   @override
-  String get shareOtp => 'ప్రారంభించడానికి ఈ OTP ని పైలట్‌తో పంచుకోండి';
+  String get shareOtp => 'ఈ OTP ని పైలట్‌కు చెప్పండి';
 
   @override
   String get fare => 'ఛార్జీ';
@@ -294,6 +294,9 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get submitRating => 'రేటింగ్ సమర్పించండి';
+
+  @override
+  String get ratingThanks => 'రేటింగ్ ఇచ్చినందుకు ధన్యవాదాలు!';
 
   @override
   String get noRidesYet => 'ఇంకా రైడ్స్ లేవు — మొదటి ట్రిప్ బుక్ చేయండి';
@@ -739,12 +742,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get appAndMore => 'యాప్ & మరిన్ని';
 
   @override
-  String get earnTitle => 'డ్రైవింగ్ లేదా డెలివరీతో సంపాదించండి';
-
-  @override
-  String get earnSub => 'ప్రిలా పైలట్‌గా చేరండి';
-
-  @override
   String get languageTitle => 'భాషను ఎంచుకోండి';
 
   @override
@@ -870,12 +867,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String get receipt => 'రసీదు';
 
   @override
-  String get invoice => 'ఇన్‌వాయిస్';
-
-  @override
-  String get invoiceSoon => 'ఇన్‌వాయిస్‌లు ఇంకా అందుబాటులో లేవు';
-
-  @override
   String get fareBreakdown => 'ఛార్జీ వివరాలు';
 
   @override
@@ -914,15 +905,6 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get payUpi => 'UPI';
-
-  @override
-  String get noTip => 'టిప్ ఇవ్వలేదు';
-
-  @override
-  String get addTip => 'టిప్ ఇవ్వండి';
-
-  @override
-  String get tipSoon => 'టిప్ సదుపాయం త్వరలో వస్తుంది';
 
   @override
   String get noRating => 'రేటింగ్ లేదు';
@@ -1025,12 +1007,6 @@ class AppLocalizationsTe extends AppLocalizations {
   String tripMinDrop(String min, String time) {
     return '$min నిమి · డ్రాప్ $time';
   }
-
-  @override
-  String get addStop => 'స్టాప్ జోడించండి';
-
-  @override
-  String get addStopSoon => 'బహుళ స్టాప్‌లు త్వరలో వస్తాయి';
 
   @override
   String get offers => 'ఆఫర్లు';
@@ -1200,6 +1176,43 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get callCaptain => 'కెప్టెన్‌కు కాల్';
+
+  @override
+  String get chatWithCaptain => 'కెప్టెన్‌తో చాట్';
+
+  @override
+  String get chatMessageHint => 'సందేశం టైప్ చేయండి';
+
+  @override
+  String get chatSend => 'పంపండి';
+
+  @override
+  String get chatEmpty =>
+      'ఇంకా సందేశాలు లేవు. త్వరిత జవాబును నొక్కండి లేదా సందేశం టైప్ చేయండి.';
+
+  @override
+  String get chatClosed => 'ఈ రైడ్‌కు చాట్ మూసివేయబడింది.';
+
+  @override
+  String get chatUnavailable => 'ప్రస్తుతం చాట్ అందుబాటులో లేదు.';
+
+  @override
+  String get chatQuickRepliesLabel => 'త్వరిత జవాబులు';
+
+  @override
+  String get chatQuickWhereAreYou => 'మీరు ఎక్కడ ఉన్నారు?';
+
+  @override
+  String get chatQuickAtPickup => 'నేను పికప్ పాయింట్ వద్ద ఉన్నాను';
+
+  @override
+  String get chatQuickComingNow => 'ఇప్పుడే వస్తున్నాను';
+
+  @override
+  String get chatQuickWait2 => 'దయచేసి 2 నిమిషాలు ఆగండి';
+
+  @override
+  String get chatQuickCallMe => 'నాకు కాల్ చేయండి';
 
   @override
   String get nudgeFindAnother =>
@@ -1528,12 +1541,6 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get ridePinRefreshFailed =>
       'రైడ్ PIN ను అప్డేట్ చేయలేకపోయాం. దయచేసి మళ్లీ ప్రయత్నించండి.';
-
-  @override
-  String get settingsSafety => 'భద్రత';
-
-  @override
-  String get ridePinSettingsSub => 'పికప్ సమయంలో మీ పైలట్‌తో మాత్రమే పంచుకోండి';
 
   @override
   String get rideOtpLabel => 'రైడ్ OTP';
@@ -1977,7 +1984,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get settingsDeleteAccountBody =>
-      'మీ ఖాతా, రైడ్ చరిత్ర మరియు సేవ్ చేసిన స్థలాలు శాశ్వతంగా తొలగించబడతాయి. దీన్ని వెనక్కి తీసుకోలేరు.';
+      'మీ ఖాతా వెంటనే మూసివేయబడుతుంది, సేవ్ చేసిన స్థలాలు తొలగించబడతాయి. దీన్ని మీరే వెనక్కి తీసుకోలేరు: ఖాతాను తిరిగి పొందాలంటే మా సపోర్ట్ బృందానికి ఇమెయిల్ చేయాలి, మరియు పునరుద్ధరణ ఒక్కసారి మాత్రమే సాధ్యం.';
 
   @override
   String get settingsDeleteAccountAction => 'తొలగించు';
@@ -1985,6 +1992,13 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get deleteAccountActiveRide =>
       'మీకు రైడ్ కొనసాగుతోంది. ఖాతాను తొలగించే ముందు దాన్ని పూర్తి చేయండి లేదా రద్దు చేయండి.';
+
+  @override
+  String get logoutBlockedActiveRide =>
+      'మీకు రైడ్ కొనసాగుతోంది. లాగౌట్ చేసే ముందు దాన్ని పూర్తి చేయండి లేదా రద్దు చేయండి.';
+
+  @override
+  String get gateBackToRide => 'మీ రైడ్‌కు తిరిగి వెళ్లండి';
 
   @override
   String get deleteAccountFailed =>
@@ -2411,4 +2425,66 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get sosContactDefaultName => 'మీ అత్యవసర కాంటాక్ట్';
+
+  @override
+  String get updateContactSupport =>
+      'ఇంకా అప్‌డేట్ కావడం లేదా? ప్రిలా సపోర్ట్‌ను సంప్రదించండి, మేము సహాయం చేస్తాము.';
+
+  @override
+  String get errorSignInAgain => 'దయచేసి మళ్లీ సైన్ ఇన్ చేయండి';
+
+  @override
+  String get errorTooManyRequests =>
+      'చాలా ఎక్కువ అభ్యర్థనలు. కాసేపు ఆగి మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get promoImageLabel => 'ఆఫర్';
+
+  @override
+  String get promoDismiss => 'ఈ ఆఫర్‌ను దాచు';
+
+  @override
+  String get settingsDeleteAccountBodyPermanent =>
+      'మీ ఖాతా వెంటనే శాశ్వతంగా మూసివేయబడుతుంది. మీ ఒక్కసారి పునరుద్ధరణ ఇప్పటికే వాడబడింది, కాబట్టి ఈ ఖాతాను మళ్లీ ఎప్పటికీ పునరుద్ధరించలేము.';
+
+  @override
+  String get accountDeletedTitle => 'ఖాతా తొలగించబడింది';
+
+  @override
+  String get accountDeletedRestoreBody =>
+      'దీన్ని ఆటోమేటిక్‌గా తిరిగి పొందలేరు—తిరిగి కావాలనుకుంటే, దయచేసి మా సపోర్ట్ బృందానికి ఇమెయిల్ చేయండి. ఈ పునరుద్ధరణ ఒక్కసారి మాత్రమే చేయగలం.';
+
+  @override
+  String get accountPermanentlyDeletedTitle => 'ఖాతా శాశ్వతంగా తొలగించబడింది';
+
+  @override
+  String get accountPermanentlyDeletedBody =>
+      'మీ ఒక్కసారి పునరుద్ధరణ అభ్యర్థన ఇప్పటికే వాడబడినందున, ఈ ఖాతాను మళ్లీ పునరుద్ధరించలేము.';
+
+  @override
+  String get accountDeletedEmailSupport => 'సపోర్ట్‌కు ఇమెయిల్';
+
+  @override
+  String get accountDeletedDone => 'పూర్తయింది';
+
+  @override
+  String get accountDeletedOk => 'సరే';
+
+  @override
+  String get accountDeletedCopyEmail => 'ఇమెయిల్ చిరునామా కాపీ చేయండి';
+
+  @override
+  String get accountDeletedEmailCopied => 'ఇమెయిల్ చిరునామా కాపీ అయింది';
+
+  @override
+  String get accountDeletedNoMailApp =>
+      'ఇమెయిల్ యాప్ కనబడలేదు. సపోర్ట్ ఇమెయిల్ చిరునామాను కాపీ చేశాం: ఏదైనా ఇమెయిల్ యాప్‌లో పేస్ట్ చేయండి.';
+
+  @override
+  String get accountDeletedLoginError => 'ఈ ఖాతా తొలగించబడింది.';
+
+  @override
+  String accountRestoreEmailBody(String phone) {
+    return 'నమస్తే Prila సపోర్ట్,\n\nదయచేసి తొలగించిన నా Prila ఖాతాను పునరుద్ధరించండి.\nనమోదైన ఫోన్ నంబర్: $phone\n\nధన్యవాదాలు.';
+  }
 }

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:customer/core/location/location_service.dart';
+import 'package:customer/core/motion/prila_motion.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/prila_button.dart';
 import 'package:customer/core/widgets/service_icon.dart';
@@ -43,12 +44,16 @@ class _PinPickerPageState extends ConsumerState<PinPickerPage> {
       setState(() => _sheetH = h);
     }
   }
+
   late LatLng _target;
   var _moving = false;
   Timer? _settle;
   CancelToken? _inflight;
   String? _address;
   var _addr = _AddrState.idle;
+
+  /// True while Confirm resolves the exact pin (up to 4 s): the button spins and ignores repeat taps.
+  var _confirming = false;
 
   @override
   void initState() {
@@ -122,10 +127,12 @@ class _PinPickerPageState extends ConsumerState<PinPickerPage> {
   }
 
   Future<void> _confirm() async {
+    if (_confirming) return;
     final l10n = AppLocalizations.of(context);
     var addr = _addr == _AddrState.ok ? (_address ?? '') : '';
     if (addr.isEmpty) {
       // The pin moved (or the lookup failed): resolve this exact spot before saving it.
+      setState(() => _confirming = true);
       try {
         addr =
             await ref
@@ -137,6 +144,7 @@ class _PinPickerPageState extends ConsumerState<PinPickerPage> {
         addr = '';
       }
       if (!mounted) return;
+      setState(() => _confirming = false);
     }
     if (addr.isEmpty) {
       // Never save a placeholder like "Pinned location": ask the rider to nudge the pin instead.
@@ -264,27 +272,43 @@ class _PinPickerPageState extends ConsumerState<PinPickerPage> {
                           Expanded(
                             child: SizedBox(
                               height: 44,
-                              child: switch (_addr) {
-                                _AddrState.loading || _AddrState.idle => Text(
-                                  l10n.findingAddress,
-                                  style: text.bodyLarge?.copyWith(
-                                    color: colors.textMuted,
+                              // Fade "Finding address" <-> the result instead of a hard swap.
+                              child: AnimatedSwitcher(
+                                duration:
+                                    MediaQuery.disableAnimationsOf(context)
+                                    ? Duration.zero
+                                    : PrilaMotion.fast,
+                                switchInCurve: PrilaMotion.curve,
+                                switchOutCurve: PrilaMotion.curve,
+                                layoutBuilder: (current, previous) => Stack(
+                                  alignment: AlignmentDirectional.topStart,
+                                  children: [...previous, ?current],
+                                ),
+                                child: switch (_addr) {
+                                  _AddrState.loading || _AddrState.idle => Text(
+                                    l10n.findingAddress,
+                                    key: const ValueKey('addr-loading'),
+                                    style: text.bodyLarge?.copyWith(
+                                      color: colors.textMuted,
+                                    ),
                                   ),
-                                ),
-                                _AddrState.ok => Text(
-                                  _address ?? '',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: text.bodyLarge,
-                                ),
-                                _AddrState.failed => Text(
-                                  l10n.addressUnavailable,
-                                  maxLines: 2,
-                                  style: text.bodyMedium?.copyWith(
-                                    color: colors.textMuted,
+                                  _AddrState.ok => Text(
+                                    _address ?? '',
+                                    key: ValueKey('addr-ok:${_address ?? ''}'),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: text.bodyLarge,
                                   ),
-                                ),
-                              },
+                                  _AddrState.failed => Text(
+                                    l10n.addressUnavailable,
+                                    key: const ValueKey('addr-failed'),
+                                    maxLines: 2,
+                                    style: text.bodyMedium?.copyWith(
+                                      color: colors.textMuted,
+                                    ),
+                                  ),
+                                },
+                              ),
                             ),
                           ),
                         ],
@@ -292,7 +316,8 @@ class _PinPickerPageState extends ConsumerState<PinPickerPage> {
                       const SizedBox(height: 14),
                       PrilaButton(
                         label: isPickup ? l10n.confirmPickup : l10n.confirmDrop,
-                        onPressed: _moving ? null : _confirm,
+                        onPressed: _moving ? null : _confirm, // PrilaButton ignores taps while loading
+                        loading: _confirming,
                       ),
                     ],
                   ),

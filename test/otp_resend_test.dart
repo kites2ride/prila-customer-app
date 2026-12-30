@@ -4,7 +4,9 @@ import 'package:customer/core/config/app_env.dart';
 import 'package:customer/core/errors/app_failure.dart';
 import 'package:customer/core/storage/secure_store.dart';
 import 'package:customer/core/theme/prila_theme.dart';
+import 'package:customer/core/network/api_client.dart';
 import 'package:customer/features/auth/data/auth_repository.dart';
+import 'package:customer/features/auth/data/sms_code_source.dart';
 import 'package:customer/features/auth/presentation/otp_page.dart';
 import 'package:customer/l10n/app_localizations.dart';
 import 'package:dio/dio.dart';
@@ -46,6 +48,28 @@ class _FakeAuth extends AuthRepository {
   }
 }
 
+/// Stands in for the Android SMS Retriever: each `listen` waits on a fresh completer.
+class _FakeSms implements SmsCodeSource {
+  final listens = <Completer<String?>>[];
+  var cancels = 0;
+
+  /// Delivers an SMS code to the latest listener.
+  void deliver(String code) => listens.last.complete(code);
+
+  @override
+  Future<String?> listen({required int digits}) {
+    final c = Completer<String?>();
+    listens.add(c);
+    return c.future;
+  }
+
+  @override
+  Future<void> cancel() async => cancels++;
+
+  @override
+  Future<String?> appSignature() async => 'AbCdEfGhIjK';
+}
+
 class _NoStore implements SecureStore {
   @override
   dynamic noSuchMethod(Invocation invocation) => null;
@@ -60,6 +84,9 @@ class _LoginStub extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(body: Text('LOGIN ${phone ?? ''}'));
 }
 
+late _FakeSms _sms;
+late int _warmups;
+
 Future<_FakeAuth> _pump(
   WidgetTester tester, {
   Locale locale = const Locale('en'),
@@ -70,6 +97,8 @@ Future<_FakeAuth> _pump(
   String? debugCode,
 }) async {
   final auth = _FakeAuth();
+  _sms = _FakeSms();
+  _warmups = 0;
   final router = GoRouter(
     initialLocation: pushedFromLogin ? '/login' : '/otp',
     routes: [
@@ -84,7 +113,11 @@ Future<_FakeAuth> _pump(
   );
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [authRepositoryProvider.overrideWithValue(auth)],
+      overrides: [
+        authRepositoryProvider.overrideWithValue(auth),
+        smsCodeSourceProvider.overrideWithValue(_sms),
+        homeWarmupProvider.overrideWithValue(() => _warmups++),
+      ],
       child: MaterialApp.router(
         routerConfig: router,
         locale: locale,
@@ -277,6 +310,39 @@ void main() {
       expect(find.text('Resend code'), findsOneWidget);
     });
 
+    testWidgets('OTP_COOLDOWN body details.retryAfterSec drives a live countdown', (tester) async {
+      final mapped = mapDioError(
+        DioException(
+          requestOptions: RequestOptions(path: '/auth/otp/request'),
+          response: Response(
+            requestOptions: RequestOptions(path: '/auth/otp/request'),
+            statusCode: 429,
+            data: {
+              'error': {
+                'code': 'OTP_COOLDOWN',
+                'message': 'Please wait 27s',
+                'details': {'retryAfterSec': 27},
+              },
+            },
+          ),
+        ),
+      );
+      expect(mapped, isA<RateLimitFailure>());
+      expect((mapped as RateLimitFailure).retryAfter, const Duration(seconds: 27));
+
+      final auth = await _pump(tester);
+      auth.failWith = mapped;
+      await tester.pump(const Duration(seconds: 30));
+      await tester.tap(find.text('Resend code'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Resend code in 00:27'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Resend code in 00:26'), findsOneWidget);
+      await tester.pump(const Duration(seconds: 26));
+      expect(find.widgetWithText(TextButton, 'Resend code'), findsOneWidget);
+    });
+
     testWidgets('HTTP 429 without Retry-After falls back to the 30 s cooldown', (tester) async {
       final auth = await _pump(tester);
       auth.failWith = const RateLimitFailure('slow down');
@@ -286,6 +352,52 @@ void main() {
       await tester.pump();
       expect(find.text('Resend code in 00:30'), findsOneWidget);
       await _drain(tester);
+    });
+  });
+
+  group('Android SMS auto-read', () {
+    testWidgets('starts listening on open; an SMS code fills the boxes and auto-verifies once', (tester) async {
+      final auth = await _pump(tester);
+      expect(_sms.listens, hasLength(1));
+      _sms.deliver('5813');
+      await tester.pump();
+      for (var i = 0; i < 4; i++) {
+        expect(_cellText(tester, i), '5813'[i]);
+      }
+      await tester.pump();
+      expect(auth.verified, ['5813']);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(find.text('HOME'), findsOneWidget);
+      expect(_warmups, 1); // Home data warmed during the green pause
+    });
+
+    testWidgets('resend listens again; only the newest listener can fill the boxes', (tester) async {
+      final auth = await _pump(tester);
+      await tester.pump(const Duration(seconds: 30));
+      await tester.tap(find.text('Resend code'));
+      await tester.pump();
+      await tester.pump();
+      expect(_sms.listens, hasLength(2));
+      _sms.listens.first.complete('1111'); // stale listener: ignored
+      await tester.pump();
+      expect(auth.verified, isEmpty);
+      _sms.deliver('2222');
+      await tester.pump();
+      await tester.pump();
+      expect(auth.verified, ['2222']);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      await _drain(tester);
+    });
+
+    testWidgets('leaving the screen cancels the listener and ignores a late SMS', (tester) async {
+      final auth = await _pump(tester);
+      await tester.pumpWidget(const SizedBox());
+      expect(_sms.cancels, greaterThanOrEqualTo(1));
+      _sms.deliver('4321');
+      await tester.pump();
+      expect(auth.verified, isEmpty);
     });
   });
 

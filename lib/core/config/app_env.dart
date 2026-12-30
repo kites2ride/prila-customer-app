@@ -31,11 +31,22 @@ class AppEnv {
   @visibleForTesting
   static bool? debugOtpOverride;
 
-  /// A release build must never talk plain http (or fall back to the emulator defaults above).
+  /// A release build must never talk plain http (or fall back to the emulator defaults above), and
+  /// must never be built with `DEMO_OTP=true` (OTP auto-fill is for demos/QA only).
   /// Fails fast at start-up so a bad `--dart-define-from-file` is caught in QA, not in production.
-  static void assertSecureForRelease() {
-    if (!kReleaseMode) return;
-    for (final url in [apiBaseUrl, socketUrl]) {
+  /// The named parameters exist only so tests can exercise the release path.
+  static void assertSecureForRelease({
+    bool release = kReleaseMode,
+    bool demo = demoOtp,
+    List<String>? urls,
+  }) {
+    if (!release) return;
+    if (demo) {
+      throw StateError(
+        'Release build must not use DEMO_OTP=true (OTP auto-fill is for demos only). Check env/*.json.',
+      );
+    }
+    for (final url in urls ?? const [apiBaseUrl, socketUrl]) {
       if (!url.startsWith('https://')) {
         throw StateError(
           'Release build must use https endpoints (got "$url"). Check env/*.json.',

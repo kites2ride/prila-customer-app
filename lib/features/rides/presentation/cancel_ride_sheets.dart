@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:customer/core/ui/app_transitions.dart';
 import 'package:customer/features/rides/domain/trip_format.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
@@ -75,6 +76,7 @@ Future<CancelOutcome> showCancelSearchingSheet(
 }) async {
   final out = await showModalBottomSheet<CancelOutcome>(
     context: context,
+    sheetAnimationStyle: AppTransitions.sheetStyle(context),
     isScrollControlled: true,
     useSafeArea: true,
     shape: const RoundedRectangleBorder(
@@ -97,6 +99,7 @@ Future<CancelOutcome> showCancelAssignedSheet(
 }) async {
   final out = await showModalBottomSheet<CancelOutcome>(
     context: context,
+    sheetAnimationStyle: AppTransitions.sheetStyle(context),
     isScrollControlled: true,
     useSafeArea: true,
     shape: const RoundedRectangleBorder(

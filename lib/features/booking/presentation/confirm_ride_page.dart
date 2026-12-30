@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/services.dart' show HapticFeedback;
+import 'package:customer/core/ui/app_transitions.dart';
 import 'package:customer/core/motion/prila_tactile.dart';
 
 import 'package:customer/core/motion/prila_motion.dart';
@@ -431,6 +432,7 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
     final l10n = AppLocalizations.of(context);
     final ok = await showModalBottomSheet<bool>(
       context: context,
+      sheetAnimationStyle: AppTransitions.sheetStyle(context),
       showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Padding(
@@ -875,6 +877,7 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
     final l10n = AppLocalizations.of(context);
     showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppTransitions.sheetStyle(context),
       showDragHandle: true,
       builder: (ctx) => Consumer(
         builder: (ctx, ref, _) {
@@ -934,6 +937,7 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
     setState(() => _couponNote = null);
     showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppTransitions.sheetStyle(context),
       isScrollControlled: true,
       showDragHandle: true,
       builder: (ctx) => CouponSheet(
@@ -1065,19 +1069,32 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
     final sheetTop =
         listH + footerH; // distance from the screen bottom to the sheet top
     final fastest = _fastestType(rows);
+    // Sheet height changes (fare strip, Shakthi switch, coupon note) glide instead of jumping.
+    final reduced = PrilaMotion.reduced(context);
+    final sheetDur = reduced ? Duration.zero : PrilaMotion.normal;
 
     // Bring the chosen row (and its fare) into view when the choice or its quote state changes.
     final revealKey = '${d.serviceType}|${sel.runtimeType}';
     if (_revealed != revealKey) {
       _revealed = revealKey;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
+      void reveal() {
         final ctx = _selectedRowKey.currentContext;
         if (!mounted || ctx == null) return;
         Scrollable.ensureVisible(
           ctx,
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOut,
+          duration: PrilaMotion.fast,
+          curve: PrilaMotion.curve,
         );
+      }
+
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        reveal();
+        // The list viewport may still be resizing with the sheet: settle once more after it lands.
+        if (sheetDur > Duration.zero) {
+          Future<void>.delayed(sheetDur, () {
+            if (mounted && _revealed == revealKey) reveal();
+          });
+        }
       });
     }
 
@@ -1125,8 +1142,10 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
             top: safe.top + 72,
             child: const LocationStatusBanner(),
           ),
-          // Floating controls, docked 12 above the sheet.
-          Positioned(
+          // Floating controls, docked 12 above the sheet (they ride along with its height animation).
+          AnimatedPositioned(
+            duration: sheetDur,
+            curve: PrilaMotion.curve,
             left: 16,
             bottom: sheetTop + 12,
             child: _MapButton(
@@ -1136,25 +1155,21 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
               onTap: () => context.pop(),
             ),
           ),
-          Positioned(
+          AnimatedPositioned(
+            duration: sheetDur,
+            curve: PrilaMotion.curve,
             right: 16,
             bottom: sheetTop + 12,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
+                // "Add stop" stays hidden until multi-stop rides exist.
                 _MapButton(
                   icon: LucideIcons.locateFixed,
                   size: 40,
                   tooltip: l10n.recenter,
                   onTap: _fit,
-                ),
-                const SizedBox(height: 8),
-                _AddStopPill(
-                  label: l10n.addStop,
-                  onTap: () => ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(SnackBar(content: Text(l10n.addStopSoon))),
                 ),
               ],
             ),
@@ -1176,7 +1191,9 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    SizedBox(
+                    AnimatedContainer(
+                      duration: sheetDur,
+                      curve: PrilaMotion.curve,
                       height: listH,
                       child: Column(
                         children: [
@@ -1260,7 +1277,26 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
                                     ).prilaEnter(context, index: i),
                                     ),
                                   ],
-                                  _details(context, l10n, d, sel, flags),
+                                  // Details fade/size in when the quote lands instead of popping in.
+                                  _SizeIn(
+                                    reduced: reduced,
+                                    child: _CrossFade(
+                                      reduced: reduced,
+                                      alignment: AlignmentDirectional.topStart,
+                                      child: KeyedSubtree(
+                                        key: ValueKey(
+                                          '${d.serviceType}|${sel.runtimeType}',
+                                        ),
+                                        child: _details(
+                                          context,
+                                          l10n,
+                                          d,
+                                          sel,
+                                          flags,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                   if (couponLine)
                                     CouponNote(note: _couponNote!),
                                   const SizedBox(height: PrilaSpace.lg),
@@ -1471,50 +1507,6 @@ class _MapButton extends StatelessWidget {
           padding: EdgeInsets.zero,
           icon: Icon(icon, size: 20, color: c.textPrimary),
           onPressed: onTap,
-        ),
-      ),
-    );
-  }
-}
-
-/// "Add stop" pill under the recenter button. Multi-stop is not built yet: it says so.
-class _AddStopPill extends StatelessWidget {
-  const _AddStopPill({required this.label, required this.onTap});
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.prilaColors;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: c.bgPrimary,
-        borderRadius: BorderRadius.circular(999),
-        boxShadow: c.floatingShadow,
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(999),
-          onTap: onTap,
-          child: SizedBox(
-            height: 36,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(LucideIcons.diamondPlus, size: 18, color: c.textPrimary),
-                  const SizedBox(width: 6),
-                  Text(
-                    label,
-                    style: Theme.of(context).textTheme.labelLarge
-                        ?.copyWith(fontSize: 13.5, fontWeight: FontWeight.w600),
-                  ),
-                ],
-              ),
-            ),
-          ),
         ),
       ),
     );
@@ -1874,9 +1866,16 @@ class _ServiceRow extends StatelessWidget {
       fontSize: selected ? 17 : 16,
       fontWeight: FontWeight.w700,
     );
+    // Motion: reduce-motion (and widget tests) get instant changes.
+    final reduced = PrilaMotion.reduced(context);
+    final fast = reduced ? Duration.zero : PrilaMotion.fast;
     Widget trailing;
     if (st is _Loading) {
-      trailing = const SkeletonBox(width: 48, height: 18);
+      trailing = const SkeletonBox(
+        key: ValueKey('fare-skeleton'),
+        width: 48,
+        height: 18,
+      );
     } else if (st is _Ready) {
       final original = coupon != null
           ? inrExact(coupon!.originalFarePaise)
@@ -1884,6 +1883,7 @@ class _ServiceRow extends StatelessWidget {
                 ? inrExact(totalPaise + discountPaise!)
                 : null);
       trailing = Column(
+        key: const ValueKey('fare-ready'),
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
@@ -1905,8 +1905,19 @@ class _ServiceRow extends StatelessWidget {
         ],
       );
     } else {
-      trailing = Text('—', style: fareStyle?.copyWith(color: c.textMuted));
+      trailing = Text(
+        '—',
+        key: const ValueKey('fare-none'),
+        style: fareStyle?.copyWith(color: c.textMuted),
+      );
     }
+    // Skeleton -> real fare cross-fades instead of hard-cutting (keys switch only on state change,
+    // so a new fare still rolls inside PrilaAnimatedAmount).
+    trailing = _CrossFade(
+      reduced: reduced,
+      alignment: Alignment.centerRight,
+      child: trailing,
+    );
 
     final nameStyle = text.titleMedium?.copyWith(
       fontSize: 15.5,
@@ -1953,39 +1964,66 @@ class _ServiceRow extends StatelessWidget {
             ],
           ],
         ),
-        if (selected && tagline.isNotEmpty) ...[
-          const SizedBox(height: 2),
-          Text(
-            tagline,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: tag,
+        // The tagline only shows on the selected row; grow/shrink it so row heights animate.
+        _SizeIn(
+          reduced: reduced,
+          child: selected && tagline.isNotEmpty
+              ? Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    tagline,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: tag,
+                  ),
+                )
+              : const SizedBox(width: double.infinity),
+        ),
+        // Meta skeleton -> real "x min · drop" cross-fades (and the height change animates).
+        _SizeIn(
+          reduced: reduced,
+          child: _CrossFade(
+            reduced: reduced,
+            alignment: AlignmentDirectional.topStart,
+            child: meta != null
+                ? Padding(
+                    key: const ValueKey('meta-ready'),
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            meta,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: metaStyle,
+                          ),
+                        ),
+                        if (selected && seats != null) ...[
+                          Text(' · ', style: metaStyle),
+                          Icon(
+                            LucideIcons.user,
+                            size: 13,
+                            color: c.textSecondary,
+                          ),
+                          const SizedBox(width: 2),
+                          Text('$seats', style: metaStyle),
+                        ],
+                      ],
+                    ),
+                  )
+                : st is _Loading
+                ? const Padding(
+                    key: ValueKey('meta-skeleton'),
+                    padding: EdgeInsets.only(top: 6),
+                    child: SkeletonBox(width: 100, height: 11),
+                  )
+                : const SizedBox(
+                    key: ValueKey('meta-none'),
+                    width: double.infinity,
+                  ),
           ),
-        ],
-        if (meta != null) ...[
-          const SizedBox(height: 2),
-          Row(
-            children: [
-              Flexible(
-                child: Text(
-                  meta,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: metaStyle,
-                ),
-              ),
-              if (selected && seats != null) ...[
-                Text(' · ', style: metaStyle),
-                Icon(LucideIcons.user, size: 13, color: c.textSecondary),
-                const SizedBox(width: 2),
-                Text('$seats', style: metaStyle),
-              ],
-            ],
-          ),
-        ] else if (st is _Loading) ...[
-          const SizedBox(height: 6),
-          const SkeletonBox(width: 100, height: 11),
-        ],
+        ),
       ],
     );
 
@@ -1997,11 +2035,15 @@ class _ServiceRow extends StatelessWidget {
       excludeSemantics: true,
       child: Opacity(
         opacity: 1,
-        child: Container(
+        // The selection ring fades between rows instead of snapping.
+        child: AnimatedContainer(
+          duration: fast,
+          curve: PrilaMotion.curve,
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: selected ? c.brandDark : Colors.transparent,
+              // Same hue at zero alpha, so the fade never passes through black.
+              color: selected ? c.brandDark : c.brandDark.withValues(alpha: 0),
               width: 1.2,
             ),
           ),
@@ -2011,7 +2053,9 @@ class _ServiceRow extends StatelessWidget {
             child: PrilaPressable(
               onTap: onTap,
               borderRadius: BorderRadius.circular(14),
-              child: Padding(
+              child: AnimatedPadding(
+                duration: fast,
+                curve: PrilaMotion.curve,
                 padding: EdgeInsets.symmetric(
                   horizontal: 12,
                   vertical: selected ? 11 : 9,
@@ -2030,6 +2074,53 @@ class _ServiceRow extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Animates its child's height changes (PrilaMotion.normal, easeOutCubic). Width is kept full so only
+/// the height moves. Reduce-motion (and widget tests): the child is returned as is.
+class _SizeIn extends StatelessWidget {
+  const _SizeIn({required this.reduced, required this.child});
+  final bool reduced;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (reduced) return child;
+    return AnimatedSize(
+      duration: PrilaMotion.normal,
+      curve: PrilaMotion.curve,
+      alignment: AlignmentDirectional.topStart,
+      child: SizedBox(width: double.infinity, child: child),
+    );
+  }
+}
+
+/// Cross-fades between children with different keys (PrilaMotion.fast). Same key = in-place update, no
+/// fade. Reduce-motion (and widget tests): the child is returned as is.
+class _CrossFade extends StatelessWidget {
+  const _CrossFade({
+    required this.reduced,
+    required this.alignment,
+    required this.child,
+  });
+  final bool reduced;
+  final AlignmentGeometry alignment;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (reduced) return child;
+    return AnimatedSwitcher(
+      duration: PrilaMotion.fast,
+      switchInCurve: PrilaMotion.curve,
+      switchOutCurve: PrilaMotion.curve,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: alignment,
+        children: [...previous, ?current],
+      ),
+      child: child,
     );
   }
 }

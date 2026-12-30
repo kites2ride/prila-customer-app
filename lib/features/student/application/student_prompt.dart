@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:customer/core/ui/app_transitions.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/prila_button.dart';
 import 'package:customer/features/profile/data/account_profile.dart' show ageOn;
@@ -72,6 +73,7 @@ bool shouldShowStudentShowcase({
 Future<void> showStudentPromptSheet(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
+    sheetAnimationStyle: AppTransitions.sheetStyle(context),
     showDragHandle: true,
     builder: (ctx) {
       final l10n = AppLocalizations.of(ctx);

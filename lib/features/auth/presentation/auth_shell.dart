@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:customer/core/ui/app_transitions.dart';
 
 /// Shared frame for the phone ↔ OTP sign-in: a flat hero header, a flat curved divider and a
 /// rounded-top sheet. Staying in one frame (instead of pushing a second route) lets the header
@@ -33,14 +34,15 @@ class AuthShell extends StatelessWidget {
   /// Top-left header action (Back), only on the OTP step.
   final Widget? leading;
 
-  /// Identity of the current step; a change cross-fades + slides to the new [step].
+  /// Identity of the current step; a change plays a horizontal shared-axis transition to the new [step].
   final Object stepKey;
   final Widget step;
 
   /// 0 → 1 entrance: hero settles, sheet slides up. Owned by the page.
   final Animation<double> enter;
 
-  static const stepDuration = Duration(milliseconds: 380);
+  /// Header resize between the phone and OTP steps, in step with the content swap.
+  static const stepDuration = AppMotion.authStep;
   static const curveDepth = 16.0;
 
   @override
@@ -121,21 +123,10 @@ class AuthShell extends StatelessWidget {
                       color: sheetColor,
                       child: SafeArea(
                         top: false,
-                        child: AnimatedSwitcher(
-                          duration: dur,
-                          switchInCurve: Curves.easeOutCubic,
-                          switchOutCurve: Curves.easeIn,
-                          layoutBuilder: (current, previous) => Stack(
-                            fit: StackFit.expand,
-                            children: [...previous, if (current != null) current],
-                          ),
-                          transitionBuilder: (child, animation) => FadeTransition(
-                            opacity: animation,
-                            child: SlideTransition(
-                              position: Tween(begin: const Offset(0, 0.04), end: Offset.zero).animate(animation),
-                              child: child,
-                            ),
-                          ),
+                        // Phone ↔ OTP: horizontal shared-axis on the step content only; the header stays put.
+                        child: PrilaSharedAxisSwitcher(
+                          reverse: !compact,
+                          fillColor: sheetColor,
                           child: KeyedSubtree(key: ValueKey(stepKey), child: step),
                         ),
                       ),

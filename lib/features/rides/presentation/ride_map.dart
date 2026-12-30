@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -73,6 +76,12 @@ class _RideMapState extends ConsumerState<RideMap>
   var _programmaticMove = false;
   var _userMoved = false;
   String? _fittedFor;
+
+  /// Bottom inset the camera was last framed for. The page animates the inset with the sheet
+  /// (small steps every frame), so "moved more than 40 px" is measured from the last framing, and the
+  /// re-frame waits until the inset has settled — one smooth camera move, not one per frame.
+  double _fitInset = 0;
+  Timer? _insetSettle;
 
   /// Radar ring around the pickup pin while we look for a pilot. A flat map circle that grows and fades
   /// (no gradient). Quantised to 20 steps a cycle so the map only gets ~8 small updates a second.
@@ -179,6 +188,14 @@ class _RideMapState extends ConsumerState<RideMap>
         (widget.bottomInset - oldWidget.bottomInset).abs() > 40 ||
         widget.topInset != oldWidget.topInset) {
       _fit(force: true);
+    } else if (widget.bottomInset != oldWidget.bottomInset) {
+      // Inset is gliding with the sheet: re-frame once it stops, if it drifted from the last framing.
+      _insetSettle?.cancel();
+      _insetSettle = Timer(PrilaMotion.fast, () {
+        if (mounted && (widget.bottomInset - _fitInset).abs() > 40) {
+          _fit(force: true);
+        }
+      });
     }
   }
 
@@ -202,10 +219,13 @@ class _RideMapState extends ConsumerState<RideMap>
     _nearby.stop();
     _idle.clear(); // a pilot is assigned: no idle vehicles any more
     if (next != null) {
-      debugPrint(
-        '[CUSTOMER_GPS] received pilot pos: ${next.latitude}, ${next.longitude}, '
-        'heading: ${_ride['lastPilotHeading']}',
-      );
+      // Never write coordinates to logcat in release builds.
+      if (kDebugMode) {
+        debugPrint(
+          '[CUSTOMER_GPS] received pilot pos: ${next.latitude}, ${next.longitude}, '
+          'heading: ${_ride['lastPilotHeading']}',
+        );
+      }
       _pilot.update([
         VehicleFix(
           id: _pilotId,
@@ -221,6 +241,7 @@ class _RideMapState extends ConsumerState<RideMap>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _insetSettle?.cancel();
     _nearby.stop();
     _pulse.dispose();
     _pulseStep.dispose();
@@ -244,6 +265,7 @@ class _RideMapState extends ConsumerState<RideMap>
     final pts = _focusPoints();
     if (pts.isEmpty) return;
     _fittedFor = _status;
+    _fitInset = widget.bottomInset;
     _programmaticMove = true;
     try {
       await _map!.animateCamera(

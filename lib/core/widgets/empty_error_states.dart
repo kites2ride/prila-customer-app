@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/widgets/prila_button.dart';
+import 'package:customer/l10n/app_localizations.dart';
 
 class EmptyState extends StatelessWidget {
   const EmptyState({
@@ -64,7 +65,7 @@ class ErrorState extends StatelessWidget {
             Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge),
             if (onRetry != null) ...[
               const SizedBox(height: PrilaSpace.lg),
-              PrilaButton(label: 'Retry', onPressed: onRetry),
+              PrilaButton(label: AppLocalizations.of(context).retry, onPressed: onRetry),
             ],
           ],
         ),

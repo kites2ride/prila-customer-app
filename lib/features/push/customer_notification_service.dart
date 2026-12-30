@@ -122,20 +122,23 @@ String customerChannelFor(String? type) {
 
 /// Smart foreground rule: the rider is already looking at this ride's live screen (it updates over
 /// the 2 s refresh), so routine status banners would only repeat what they see. Chat and "arrived"
-/// still show.
+/// still show there; a chat message is not bannered while that ride's chat itself is open.
 bool shouldSuppressForeground({
   required String? type,
   required String? rideId,
   required String currentPath,
 }) {
   if (rideId == null || rideId.isEmpty) return false;
+  if (type == 'CHAT_MESSAGE') return currentPath == '/ride/$rideId/chat';
   if (currentPath != '/ride/$rideId') return false;
   const routine = {'RIDE_ASSIGNED', 'RIDE_STARTED', 'RIDE_NEARBY', 'RIDE_ETA_UPDATE', 'RIDE_PROGRESS'};
   return routine.contains(type);
 }
 
 /// `prila://ride/<id>[/rate|/chat]`, `prila://wallet`, … → a go_router path. Null = open the inbox.
-String? customerRouteFromData(Map<String, dynamic> data) {
+/// Tab links (`rides`, `wallet`, `offers` without coupons) return `/home`; [customerTabFromData] says which tab.
+/// `offers` opens Coupons when [couponsEnabled].
+String? customerRouteFromData(Map<String, dynamic> data, {bool couponsEnabled = false}) {
   final raw = data['deepLink']?.toString();
   final rideId = data['rideId']?.toString();
   final type = data['type']?.toString() ?? '';
@@ -148,10 +151,14 @@ String? customerRouteFromData(Map<String, dynamic> data) {
         case 'ride':
           if (segs.isEmpty) break;
           if (segs.length > 1 && segs[1] == 'rate') return '/ride/${segs[0]}/rate';
-          return '/ride/${segs[0]}'; // chat opens from the live ride screen
-        case 'home':
-        case 'wallet':
+          if (segs.length > 1 && segs[1] == 'chat') return '/ride/${segs[0]}/chat';
+          return '/ride/${segs[0]}';
         case 'offers':
+        case 'coupons':
+          return couponsEnabled ? '/coupons' : '/home';
+        case 'home':
+        case 'rides':
+        case 'wallet':
           return '/home';
         case 'notifications':
           return '/notifications';
@@ -162,8 +169,26 @@ String? customerRouteFromData(Map<String, dynamic> data) {
   }
   // Admin announcement without a link: open Home.
   if (type == 'ADMIN_ANNOUNCEMENT') return '/home';
-  if (rideId != null && rideId.isNotEmpty && (type.startsWith('RIDE_') || type.startsWith('PARCEL_') || type == 'CHAT_MESSAGE')) {
+  if (rideId != null && rideId.isNotEmpty && type == 'CHAT_MESSAGE') return '/ride/$rideId/chat';
+  if (rideId != null && rideId.isNotEmpty && (type.startsWith('RIDE_') || type.startsWith('PARCEL_'))) {
     return '/ride/$rideId';
+  }
+  return null;
+}
+
+/// The Home shell tab a push / inbox link targets (see `HomeTabs`), or null for none.
+/// `prila://rides` → Rides (1), `prila://wallet` → Wallet (2), `prila://offers` → Wallet when coupons are off.
+int? customerTabFromData(Map<String, dynamic> data, {bool couponsEnabled = false}) {
+  final raw = data['deepLink']?.toString();
+  if (raw == null || raw.isEmpty) return null;
+  switch (Uri.tryParse(raw)?.host) {
+    case 'rides':
+      return 1;
+    case 'wallet':
+      return 2;
+    case 'offers':
+    case 'coupons':
+      return couponsEnabled ? null : 2;
   }
   return null;
 }

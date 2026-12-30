@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:customer/core/ui/app_transitions.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/errors/app_failure.dart';
 import 'package:customer/core/location/location_service.dart';
@@ -384,6 +385,7 @@ class _SearchPlacePageState extends ConsumerState<SearchPlacePage> {
     final l10n = AppLocalizations.of(context);
     final label = await showModalBottomSheet<SavedLabel>(
       context: context,
+      sheetAnimationStyle: AppTransitions.sheetStyle(context),
       showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Column(

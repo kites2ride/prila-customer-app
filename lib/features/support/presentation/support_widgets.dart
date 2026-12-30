@@ -157,11 +157,17 @@ class NavRow extends StatelessWidget {
     this.subtitle,
     required this.onTap,
     this.color,
+    this.loading = false,
   });
   final IconData icon;
   final String title;
   final String? subtitle;
-  final VoidCallback onTap;
+
+  /// Null disables the row (e.g. while its action is already running).
+  final VoidCallback? onTap;
+
+  /// Shows a small spinner in place of the chevron and ignores taps.
+  final bool loading;
 
   /// Overrides icon + title colour (Delete Account uses the theme error colour).
   final Color? color;
@@ -170,12 +176,14 @@ class NavRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.prilaColors;
     final text = Theme.of(context).textTheme;
-    final fg = color ?? c.textPrimary;
+    final enabled = onTap != null && !loading;
+    final fg = enabled ? (color ?? c.textPrimary) : c.textDisabled;
     return Semantics(
       button: true,
+      enabled: enabled,
       label: title,
       child: InkWell(
-        onTap: onTap,
+        onTap: enabled ? onTap : null,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 64),
           child: Padding(
@@ -204,7 +212,14 @@ class NavRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: PrilaSpace.sm),
-                Icon(LucideIcons.chevronRight, size: 18, color: c.textMuted),
+                if (loading)
+                  SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: c.textMuted),
+                  )
+                else
+                  Icon(LucideIcons.chevronRight, size: 18, color: c.textMuted),
               ],
             ),
           ),

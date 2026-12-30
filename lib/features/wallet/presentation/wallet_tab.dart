@@ -15,6 +15,7 @@ import 'package:customer/features/wallet/application/wallet_prefs.dart';
 import 'package:customer/features/wallet/data/wallet_repository.dart';
 import 'package:customer/features/wallet/domain/wallet_summary.dart';
 import 'package:customer/features/wallet/presentation/wallet_sheets.dart';
+import 'package:customer/features/wallet/coupons_page.dart' show openCouponCodeEntry;
 import 'package:customer/l10n/app_localizations.dart';
 
 /// Wallet tab: Prila Credits, how the rider pays, coupons & referrals.
@@ -123,12 +124,13 @@ class WalletTab extends ConsumerWidget {
                       onTap: () => context.push('/coupons'),
                     ),
                     _WalletRow(
+                      key: const ValueKey('wallet-add-coupon-code'),
                       tint: 'slate',
                       icon: LucideIcons.plus,
                       title: l10n.addCouponCode,
                       subtitle: l10n.addCouponSub,
                       trailing: const _Chevron(),
-                      onTap: () => context.push('/coupons?add=1'),
+                      onTap: () => openCouponCodeEntry(context, ref),
                     ),
                     ],
                     if (canApplyReferral)

@@ -3,14 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:customer/core/ui/app_transitions.dart';
 import 'package:customer/core/errors/app_failure.dart';
 import 'package:customer/core/layout/responsive.dart';
 import 'package:customer/core/theme/prila_theme.dart';
+import 'package:customer/features/account/application/rider_logout.dart';
+import 'package:customer/features/account/domain/account_deleted_info.dart';
 import 'package:customer/features/account/presentation/about_prila_page.dart';
+import 'package:customer/features/account/presentation/account_deleted_dialog.dart';
 import 'package:customer/features/auth/data/auth_repository.dart';
-import 'package:customer/features/coupons/application/seen_coupons.dart';
-import 'package:customer/features/places/data/places_repository.dart';
-import 'package:customer/features/safety/presentation/refresh_pin_button.dart';
+import 'package:customer/features/profile/data/account_profile.dart';
 import 'package:customer/features/support/data/support_repository.dart';
 import 'package:customer/features/support/help_router.dart';
 import 'package:customer/features/support/presentation/support_widgets.dart';
@@ -18,11 +20,32 @@ import 'package:customer/l10n/app_localizations.dart';
 
 /// Settings: Profile, Saved Places, About, Logout, Delete Account.
 /// (Dark mode and Language live only under App & More on the Account tab.)
-class SettingsPage extends ConsumerWidget {
+class SettingsPage extends ConsumerStatefulWidget {
   const SettingsPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SettingsPage> createState() => _SettingsPageState();
+}
+
+enum _SettingsBusy { logout, deleteAccount }
+
+class _SettingsPageState extends ConsumerState<SettingsPage> {
+  /// Logout / Delete account in flight (dialog open or API running): both rows ignore taps, so a fast
+  /// double-tap can never open a second dialog or fire a duplicate API call.
+  _SettingsBusy? _busy;
+
+  Future<void> _guard(_SettingsBusy which, Future<void> Function() run) async {
+    if (_busy != null) return;
+    setState(() => _busy = which);
+    try {
+      await run();
+    } finally {
+      if (mounted) setState(() => _busy = null);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final c = context.prilaColors;
     final error = Theme.of(context).colorScheme.error;
@@ -32,7 +55,7 @@ class SettingsPage extends ConsumerWidget {
         : (RegExp(r'^\d{10}$').hasMatch(phone) ? '+91 ${phone.substring(0, 5)} ${phone.substring(5)}' : phone);
 
     Future<bool> confirm({required String title, required String body, required String action, bool danger = false}) async {
-      final ok = await showDialog<bool>(
+      final ok = await showPrilaDialog<bool>(
         context: context,
         builder: (ctx) => AlertDialog(
           title: Text(title),
@@ -50,43 +73,63 @@ class SettingsPage extends ConsumerWidget {
       return ok == true;
     }
 
-    Future<void> signOut() async {
-      await ref.read(authRepositoryProvider).logout();
-      ref.invalidate(authSessionProvider);
-      ref.invalidate(myPlacesProvider); // the next rider must never see this rider's recents
-      ref.invalidate(cachedMyPlacesProvider);
-      ref.invalidate(seenCouponsProvider);
-      if (context.mounted) context.go('/login');
-    }
+    final logoutFlow = ref.read(riderLogoutFlowProvider);
 
-    Future<void> logout() async {
+    Future<void> logout() => _guard(_SettingsBusy.logout, () async {
+      final messenger = ScaffoldMessenger.of(context);
+      final blocked = l10n.logoutBlockedActiveRide;
+      // Never mid-ride (same as the pilot app): checked before the dialog, and again by the flow.
+      if (logoutFlow.rideIsActive()) {
+        messenger.showSnackBar(SnackBar(content: Text(blocked)));
+        return;
+      }
       if (!await confirm(title: l10n.logoutConfirmTitle, body: l10n.logoutConfirmBody, action: l10n.logout)) return;
-      await signOut();
-    }
+      if (await logoutFlow.run() == RiderLogoutResult.blockedActiveRide) {
+        messenger.showSnackBar(SnackBar(content: Text(blocked)));
+        return;
+      }
+      if (context.mounted) context.go('/login');
+    });
 
-    Future<void> deleteAccount() async {
+    Future<void> deleteAccount() => _guard(_SettingsBusy.deleteAccount, () async {
+      // Restore already used once: the warning must say deletion is permanent. The profile is usually
+      // cached already; never wait long for it (offline → null → the standard warning).
+      final profile = await ref
+          .read(accountProfileProvider.future)
+          .timeout(const Duration(seconds: 3), onTimeout: () => null);
+      if (!context.mounted) return;
       if (!await confirm(
         title: l10n.settingsDeleteAccountTitle,
-        body: l10n.settingsDeleteAccountBody,
+        body: profile?.accountRestoreUsed == true
+            ? l10n.settingsDeleteAccountBodyPermanent
+            : l10n.settingsDeleteAccountBody,
         action: l10n.settingsDeleteAccountAction,
         danger: true,
       )) {
         return;
       }
+      if (!context.mounted) return;
       final messenger = ScaffoldMessenger.of(context);
       final activeRide = l10n.deleteAccountActiveRide;
       final failed = l10n.deleteAccountFailed;
+      final AccountDeletedInfo info;
       try {
-        await ref.read(supportRepositoryProvider).deleteAccount();
+        info = await ref.read(supportRepositoryProvider).deleteAccount();
       } on AppFailure catch (e) {
         messenger.showSnackBar(SnackBar(
           content: Text(e.code == 'ACTIVE_RIDE_IN_PROGRESS' ? activeRide : failed),
         ));
         return;
       }
-      await signOut();
-    }
+      // The account is already closed server-side: tell the rider how (and whether) it can come back,
+      // then clear local state and leave for /login.
+      if (context.mounted) await showAccountDeletedDialog(context, info, phone: phoneText);
+      // The server refuses deletion during a live ride, so a stale local ride must not block this.
+      await logoutFlow.run(force: true);
+      if (context.mounted) context.go('/login');
+    });
 
+    final busy = _busy != null;
     return Scaffold(
       backgroundColor: c.bgScreen,
       body: SafeArea(
@@ -130,9 +173,6 @@ class SettingsPage extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: PrilaSpace.xl),
-                  SectionLabel(l10n.settingsSafety),
-                  const RidePinSettingsCard(),
-                  const SizedBox(height: PrilaSpace.xl),
                   SectionLabel(l10n.settingsOthers),
                   FlatCard(
                     children: [
@@ -145,8 +185,21 @@ class SettingsPage extends ConsumerWidget {
                           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AboutPrilaPage())),
                         ),
                       ),
-                      NavRow(icon: LucideIcons.logOut, title: l10n.logout, onTap: logout),
-                      NavRow(icon: LucideIcons.trash2, title: l10n.deleteAccount, color: error, onTap: deleteAccount),
+                      NavRow(
+                        key: const ValueKey('settings-logout'),
+                        icon: LucideIcons.logOut,
+                        title: l10n.logout,
+                        loading: _busy == _SettingsBusy.logout,
+                        onTap: busy ? null : logout,
+                      ),
+                      NavRow(
+                        key: const ValueKey('settings-delete-account'),
+                        icon: LucideIcons.trash2,
+                        title: l10n.deleteAccount,
+                        color: error,
+                        loading: _busy == _SettingsBusy.deleteAccount,
+                        onTap: busy ? null : deleteAccount,
+                      ),
                     ],
                   ),
                 ],

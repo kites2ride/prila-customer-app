@@ -42,76 +42,88 @@ class _PrilaCreditsPageState extends ConsumerState<PrilaCreditsPage> {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.prilaCredits)),
       body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(PrilaSpace.lg),
-          children: [
-            PrilaMaxWidth(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _BalanceCard(
-                    balance: loading ? null : inrExact(s.creditsPaise),
-                    expiry: s.creditExpiry == null
-                        ? null
-                        : l10n.creditsExpiresOn(
-                            inrExact(s.creditExpiry!.paise),
-                            _fmt('d MMM', s.creditExpiry!.date, lang),
-                          ),
-                  ),
-                  const SizedBox(height: PrilaSpace.xl),
-                  Text(
-                    l10n.creditsActivity,
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: PrilaSpace.md),
-                  // One horizontal row; scrolls instead of overflowing with long (Telugu) labels / large text.
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      key: const ValueKey('credits-filters'),
-                      children: [
-                        for (final f in CreditFilter.values) ...[
-                          _FilterChip(
-                            label: switch (f) {
-                              CreditFilter.all => l10n.creditsFilterAll,
-                              CreditFilter.earned => l10n.creditsFilterEarned,
-                              CreditFilter.used => l10n.creditsFilterUsed,
-                            },
-                            selected: _filter == f,
-                            onTap: () => setState(() => _filter = f),
-                          ),
-                          if (f != CreditFilter.values.last)
-                            const SizedBox(width: PrilaSpace.sm),
-                        ],
-                      ],
+        child: RefreshIndicator(
+          color: Theme.of(context).colorScheme.primary,
+          onRefresh: _refresh,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(PrilaSpace.lg),
+            children: [
+              PrilaMaxWidth(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _BalanceCard(
+                      balance: loading ? null : inrExact(s.creditsPaise),
+                      expiry: s.creditExpiry == null
+                          ? null
+                          : l10n.creditsExpiresOn(
+                              inrExact(s.creditExpiry!.paise),
+                              _fmt('d MMM', s.creditExpiry!.date, lang),
+                            ),
                     ),
-                  ),
-                  const SizedBox(height: PrilaSpace.md),
-                  if (all.isEmpty)
-                    _EmptyState(
-                      onCoupons: () => context.push('/coupons'),
-                      onRefer: () => context.push('/referrals'),
-                    )
-                  else if (shown.isEmpty)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: PrilaSpace.xxl,
+                    const SizedBox(height: PrilaSpace.xl),
+                    Text(
+                      l10n.creditsActivity,
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                    const SizedBox(height: PrilaSpace.md),
+                    // One horizontal row; scrolls instead of overflowing with long (Telugu) labels / large text.
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        key: const ValueKey('credits-filters'),
+                        children: [
+                          for (final f in CreditFilter.values) ...[
+                            _FilterChip(
+                              label: switch (f) {
+                                CreditFilter.all => l10n.creditsFilterAll,
+                                CreditFilter.earned => l10n.creditsFilterEarned,
+                                CreditFilter.used => l10n.creditsFilterUsed,
+                              },
+                              selected: _filter == f,
+                              onTap: () => setState(() => _filter = f),
+                            ),
+                            if (f != CreditFilter.values.last)
+                              const SizedBox(width: PrilaSpace.sm),
+                          ],
+                        ],
                       ),
-                      child: Text(
-                        l10n.creditsFilterEmpty,
-                        textAlign: TextAlign.center,
-                        style: Theme.of(context).textTheme.bodyMedium,
-                      ),
-                    )
-                  else
-                    for (final e in shown) _EntryTile(entry: e, lang: lang),
-                ],
+                    ),
+                    const SizedBox(height: PrilaSpace.md),
+                    if (all.isEmpty)
+                      _EmptyState(
+                        onCoupons: () => context.push('/coupons'),
+                        onRefer: () => context.push('/referrals'),
+                      )
+                    else if (shown.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: PrilaSpace.xxl,
+                        ),
+                        child: Text(
+                          l10n.creditsFilterEmpty,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      )
+                    else
+                      for (final e in shown) _EntryTile(entry: e, lang: lang),
+                  ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  Future<void> _refresh() async {
+    try {
+      ref.invalidate(walletSummaryProvider);
+      await ref.read(walletSummaryProvider.future);
+    } catch (_) {}
   }
 
   static String _fmt(String pattern, DateTime d, String lang) {

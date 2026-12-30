@@ -1,4 +1,4 @@
-import 'package:flutter/cupertino.dart' show CupertinoPageTransitionsBuilder;
+import 'package:customer/core/ui/app_transitions.dart';
 import 'package:flutter/material.dart';
 import 'package:customer/core/theme/prila_colors.dart';
 
@@ -113,14 +113,9 @@ class PrilaTheme {
       splashFactory: InkRipple.splashFactory,
       extensions: [c],
       materialTapTargetSize: MaterialTapTargetSize.padded,
-      // Native feel per platform (iOS swipe-back, Android predictive back).
-      pageTransitionsTheme: const PageTransitionsTheme(
-        builders: {
-          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
-          TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-          TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-        },
-      ),
+      // Shared push transition (lib/core/ui/app_transitions.dart): subtle slide + fade, 240 / 200 ms. Android keeps
+      // the predictive-back peek during a back swipe; iOS keeps native swipe-back.
+      pageTransitionsTheme: AppTransitions.pageTransitionsTheme,
       appBarTheme: AppBarTheme(
         backgroundColor: c.bgPrimary,
         foregroundColor: c.textPrimary,

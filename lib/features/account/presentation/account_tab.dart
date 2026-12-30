@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:customer/core/ui/app_transitions.dart';
 import 'package:customer/core/motion/prila_motion.dart';
 import 'package:customer/features/profile/data/account_profile.dart';
 import 'package:flutter/services.dart';
@@ -11,7 +12,6 @@ import 'package:customer/core/layout/responsive.dart';
 import 'package:customer/core/locale/locale_controller.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/theme/theme_mode_controller.dart';
-import 'package:customer/core/widgets/service_icon.dart';
 import 'package:customer/features/account/domain/account_menu.dart';
 import 'package:customer/features/account/presentation/account_actions.dart';
 import 'package:customer/features/account/presentation/account_icons.dart';
@@ -181,14 +181,7 @@ class AccountTab extends ConsumerWidget {
                 ),
                 _Group(
                   children: [
-                    _IconRow(
-                      tint: 'green',
-                      icon: serviceIcon('bike'),
-                      title: l10n.earnTitle,
-                      subtitle: l10n.earnSub,
-                      trailing: const _Chevron(),
-                      onTap: () => context.push('/coming-soon/earn'),
-                    ),
+                    // "Earn by driving or delivering" stays hidden until the pilot sign-up flow exists.
                     _IconRow(
                       tint: 'slate',
                       icon: dark ? LucideIcons.moon : LucideIcons.sun,
@@ -250,6 +243,7 @@ Future<void> pickLanguage(BuildContext context, WidgetRef ref) {
   final current = ref.read(localeProvider).languageCode;
   return showModalBottomSheet<void>(
     context: context,
+    sheetAnimationStyle: AppTransitions.sheetStyle(context),
     builder: (ctx) {
       final c = ctx.prilaColors;
       Widget option(String code, String label) => ListTile(

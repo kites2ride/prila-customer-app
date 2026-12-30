@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:customer/core/network/api_client.dart';
 
@@ -25,6 +26,16 @@ class StudentRepository {
         'sizeBytes': sizeBytes,
       };
 
+  /// The presigned PUT target must be https (the photo is a college ID). Debug builds also allow plain
+  /// http to a local storage emulator (localhost / Android emulator host) for development.
+  static bool isSafeUploadUrl(String? raw, {bool release = kReleaseMode}) {
+    final uri = raw == null ? null : Uri.tryParse(raw);
+    if (uri == null || uri.host.isEmpty || uri.userInfo.isNotEmpty) return false;
+    if (uri.scheme == 'https') return true;
+    const devHosts = {'localhost', '127.0.0.1', '10.0.2.2'};
+    return !release && uri.scheme == 'http' && devHosts.contains(uri.host);
+  }
+
   Future<String> uploadPhoto(File file) async {
     final ext = file.path.split('.').last.toLowerCase();
     final type = _types[ext] ?? 'image/jpeg';
@@ -38,6 +49,7 @@ class StudentRepository {
       final uploadUrl = data['uploadUrl'] as String?;
       final key = data['key'] as String?;
       if (uploadUrl == null || key == null) throw StateError('Presign failed');
+      if (!isSafeUploadUrl(uploadUrl)) throw StateError('Presign returned an insecure upload URL');
       await Dio().put<void>(
         uploadUrl,
         data: Stream.fromIterable([bytes]),

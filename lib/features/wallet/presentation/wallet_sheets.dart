@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:customer/core/ui/app_transitions.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/errors/app_failure.dart';
 import 'package:customer/core/theme/prila_theme.dart';
@@ -16,6 +17,7 @@ import 'package:customer/l10n/app_localizations.dart';
 
 Future<void> _sheet(BuildContext context, WidgetBuilder builder) => showModalBottomSheet<void>(
       context: context,
+      sheetAnimationStyle: AppTransitions.sheetStyle(context),
       isScrollControlled: true,
       useSafeArea: true,
       builder: (ctx) => Padding(

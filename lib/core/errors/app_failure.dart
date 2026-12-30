@@ -13,7 +13,10 @@ class UnauthorizedFailure extends AppFailure {
 }
 
 class ServerFailure extends AppFailure {
-  const ServerFailure(super.message, {super.code});
+  const ServerFailure(super.message, {super.code, this.details});
+
+  /// The envelope's `error.details` (e.g. `ACCOUNT_DELETED` → `canRequestRestore`, `supportEmail`).
+  final Map<String, dynamic>? details;
 }
 
 class UnknownFailure extends AppFailure {

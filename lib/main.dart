@@ -14,6 +14,7 @@ import 'package:customer/core/maps/vehicle_marker_factory.dart';
 import 'package:customer/core/router/app_router.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/theme/theme_mode_controller.dart';
+import 'package:customer/core/widgets/offline_banner.dart';
 import 'package:customer/features/push/customer_notification_service.dart';
 import 'package:customer/features/settings/presentation/shortcut_host.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -190,7 +191,9 @@ class _PrilaCustomerAppState extends ConsumerState<PrilaCustomerApp>
                 Positioned.fill(
                   child: RepaintBoundary(
                     key: _boundaryKey,
-                    child: ShortcutHost(child: child ?? const SizedBox.shrink()),
+                    child: OfflineBannerHost(
+                      child: ShortcutHost(child: child ?? const SizedBox.shrink()),
+                    ),
                   ),
                 ),
                 if (_snapshot != null)

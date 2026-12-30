@@ -12,7 +12,7 @@ final _slugRe = RegExp(r'^[a-z0-9][a-z0-9-]{0,39}$');
 final _hexRe = RegExp(r'^#[0-9a-fA-F]{6}$');
 
 /// In-app routes the server may link to. Add here (client release) before ops can use one.
-const kAllowedAccountRoutes = {'/notifications', '/saved-places'};
+const kAllowedAccountRoutes = {'/notifications', '/saved-places', '/coupons'};
 
 /// Tabs the server may switch to.
 const kAccountTabs = {'rides': 1, 'wallet': 2};
@@ -92,9 +92,11 @@ class AccountAction {
     if (raw is! String || raw.isEmpty) return null;
     if (raw.startsWith('/')) return kAllowedAccountRoutes.contains(raw) ? AccountAction(AccountActionType.route, raw) : null;
     if (raw.startsWith('prila://')) {
-      // Admin dropdown values: prila://rides, prila://wallet (tabs), prila://notifications, prila://saved-places.
+      // Admin dropdown values: prila://rides, prila://wallet (tabs), prila://offers, prila://notifications, prila://saved-places.
       final target = raw.substring('prila://'.length).split(RegExp(r'[?#/]')).first.toLowerCase();
       if (kAccountTabs.containsKey(target)) return AccountAction(AccountActionType.tab, target);
+      // prila://offers → Coupons (the promo banner falls back to the Wallet tab when coupons are off).
+      if (target == 'offers') return const AccountAction(AccountActionType.route, '/coupons');
       final route = '/$target';
       return kAllowedAccountRoutes.contains(route) ? AccountAction(AccountActionType.route, route) : null;
     }

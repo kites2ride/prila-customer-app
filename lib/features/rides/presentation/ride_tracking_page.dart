@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:customer/core/ui/app_transitions.dart';
 import 'package:customer/core/widgets/rive_hero.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/errors/app_failure.dart';
@@ -14,6 +15,7 @@ import 'package:customer/core/widgets/flip_card.dart';
 import 'package:customer/core/widgets/location_pair_tile.dart';
 import 'package:customer/core/widgets/pilot_info_card.dart';
 import 'package:customer/core/widgets/prila_button.dart';
+import 'package:customer/features/chat/domain/chat_message.dart';
 import 'package:customer/features/booking/application/booking_draft.dart';
 import 'package:customer/features/places/domain/place.dart';
 import 'package:customer/features/places/domain/place_display.dart';
@@ -66,6 +68,7 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
     final l10n = AppLocalizations.of(context);
     final choice = await showModalBottomSheet<bool>(
       context: context,
+      sheetAnimationStyle: AppTransitions.sheetStyle(context),
       showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Padding(
@@ -152,7 +155,12 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
         // Same ride, back to searching: stay on the radar screen.
         await ref.read(rideSessionProvider.notifier).watch(widget.rideId);
       case CancelOutcome.cancelled:
-        await ref.read(rideSessionProvider.notifier).refreshActive();
+        // Mark it finished locally and leave at once. No awaited refresh here: that set the session to
+        // null while this screen was still up, so it flashed an empty "—" panel before Home. Home
+        // re-reads the active ride when it opens.
+        ref
+            .read(rideSessionProvider.notifier)
+            .markTerminalLocal(widget.rideId, 'cancelled_by_rider');
         messenger.showSnackBar(
           SnackBar(content: Text(l10n.rideCancelledSnack)),
         );
@@ -352,7 +360,8 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
         false;
     final fare = (ride?['fare'] as Map?)?.cast<String, dynamic>();
     final terminal = _terminalStatuses.contains(status);
-    final canCancel = !terminal && status != 'in_progress';
+    // No ride held (first fetch pending, or the ride just ended): nothing to cancel.
+    final canCancel = ride != null && !terminal && status != 'in_progress';
     final isSearching = status == 'searching' || status == 'requested';
     final reassigned = isReassignedSearch(ride);
     final pilot = (ride?['pilot'] as Map?)?.cast<String, dynamic>();
@@ -361,6 +370,9 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
         : null;
     final fareText = inrExact(fare?['totalPaise'] as num?);
     final pilotPhone = _pilotPhone(ride);
+    final chatOn =
+        ref.watch(bootstrapProvider.select((b) => b.valueOrNull?.flags['chat'] == true)) &&
+        kChatOpenStatuses.contains(status);
     // SOS stays one slide away for the whole live trip (pilot assigned -> trip in progress).
     final showSos = const {
       'pilot_assigned',
@@ -414,220 +426,264 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
         body: Stack(
           children: [
             Positioned.fill(
-              child: async.when(
-                loading: () => const SafeArea(child: ShimmerLoader(lines: 6)),
-                error: (e, _) => Center(child: Text(e.toString())),
-                data: (_) {
-                  // Trip finished: a dedicated "pay this amount" screen instead of the live map.
-                  if (ride != null &&
-                      (status == 'completed' || status == 'paid')) {
-                    return RideCompleteView(
-                      ride: ride,
-                      // Already rated → no second prompt.
-                      onRate: ride['riderRating'] == null
-                          ? () => context.push('/ride/${widget.rideId}/rate')
+              // Loading → live map cross-fades; live map → "trip complete" fades + rises. Keyed only on
+              // the screen kind (loading / error / live / complete), so status ticks never re-create the map.
+              child: _ScreenSwitcher(
+                child: async.when(
+                  loading: () => const KeyedSubtree(
+                    key: ValueKey('loading'),
+                    child: SafeArea(child: ShimmerLoader(lines: 6)),
+                  ),
+                  error: (e, _) => KeyedSubtree(
+                    key: const ValueKey('error'),
+                    child: Center(child: Text(e.toString())),
+                  ),
+                  data: (_) {
+                    // Trip finished: a dedicated "pay this amount" screen instead of the live map.
+                    if (ride != null &&
+                        (status == 'completed' || status == 'paid')) {
+                      return RideCompleteView(
+                        key: _ScreenSwitcher.completeKey,
+                        ride: ride,
+                        // Already rated → no second prompt.
+                        onRate: ride['riderRating'] == null
+                            ? () => context.push('/ride/${widget.rideId}/rate')
+                            : null,
+                        onDone: () => context.go('/home'),
+                        adBanner: const DynamicAdBanner(slot: AdSlot.postRide),
+                      );
+                    }
+                    final etaSec = (ride?['pickupEtaSec'] as num?)?.toInt();
+                    final showEta =
+                        etaSec != null &&
+                        (status == 'pilot_assigned' ||
+                            status == 'pilot_arriving');
+                    final panel = RidePanel(
+                      statusLabel: _statusLabel(l10n, status),
+                      etaText: showEta
+                          ? l10n.pilotEtaMin(
+                              '${(etaSec / 60).ceil().clamp(1, 99)}',
+                            )
                           : null,
-                      onDone: () => context.go('/home'),
-                      adBanner: const DynamicAdBanner(slot: AdSlot.postRide),
-                    );
-                  }
-                  final etaSec = (ride?['pickupEtaSec'] as num?)?.toInt();
-                  final showEta =
-                      etaSec != null &&
-                      (status == 'pilot_assigned' ||
-                          status == 'pilot_arriving');
-                  final panel = RidePanel(
-                    statusLabel: _statusLabel(l10n, status),
-                    etaText: showEta
-                        ? l10n.pilotEtaMin(
-                            '${(etaSec / 60).ceil().clamp(1, 99)}',
-                          )
-                        : null,
-                    isSearching: isSearching,
-                    message: status == 'no_pilot_found'
-                        ? l10n.noPilotsBody
-                        : null,
-                    boostBar: status == 'no_pilot_found'
-                        ? _boostBar(ride)
-                        : null,
-                    reassigned: reassigned,
-                    otp: otp,
-                    onPinUpdated: (otp != null && !terminal && status != 'in_progress')
-                        ? (pin) {
-                            final session = ref.read(rideSessionProvider.notifier);
-                            final cur = ref.read(rideSessionProvider).valueOrNull;
-                            if (cur != null) session.applySnapshot({...cur, 'startOtp': pin});
-                            session.refreshActive();
-                          }
-                        : null,
-                    otpLabel: perRideOtp
-                        ? l10n.rideOtpLabel
-                        : l10n.ridePinLabel,
-                    otpCaption: perRideOtp ? null : l10n.ridePinCaption,
-                    fare: fare,
-                    fareText: fareText,
-                    payAt: payAt,
-                    shakti: ride?['shakti'] == true,
-                    pilot: (pilot != null && !isSearching && !terminal)
-                        ? pilot
-                        : null,
-                    pickup: PlaceDisplay.title(
-                      (ride?['pickup'] as Map?)?['name']?.toString() ?? '—',
-                    ),
-                    drop: PlaceDisplay.title(
-                      (ride?['drop'] as Map?)?['name']?.toString() ?? '—',
-                    ),
-                    serviceType: ride?['serviceType']?.toString(),
-                    serviceName: _serviceName(l10n, ride?['serviceType']),
-                    paymentMethod: ride?['paymentMethod']?.toString(),
-                    waitStrip: status == 'pilot_arrived'
-                        ? PilotWaitStrip(ride: ride)
-                        : null,
-                    onCallPilot: pilotPhone.isEmpty
-                        ? null
-                        : () => _callPilot(pilotPhone),
-                    adBanner: (!isSearching && !terminal && pilot != null)
-                        ? const DynamicAdBanner(
-                            slot: AdSlot.activeRide,
-                            dismissible: true,
-                          )
-                        : null,
-                    actions: [
-                      // Sponsored, above Cancel; the search text and the Cancel button stay the focus.
-                      if (isSearching)
-                        const DynamicAdBanner(slot: AdSlot.bookingSearching),
-                      if (canCancel || showSos)
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            if (showSos)
-                              SosButton(
-                                onPressed: () => showSosSheet(
-                                  context,
-                                  rideId: widget.rideId,
-                                  pilotName: pilot?['name'] as String?,
-                                  vehicleNumber:
-                                      pilot?['vehicleNumber'] as String?,
-                                ),
-                              ),
-                            if (showSos && canCancel)
-                              const SizedBox(width: PrilaSpace.md),
-                            if (canCancel)
-                              Expanded(
-                                child: PrilaButton(
-                                  // Searching: a quiet outlined button so the focus stays on matching. Still one tap.
-                                  kind: isSearching
-                                      ? PrilaButtonKind.secondary
-                                      : PrilaButtonKind.destructive,
-                                  minHeight: isSearching ? 46 : 54,
-                                  label: l10n.cancelRide,
-                                  onPressed: _busy ? null : () => _cancel(ride),
-                                ),
-                              ),
-                          ],
-                        ),
-                      if (status == 'no_pilot_found' && ride != null) ...[
-                        PrilaButton(
-                          pill: true,
-                          minHeight: 52,
-                          label: l10n.searchAgain,
-                          onPressed: () => _searchAgain(ride),
-                        ),
-                        PrilaButton(
-                          pill: true,
-                          minHeight: 52,
-                          kind: PrilaButtonKind.secondary,
-                          label: l10n.backHome,
-                          onPressed: () => context.go('/home'),
-                        ),
-                      ],
-                    ],
-                  );
-                  if (ride == null) return PrilaMaxWidth(child: panel);
-
-                  final size = MediaQuery.sizeOf(context);
-                  final topPad = MediaQuery.paddingOf(context).top;
-                  // Wide screens / landscape: map and details side by side.
-                  if (size.width >= PrilaBreakpoints.medium + 120) {
-                    return Row(
-                      children: [
-                        Expanded(
-                          flex: 3,
-                          child: Stack(
+                      isSearching: isSearching,
+                      message: status == 'no_pilot_found'
+                          ? l10n.noPilotsBody
+                          : null,
+                      boostBar: status == 'no_pilot_found'
+                          ? _boostBar(ride)
+                          : null,
+                      reassigned: reassigned,
+                      otp: otp,
+                      onPinUpdated:
+                          (otp != null && !terminal && status != 'in_progress')
+                          ? (pin) {
+                              final session = ref.read(
+                                rideSessionProvider.notifier,
+                              );
+                              final cur = ref
+                                  .read(rideSessionProvider)
+                                  .valueOrNull;
+                              if (cur != null)
+                                session.applySnapshot({
+                                  ...cur,
+                                  'startOtp': pin,
+                                });
+                              session.refreshActive();
+                            }
+                          : null,
+                      otpLabel: perRideOtp
+                          ? l10n.rideOtpLabel
+                          : l10n.ridePinLabel,
+                      otpCaption: perRideOtp ? null : l10n.ridePinCaption,
+                      fare: fare,
+                      fareText: fareText,
+                      payAt: payAt,
+                      shakti: ride?['shakti'] == true,
+                      pilot: (pilot != null && !isSearching && !terminal)
+                          ? pilot
+                          : null,
+                      pickup: PlaceDisplay.title(
+                        (ride?['pickup'] as Map?)?['name']?.toString() ?? '—',
+                      ),
+                      drop: PlaceDisplay.title(
+                        (ride?['drop'] as Map?)?['name']?.toString() ?? '—',
+                      ),
+                      serviceType: ride?['serviceType']?.toString(),
+                      serviceName: _serviceName(l10n, ride?['serviceType']),
+                      paymentMethod: ride?['paymentMethod']?.toString(),
+                      waitStrip: status == 'pilot_arrived'
+                          ? PilotWaitStrip(ride: ride)
+                          : null,
+                      onCallPilot: pilotPhone.isEmpty
+                          ? null
+                          : () => _callPilot(pilotPhone),
+                      onChatPilot: chatOn
+                          ? () => context.push('/ride/${widget.rideId}/chat')
+                          : null,
+                      adBanner: (!isSearching && !terminal && pilot != null)
+                          ? const DynamicAdBanner(
+                              slot: AdSlot.activeRide,
+                              dismissible: true,
+                            )
+                          : null,
+                      actions: [
+                        // Sponsored, above Cancel; the search text and the Cancel button stay the focus.
+                        if (isSearching)
+                          const DynamicAdBanner(slot: AdSlot.bookingSearching),
+                        if (canCancel || showSos)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
-                              Positioned.fill(
-                                child: RideMap(
-                                  ride: ride,
-                                  topInset: topPad + 56,
+                              if (showSos)
+                                SosButton(
+                                  onPressed: () => showSosSheet(
+                                    context,
+                                    rideId: widget.rideId,
+                                    pilotName: pilot?['name'] as String?,
+                                    vehicleNumber:
+                                        pilot?['vehicleNumber'] as String?,
+                                  ),
                                 ),
-                              ),
-                              if (closeButton != null)
-                                Positioned(
-                                  left: 12,
-                                  top: topPad + 8,
-                                  child: closeButton,
-                                ),
-                              if (shareButton != null)
-                                Positioned(
-                                  right: 12,
-                                  top: topPad + 8,
-                                  child: shareButton,
+                              if (showSos && canCancel)
+                                const SizedBox(width: PrilaSpace.md),
+                              if (canCancel)
+                                Expanded(
+                                  child: PrilaButton(
+                                    // Searching: a quiet outlined button so the focus stays on matching. Still one tap.
+                                    kind: isSearching
+                                        ? PrilaButtonKind.secondary
+                                        : PrilaButtonKind.destructive,
+                                    minHeight: isSearching ? 46 : 54,
+                                    label: l10n.cancelRide,
+                                    onPressed: _busy
+                                        ? null
+                                        : () => _cancel(ride),
+                                  ),
                                 ),
                             ],
                           ),
+                        if (status == 'no_pilot_found' && ride != null) ...[
+                          PrilaButton(
+                            pill: true,
+                            minHeight: 52,
+                            label: l10n.searchAgain,
+                            onPressed: () => _searchAgain(ride),
+                          ),
+                          PrilaButton(
+                            pill: true,
+                            minHeight: 52,
+                            kind: PrilaButtonKind.secondary,
+                            label: l10n.backHome,
+                            onPressed: () => context.go('/home'),
+                          ),
+                        ],
+                      ],
+                    );
+                    // No ride held yet (first fetch) or any more (leaving after it ended): a calm, flat
+                    // wait, never an empty "—" panel with a Cancel button.
+                    if (ride == null) return const _NoRideView(key: _NoRideView.viewKey);
+
+                    final size = MediaQuery.sizeOf(context);
+                    final topPad = MediaQuery.paddingOf(context).top;
+                    // Wide screens / landscape: map and details side by side.
+                    if (size.width >= PrilaBreakpoints.medium + 120) {
+                      return Row(
+                        children: [
+                          Expanded(
+                            flex: 3,
+                            child: Stack(
+                              children: [
+                                Positioned.fill(
+                                  child: RideMap(
+                                    ride: ride,
+                                    topInset: topPad + 56,
+                                  ),
+                                ),
+                                if (closeButton != null)
+                                  Positioned(
+                                    left: 12,
+                                    top: topPad + 8,
+                                    child: closeButton,
+                                  ),
+                                if (shareButton != null)
+                                  Positioned(
+                                    right: 12,
+                                    top: topPad + 8,
+                                    child: shareButton,
+                                  ),
+                              ],
+                            ),
+                          ),
+                          SizedBox(
+                            width: 440,
+                            child: SafeArea(
+                              child: SingleChildScrollView(
+                                // Same phase cross-fade as the phone sheet.
+                                child: _PhaseSwitcher(
+                                  phase: _phase(status, isSearching),
+                                  child: panel,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      );
+                    }
+                    // Phones: full-screen map, compact sheet floating over its bottom (Rapido / Uber style).
+                    final sheetShare = isSearching
+                        ? 0.38
+                        : (pilot != null ? 0.52 : 0.42);
+                    return Stack(
+                      children: [
+                        Positioned.fill(
+                          // The sheet grows / shrinks between phases (AnimatedSize, 220 ms): the map's
+                          // bottom inset follows it on the same curve instead of snapping.
+                          child: TweenAnimationBuilder<double>(
+                            tween: Tween<double>(
+                              end: (size.height * sheetShare).clamp(
+                                240.0,
+                                460.0,
+                              ),
+                            ),
+                            duration: PrilaMotion.reduced(context)
+                                ? Duration.zero
+                                : PrilaMotion.normal,
+                            curve: PrilaMotion.curve,
+                            builder: (context, inset, _) => RideMap(
+                              ride: ride,
+                              topInset: topPad + 56,
+                              bottomInset: inset,
+                            ),
+                          ),
                         ),
-                        SizedBox(
-                          width: 440,
-                          child: SafeArea(
-                            child: SingleChildScrollView(child: panel),
+                        if (closeButton != null)
+                          Positioned(
+                            left: 12,
+                            top: topPad + 8,
+                            child: closeButton,
+                          ),
+                        if (shareButton != null)
+                          Positioned(
+                            right: 12,
+                            top: topPad + 8,
+                            child: shareButton,
+                          ),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: _FloatingSheet(
+                            maxHeight: size.height * 0.62,
+                            child: _PhaseSwitcher(
+                              phase: _phase(status, isSearching),
+                              child: panel,
+                            ),
                           ),
                         ),
                       ],
                     );
-                  }
-                  // Phones: full-screen map, compact sheet floating over its bottom (Rapido / Uber style).
-                  final sheetShare = isSearching
-                      ? 0.38
-                      : (pilot != null ? 0.52 : 0.42);
-                  return Stack(
-                    children: [
-                      Positioned.fill(
-                        child: RideMap(
-                          ride: ride,
-                          topInset: topPad + 56,
-                          bottomInset: (size.height * sheetShare).clamp(
-                            240.0,
-                            460.0,
-                          ),
-                        ),
-                      ),
-                      if (closeButton != null)
-                        Positioned(
-                          left: 12,
-                          top: topPad + 8,
-                          child: closeButton,
-                        ),
-                      if (shareButton != null)
-                        Positioned(
-                          right: 12,
-                          top: topPad + 8,
-                          child: shareButton,
-                        ),
-                      Positioned(
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        child: _FloatingSheet(
-                          maxHeight: size.height * 0.62,
-                          child: _PhaseSwitcher(
-                            phase: _phase(status, isSearching),
-                            child: panel,
-                          ),
-                        ),
-                      ),
-                    ],
-                  );
-                },
+                  },
+                ),
               ),
             ),
             if (ref.watch(rideReconnectingProvider))
@@ -731,8 +787,8 @@ class _FloatingSheet extends StatelessWidget {
           child: SingleChildScrollView(
             // Height follows the content smoothly when the ride moves to the next state.
             child: AnimatedSize(
-              duration: PrilaMotion.normal,
-              curve: PrilaMotion.curve,
+              duration: AppMotion.of(context, AppMotion.status),
+              curve: AppMotion.curve,
               alignment: Alignment.topCenter,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -757,8 +813,9 @@ class _FloatingSheet extends StatelessWidget {
   }
 }
 
-/// Cross-fades the ride panel when the ride moves to a new phase (searching → assigned → arrived → trip).
-/// Fast (180 ms), fade only. The incoming panel sits on top and is tappable at once, so Cancel / SOS never wait.
+/// Swaps the ride panel when the ride moves to a new phase (searching → assigned → arrived → trip → done):
+/// fade + an 8 dp rise (200 ms) while the sheet's AnimatedSize glides the height. Only the floating card moves,
+/// never the map. The incoming panel sits on top and is tappable at once, so Cancel / SOS never wait.
 class _PhaseSwitcher extends StatelessWidget {
   const _PhaseSwitcher({required this.phase, required this.child});
   final String phase;
@@ -768,14 +825,87 @@ class _PhaseSwitcher extends StatelessWidget {
   Widget build(BuildContext context) {
     if (PrilaMotion.reduced(context)) return child;
     return AnimatedSwitcher(
-      duration: PrilaMotion.fast,
-      switchInCurve: PrilaMotion.curve,
-      switchOutCurve: PrilaMotion.curve,
+      duration: AppMotion.status,
+      switchInCurve: AppMotion.curve,
+      switchOutCurve: AppMotion.curve,
       layoutBuilder: (current, previous) => Stack(
         alignment: Alignment.topCenter,
         children: [...previous, ?current],
       ),
+      transitionBuilder: (child, animation) => FadeTransition(
+        opacity: animation,
+        child: AnimatedBuilder(
+          animation: animation,
+          builder: (context, child) => Transform.translate(
+            offset: Offset(0, AppMotion.statusRise * (1 - animation.value)),
+            child: child,
+          ),
+          child: child,
+        ),
+      ),
       child: KeyedSubtree(key: ValueKey(phase), child: child),
+    );
+  }
+}
+
+/// Swaps the whole screen body: loading shimmer → live map (cross-fade), live map → "trip complete"
+/// (fade + slight rise, 280 ms). The child's key picks the screen; a child without a key is the live
+/// map and is keyed [liveKey], so the map's state survives every status / location tick (no re-create).
+/// Reduce-motion: instant swap.
+/// Shown while no ride is held: a small brand-coloured spinner on the plain page surface. Flat, no
+/// shimmer or gradient, and nothing tappable (no "—" fields, no Cancel), in light and dark alike.
+class _NoRideView extends StatelessWidget {
+  const _NoRideView({super.key});
+
+  /// Its own [_ScreenSwitcher] screen, so the live map cross-fades in when the first ride arrives.
+  static const viewKey = ValueKey('ride-none');
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SizedBox(
+        width: 28,
+        height: 28,
+        child: CircularProgressIndicator(
+          strokeWidth: 2.4,
+          color: context.prilaColors.brandAccent,
+        ),
+      ),
+    );
+  }
+}
+
+class _ScreenSwitcher extends StatelessWidget {
+  const _ScreenSwitcher({required this.child});
+  final Widget child;
+
+  static const liveKey = ValueKey('live');
+  static const completeKey = ValueKey('complete');
+
+  @override
+  Widget build(BuildContext context) {
+    final reduced = PrilaMotion.reduced(context);
+    return AnimatedSwitcher(
+      duration: reduced ? Duration.zero : PrilaMotion.slow,
+      switchInCurve: PrilaMotion.curve,
+      switchOutCurve: PrilaMotion.curve,
+      // Every screen fills the body (the map stack needs tight constraints).
+      layoutBuilder: (current, previous) =>
+          Stack(fit: StackFit.expand, children: [...previous, ?current]),
+      transitionBuilder: (child, animation) {
+        final fade = FadeTransition(opacity: animation, child: child);
+        if (child.key != completeKey) return fade;
+        return SlideTransition(
+          position: Tween<Offset>(
+            begin: const Offset(0, PrilaMotion.slideY),
+            end: Offset.zero,
+          ).animate(animation),
+          child: fade,
+        );
+      },
+      child: child.key == null
+          ? KeyedSubtree(key: liveKey, child: child)
+          : child,
     );
   }
 }
@@ -801,6 +931,7 @@ class RidePanel extends StatelessWidget {
     required this.drop,
     required this.actions,
     this.onCallPilot,
+    this.onChatPilot,
     this.message,
     this.boostBar,
     this.serviceType,
@@ -847,6 +978,9 @@ class RidePanel extends StatelessWidget {
 
   /// Call the pilot (assigned / arrived only); null hides the button.
   final VoidCallback? onCallPilot;
+
+  /// Open the in-ride chat (flag on, Captain assigned, trip not started); null hides the button.
+  final VoidCallback? onChatPilot;
   final String pickup;
   final String drop;
   final List<Widget> actions;
@@ -978,7 +1112,7 @@ class RidePanel extends StatelessWidget {
           ],
           if (pilot != null) ...[
             const SizedBox(height: PrilaSpace.md),
-            PilotInfoCard(pilot: pilot!, shakti: shakti, onCall: onCallPilot),
+            PilotInfoCard(pilot: pilot!, shakti: shakti, onCall: onCallPilot, onChat: onChatPilot),
           ],
           if (waitStrip != null) waitStrip!,
           if (hasOtp) ...[
@@ -1251,7 +1385,14 @@ class _OtpFlipCardState extends State<_OtpFlipCard> {
         children: [
           Icon(LucideIcons.keyRound, size: 20, color: c.textSecondary),
           const SizedBox(width: PrilaSpace.md),
-          Expanded(child: Text(widget.otpLabel, style: text.bodySmall)),
+          Expanded(
+            child: Text(
+              widget.otpLabel,
+              style: text.bodySmall?.copyWith(height: 1.4),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
           const SizedBox(width: PrilaSpace.md),
           Container(
             padding: const EdgeInsets.symmetric(
@@ -1280,29 +1421,41 @@ class _OtpFlipCardState extends State<_OtpFlipCard> {
     );
 
     final back = face(
-      Row(
-        children: [
-          Icon(LucideIcons.bike, size: 20, color: c.textSecondary),
-          const SizedBox(width: PrilaSpace.md),
-          Expanded(
-            child: Text(
-              name?.isNotEmpty == true ? name! : l10n.yourPilot,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: text.bodySmall,
+      LayoutBuilder(
+        builder: (context, box) => Row(
+          children: [
+            Icon(LucideIcons.bike, size: 20, color: c.textSecondary),
+            const SizedBox(width: PrilaSpace.md),
+            Expanded(
+              child: Text(
+                name?.isNotEmpty == true ? name! : l10n.yourPilot,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: text.bodySmall,
+              ),
             ),
-          ),
-          const SizedBox(width: PrilaSpace.md),
-          Text(
-            plate,
-            style: text.titleMedium?.copyWith(
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1,
+            const SizedBox(width: PrilaSpace.md),
+            // Plate stays on ONE line ("TS 09 AB 1234"): at most ~60% of the row, shrinking a little on
+            // narrow screens / big text / Telugu instead of wrapping; the name ellipsizes first.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth * 0.6),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  plate,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: text.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1,
+                  ),
+                ),
+              ),
             ),
-          ),
-          const SizedBox(width: PrilaSpace.sm),
-          Icon(LucideIcons.repeat, size: 16, color: c.textMuted),
-        ],
+            const SizedBox(width: PrilaSpace.sm),
+            Icon(LucideIcons.repeat, size: 16, color: c.textMuted),
+          ],
+        ),
       ),
     );
 
