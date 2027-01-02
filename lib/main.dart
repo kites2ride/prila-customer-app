@@ -9,9 +9,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:rive/rive.dart' show RiveNative;
 import 'package:customer/core/config/app_env.dart';
 import 'package:customer/core/firebase/crashlytics_bootstrap.dart';
+import 'package:customer/core/licenses/font_licenses.dart';
 import 'package:customer/core/locale/locale_controller.dart';
 import 'package:customer/core/maps/vehicle_marker_factory.dart';
 import 'package:customer/core/router/app_router.dart';
+import 'package:customer/core/storage/picker_cache.dart';
 import 'package:customer/core/theme/prila_theme.dart';
 import 'package:customer/core/theme/theme_mode_controller.dart';
 import 'package:customer/core/widgets/offline_banner.dart';
@@ -22,6 +24,7 @@ import 'package:customer/l10n/app_localizations.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerFontLicenses();
   // Edge-to-edge so the floating nav capsule can hover over the content.
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   AppEnv.assertSecureForRelease();
@@ -64,6 +67,15 @@ class _PrilaCustomerAppState extends ConsumerState<PrilaCustomerApp>
   int _seenSwitch = 0;
   var _running = false;
   ui.Image? _snapshot;
+
+  /// After the first frame, so start-up is not delayed: no ID photo survives from the last run.
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ref.read(pickerCacheProvider).cleanAtStartup();
+    });
+  }
 
   var _iconsWarmed = false;
 

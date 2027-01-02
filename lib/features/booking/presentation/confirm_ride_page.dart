@@ -1036,6 +1036,10 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
         ? ((sel.quote['fare'] as Map?)?.cast<String, dynamic>() ?? const {})
         : const <String, dynamic>{};
     final hasFareNote = fareReasonsFrom(fareMap).isNotEmpty;
+    // Late-cancel fees the server adds to this ride on top of the fare: always told before Book.
+    final cancelDues = sel is _Ready
+        ? ((sel.quote['cancelDuesPaise'] as num?)?.toInt() ?? 0)
+        : 0;
     final flags = cfg?.flags ?? const <String, bool>{};
     final footer = _footerCta(l10n, d, sel);
     final activeCoupon = couponsOn ? _activeCoupon : null;
@@ -1058,6 +1062,7 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
         ? 280.0
         : 22 +
               (hasFareNote ? 34 : 0) +
+              (cancelDues > 0 ? 34 * fontScale : 0) +
               (80 + (rows.length - 1) * 58) * fontScale +
               (shakthiOffered ? 72 : 0) +
               (couponLine ? 56 : 0) +
@@ -1212,6 +1217,11 @@ class _ConfirmRidePageState extends ConsumerState<ConfirmRidePage>
                             Padding(
                               padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
                               child: _FareStrip(fare: fareMap),
+                            ),
+                          if (cancelDues > 0)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+                              child: _CancelDuesStrip(paise: cancelDues),
                             ),
                           Expanded(
                             child: _ScrollCue(
@@ -1557,6 +1567,34 @@ class CouponNote extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// "+ ₹20 cancellation fee from an earlier ride", above the vehicle list.
+class _CancelDuesStrip extends StatelessWidget {
+  const _CancelDuesStrip({required this.paise});
+  final int paise;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.prilaColors;
+    return Row(
+      key: const ValueKey('cancel-dues'),
+      children: [
+        Icon(LucideIcons.info, size: 16, color: c.textMuted),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            AppLocalizations.of(context).cancelDuesAdded(inrExact(paise)),
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+              fontSize: 12.5,
+              color: c.textPrimary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

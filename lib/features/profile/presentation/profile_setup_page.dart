@@ -132,11 +132,17 @@ class _ProfileSetupPageState extends ConsumerState<ProfileSetupPage> {
 
   /// Wrong number? Sign out cleanly and start again from login.
   Future<void> _logout() async {
-    // Same guarded sign-out as Settings: never while a ride is live.
-    if (await ref.read(riderLogoutFlowProvider).run() == RiderLogoutResult.blockedActiveRide) {
+    // Same guarded sign-out as Settings: never while a ride is live, or when that can't be checked.
+    final result = await ref.read(riderLogoutFlowProvider).run();
+    if (result != RiderLogoutResult.signedOut) {
       if (mounted) {
+        final l10n = AppLocalizations.of(context);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(AppLocalizations.of(context).logoutBlockedActiveRide)),
+          SnackBar(
+            content: Text(
+              result == RiderLogoutResult.checkFailed ? l10n.logoutCheckFailed : l10n.logoutBlockedActiveRide,
+            ),
+          ),
         );
       }
       return;

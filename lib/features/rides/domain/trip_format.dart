@@ -99,7 +99,16 @@ int? tripRating(Map<String, dynamic> trip) {
   return v is num && v >= 1 && v <= 5 ? v.round() : null;
 }
 
-enum FareLineKind { base, distance, time, waiting, boost, discount, platform }
+enum FareLineKind {
+  base,
+  distance,
+  time,
+  waiting,
+  boost,
+  discount,
+  platform,
+  cancelDues,
+}
 
 class FareLine {
   const FareLine(this.kind, this.paise);
@@ -126,6 +135,7 @@ List<FareLine> fareLines(Object? fare) {
       (FareLineKind.boost, 'boostPaise'),
       (FareLineKind.discount, 'discountPaise'),
       (FareLineKind.platform, 'platformFeePaise'),
+      (FareLineKind.cancelDues, 'cancelDuesPaise'),
     ])
       if (v(key) > 0) FareLine(kind, v(key)),
   ];

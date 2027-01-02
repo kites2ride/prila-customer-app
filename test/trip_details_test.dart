@@ -87,6 +87,10 @@ void main() {
       final kinds = fareLines(trip()['fare']).map((l) => l.kind).toList();
       expect(kinds, [FareLineKind.base, FareLineKind.distance, FareLineKind.discount, FareLineKind.platform]);
       expect(fareLines(null), isEmpty);
+      expect(
+        fareLines({'baseFarePaise': 5000, 'cancelDuesPaise': 2000}).map((l) => (l.kind, l.paise)).toList(),
+        [(FareLineKind.base, 5000), (FareLineKind.cancelDues, 2000)],
+      );
     });
   });
 

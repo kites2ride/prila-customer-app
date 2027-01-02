@@ -143,7 +143,7 @@ abstract class AppLocalizations {
   /// No description provided for @otpTitle.
   ///
   /// In en, this message translates to:
-  /// **'Enter the 4-digit code sent to'**
+  /// **'Enter the code sent to'**
   String get otpTitle;
 
   /// No description provided for @otpSubtitle.
@@ -2138,6 +2138,18 @@ abstract class AppLocalizations {
   /// **'Fare boost'**
   String get fareBoost;
 
+  /// No description provided for @earlierCancelFee.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier cancellation fee'**
+  String get earlierCancelFee;
+
+  /// No description provided for @cancelDuesAdded.
+  ///
+  /// In en, this message translates to:
+  /// **'+ {fee} cancellation fee from an earlier ride'**
+  String cancelDuesAdded(String fee);
+
   /// No description provided for @cancelRequestTitle.
   ///
   /// In en, this message translates to:
@@ -3656,6 +3668,12 @@ abstract class AppLocalizations {
   /// **'You have a ride in progress. Finish or cancel it before logging out.'**
   String get logoutBlockedActiveRide;
 
+  /// No description provided for @logoutCheckFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'We couldn\'t check if you have a live ride. Check your internet connection and try again.'**
+  String get logoutCheckFailed;
+
   /// No description provided for @gateBackToRide.
   ///
   /// In en, this message translates to:
@@ -4417,6 +4435,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'your emergency contact'**
   String get sosContactDefaultName;
+
+  /// No description provided for @sosGateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Need emergency help?'**
+  String get sosGateTitle;
+
+  /// No description provided for @sosGateHelper.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide, and the SOS alert goes out in {seconds} seconds. You can cancel before then.'**
+  String sosGateHelper(int seconds);
+
+  /// No description provided for @sosGateNothingSent.
+  ///
+  /// In en, this message translates to:
+  /// **'Just checking? Close this. Nothing has been sent.'**
+  String get sosGateNothingSent;
+
+  /// No description provided for @sosGateSlide.
+  ///
+  /// In en, this message translates to:
+  /// **'Slide to start SOS'**
+  String get sosGateSlide;
+
+  /// No description provided for @sosGateSlideHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts the SOS alert. You can cancel before it is sent.'**
+  String get sosGateSlideHint;
+
+  /// No description provided for @sosGateTapInstead.
+  ///
+  /// In en, this message translates to:
+  /// **'Can\'t slide? Tap here'**
+  String get sosGateTapInstead;
+
+  /// No description provided for @sosGateTapConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Yes, start SOS'**
+  String get sosGateTapConfirm;
 
   /// No description provided for @updateContactSupport.
   ///

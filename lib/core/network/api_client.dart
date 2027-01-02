@@ -1,13 +1,17 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:customer/core/config/app_env.dart';
 import 'package:customer/core/errors/app_failure.dart';
 import 'package:customer/core/network/auth_refresh_interceptor.dart';
 import 'package:customer/core/network/connectivity_status.dart';
+import 'package:customer/core/storage/picker_cache.dart';
 import 'package:customer/core/storage/secure_store.dart';
 
 final dioProvider = Provider<Dio>((ref) {
   final store = ref.watch(secureStoreProvider);
+  final pickerCache = ref.read(pickerCacheProvider);
   final dio = Dio(
     BaseOptions(
       baseUrl: AppEnv.apiBaseUrl,
@@ -85,7 +89,11 @@ final dioProvider = Provider<Dio>((ref) {
         await store.write(SecureStore.accessTokenKey, access);
         if (refresh != null) await store.write(SecureStore.refreshTokenKey, refresh);
       },
-      clearSession: store.clearSession,
+      // Forced sign-out: ID photos still in the cache go too, as on a normal logout.
+      clearSession: () async {
+        await store.clearSession();
+        unawaited(pickerCache.sweep());
+      },
       callRefresh: (refreshToken) async {
         // A separate client with no interceptors, so a failing refresh can never recurse.
         final refreshDio = Dio(

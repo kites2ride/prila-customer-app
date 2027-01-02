@@ -45,7 +45,8 @@ class _NoNetwork implements HttpClientAdapter {
 
 /// Fares: bike ₹50, auto ₹80. Every number the page shows comes from here, like the real server.
 class _Rides extends RideRepository {
-  _Rides() : super(Dio());
+  _Rides({this.cancelDuesPaise}) : super(Dio());
+  final int? cancelDuesPaise;
   final booked = <String?>[];
   @override
   Future<Map<String, dynamic>> estimate({
@@ -63,6 +64,7 @@ class _Rides extends RideRepository {
     'quoteId': 'q-$serviceType',
     'shakthiRequested': false,
     'fare': {'totalPaise': serviceType == 'auto' ? 8000 : 5000},
+    'cancelDuesPaise': ?cancelDuesPaise,
   };
 
   @override
@@ -137,11 +139,12 @@ Future<({_Rides rides, _Coupons coupons, ProviderContainer container})> _open(
   bool dark = false,
   double scale = 1,
   double width = 390,
+  int? cancelDuesPaise,
 }) async {
   tester.view.physicalSize = Size(width, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  final rides = _Rides();
+  final rides = _Rides(cancelDuesPaise: cancelDuesPaise);
   final coupons = _Coupons();
   final dio = Dio()..httpClientAdapter = _NoNetwork();
   final container = ProviderContainer(overrides: [
@@ -239,6 +242,20 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await tester.pump(const Duration(milliseconds: 300));
     expect(r.rides.booked, [null]);
+    await _close(tester);
+  });
+
+  testWidgets('an earlier late-cancel fee is told before Book; nothing is shown without one', (tester) async {
+    await _open(tester, cancelDuesPaise: 2000);
+    expect(find.text('+ ₹20 cancellation fee from an earlier ride'), findsOneWidget);
+    await _close(tester);
+    await _open(tester, cancelDuesPaise: 0);
+    expect(find.byKey(const ValueKey('cancel-dues')), findsNothing);
+    await _close(tester);
+    // Small phone, Telugu, big text: no overflow.
+    await _open(tester, cancelDuesPaise: 2000, locale: const Locale('te'), scale: 1.3, width: 320);
+    expect(find.byKey(const ValueKey('cancel-dues')), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await _close(tester);
   });
 

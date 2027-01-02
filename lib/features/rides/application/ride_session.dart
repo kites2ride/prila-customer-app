@@ -60,12 +60,19 @@ class RideSessionController
     return true;
   }
 
+  /// Asks the server for the rider's live ride and applies the answer. Throws when there is no answer (the
+  /// state is then untouched), so a caller can tell "no ride" (null) from "could not check".
+  Future<Map<String, dynamic>?> fetchActive() async {
+    final ride = await _repo.active();
+    // Older than what is shown: applySnapshot keeps the newer state and its poll.
+    if (mounted && applySnapshot(ride)) _managePoll(ride);
+    return ride;
+  }
+
+  /// [fetchActive] for the UI: a failure lands in the state as an error instead of being thrown.
   Future<void> refreshActive() async {
     try {
-      final ride = await _repo.active();
-      if (!mounted) return;
-      if (!applySnapshot(ride)) return; // older than what is shown: keep the newer state and its poll
-      _managePoll(ride);
+      await fetchActive();
     } catch (e, st) {
       state = AsyncValue.error(e, st);
     }

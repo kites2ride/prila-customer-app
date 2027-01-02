@@ -6,8 +6,9 @@ import 'package:customer/core/theme/prila_theme.dart';
 /// "Slide to confirm" control for actions that must not fire from a stray tap (SOS, booking).
 ///
 /// Flat: a pill track, a solid fill that follows the thumb, a round thumb. No gradients, no shadows.
-/// Confirms when the thumb is released past [threshold]; otherwise it springs back. Screen-reader
-/// users get a plain "double tap to confirm" button, so the gesture is never the only way in.
+/// Confirms when the thumb is released past [threshold] (a light tick marks the point); otherwise it
+/// springs back, instantly with reduce-motion. Screen-reader users get a plain "double tap to confirm"
+/// button, so the gesture is never the only way in.
 class SlideToConfirm extends StatefulWidget {
   const SlideToConfirm({
     super.key,
@@ -17,6 +18,8 @@ class SlideToConfirm extends StatefulWidget {
     this.danger = false,
     this.height = 52,
     this.threshold = 0.85,
+    this.semanticsHint,
+    this.resetOnConfirm = true,
   });
 
   final String label;
@@ -29,6 +32,12 @@ class SlideToConfirm extends StatefulWidget {
   final bool danger;
   final double height;
   final double threshold;
+
+  /// Read out by screen readers after [label]: what confirming does.
+  final String? semanticsHint;
+
+  /// false = the thumb stays at the end after confirming (the screen is about to close).
+  final bool resetOnConfirm;
 
   @override
   State<SlideToConfirm> createState() => _SlideToConfirmState();
@@ -62,11 +71,24 @@ class _SlideToConfirmState extends State<SlideToConfirm>
 
   bool get _enabled => widget.onConfirmed != null && !widget.loading;
 
-  void _release() {
+  void _update(double delta) {
+    _back.stop();
+    final next = (_drag + delta).clamp(0.0, 1.0);
+    if (_drag < widget.threshold && next >= widget.threshold) {
+      HapticFeedback.selectionClick(); // far enough: letting go now confirms
+    }
+    setState(() => _drag = next);
+  }
+
+  void _release({bool cancelled = false}) {
     _dragging = false;
-    if (_drag >= widget.threshold && _enabled) {
+    if (!cancelled && _drag >= widget.threshold && _enabled) {
       HapticFeedback.mediumImpact();
       widget.onConfirmed!();
+      if (!widget.resetOnConfirm) {
+        setState(() => _drag = 1);
+        return;
+      }
     }
     _from = _drag;
     if (MediaQuery.disableAnimationsOf(context)) {
@@ -88,6 +110,7 @@ class _SlideToConfirmState extends State<SlideToConfirm>
       button: true,
       enabled: _enabled,
       label: widget.label,
+      hint: widget.semanticsHint,
       onTap: _enabled ? widget.onConfirmed : null,
       excludeSemantics: true,
       child: LayoutBuilder(
@@ -99,13 +122,12 @@ class _SlideToConfirmState extends State<SlideToConfirm>
                 ? (_) => setState(() => _dragging = true)
                 : null,
             onHorizontalDragUpdate: _enabled
-                ? (d) => setState(() {
-                    _back.stop();
-                    _drag = (_drag + d.delta.dx / travel).clamp(0.0, 1.0);
-                  })
+                ? (d) => _update(d.delta.dx / travel)
                 : null,
             onHorizontalDragEnd: _enabled ? (_) => _release() : null,
-            onHorizontalDragCancel: _enabled ? _release : null,
+            onHorizontalDragCancel: _enabled
+                ? () => _release(cancelled: true)
+                : null,
             child: Container(
               height: h,
               decoration: BoxDecoration(
@@ -133,16 +155,19 @@ class _SlideToConfirmState extends State<SlideToConfirm>
                   ),
                   Center(
                     child: Padding(
-                      padding: EdgeInsets.only(left: thumb, right: 12),
+                      padding: EdgeInsets.only(left: thumb + 12, right: 12), // clear of the thumb
                       child: Opacity(
                         opacity: (1 - _drag * 1.4).clamp(0.0, 1.0),
-                        child: Text(
-                          widget.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.titleSmall?.copyWith(
-                            color: c.textSecondary,
-                            fontWeight: FontWeight.w700,
+                        // Shrinks at large text sizes: what the slide does must never be cut off.
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            widget.label,
+                            maxLines: 1,
+                            style: text.titleSmall?.copyWith(
+                              color: c.textSecondary,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
                       ),

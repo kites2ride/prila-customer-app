@@ -69,8 +69,8 @@ class _OtpPageState extends ConsumerState<OtpPage> {
   /// Wait before "Resend OTP" unlocks (the server rate-limits requests anyway).
   static const _resendWait = 30;
 
-  /// The server issues 4-digit codes (see prila-backend auth service).
-  static const _otpDigits = 4;
+  /// Digits in the code the server just sent.
+  int get _otpDigits => ref.read(authRepositoryProvider).otpLength;
 
   var _otpCode = '';
   var _loading = false;
@@ -78,14 +78,14 @@ class _OtpPageState extends ConsumerState<OtpPage> {
   var _secondsLeft = _resendWait;
   // Bumped on resend so the boxes rebuild empty (or with the new demo code).
   var _boxesGeneration = 0;
-  var _otpLength = _otpDigits;
+  late int _otpLength = _otpDigits;
   Timer? _timer;
   String? _error;
   // Red outline on the cells after a wrong code; cleared the moment the rider edits a digit.
   var _codeError = false;
   // Code accepted: green cells + button stays busy until the next screen takes over (no flash back to "Verify").
   var _verified = false;
-  // Android SMS Retriever: bumped on every (re)start / dispose so a stale SMS result is ignored.
+  // Android SMS auto-read: bumped on every (re)start / dispose so a stale SMS result is ignored.
   late final SmsCodeSource _sms;
   var _smsGen = 0;
 
@@ -96,9 +96,9 @@ class _OtpPageState extends ConsumerState<OtpPage> {
     _sms = ref.read(smsCodeSourceProvider);
     _listenForSms();
     if (kDebugMode) {
-      // Add this hash to the end of the MSG91 OTP template (debug and release hashes differ).
+      // Only needed for a future zero-tap SMS template (debug and release hashes differ).
       _sms.appSignature().then((h) {
-        if (h != null) debugPrint('Prila SMS Retriever app hash: $h');
+        if (h != null) debugPrint('Prila SMS app hash: $h');
       });
     }
     // Only a DEMO_OTP=true build (see AppEnv.demoOtp); every other build waits for the SMS code.
@@ -124,7 +124,7 @@ class _OtpPageState extends ConsumerState<OtpPage> {
     });
   }
 
-  /// Waits for the OTP SMS (Android only; a no-op elsewhere). A code that arrives fills the boxes
+  /// Waits for the OTP SMS (Android only; a no-op elsewhere). A code the rider allows fills the boxes
   /// and verifies exactly like a typed full code.
   void _listenForSms() {
     final gen = ++_smsGen;

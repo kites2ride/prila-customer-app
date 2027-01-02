@@ -6,6 +6,7 @@ import 'package:customer/core/config/bootstrap_models.dart';
 import 'package:customer/core/config/bootstrap_provider.dart';
 import 'package:customer/core/errors/app_failure.dart';
 import 'package:customer/core/errors/error_text.dart';
+import 'package:customer/core/storage/picker_cache.dart';
 import 'package:customer/core/storage/secure_store.dart';
 import 'package:customer/core/support/external_launcher.dart';
 import 'package:customer/core/support/support_config_service.dart';
@@ -24,7 +25,6 @@ import 'package:customer/features/profile/data/account_profile.dart';
 import 'package:customer/features/push/customer_notification_service.dart';
 import 'package:customer/features/push/push_navigation.dart';
 import 'package:customer/features/student/data/student_repository.dart';
-import 'package:customer/features/student/presentation/student_verification_screen.dart';
 import 'package:customer/features/support/data/support_repository.dart';
 import 'package:customer/features/wallet/coupons_page.dart';
 import 'package:customer/features/wallet/data/wallet_repository.dart';
@@ -432,14 +432,15 @@ void main() {
   });
 
   group('student ID temp photos', () {
-    test('deleteTempPhoto removes the cached file and never throws', () async {
+    test('release removes the cached file and never throws', () async {
       final dir = await Directory.systemTemp.createTemp('prila_student');
       addTearDown(() => dir.delete(recursive: true));
       final f = File('${dir.path}/front.jpg')..writeAsBytesSync([1, 2, 3]);
-      await deleteTempPhoto(f);
+      final photos = PickerCache(directory: () async => dir);
+      await photos.release([f]);
       expect(f.existsSync(), isFalse);
-      await deleteTempPhoto(f); // already gone
-      await deleteTempPhoto(null);
+      await photos.release([f]); // already gone
+      await photos.release([null]);
     });
 
     test('presigned upload URL must be https (dev http only to a local emulator in debug)', () {

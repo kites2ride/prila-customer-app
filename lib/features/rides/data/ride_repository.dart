@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:customer/core/errors/app_failure.dart';
 import 'package:customer/core/network/api_client.dart';
+import 'package:customer/core/network/auth_refresh_interceptor.dart';
 import 'package:customer/core/storage/secure_store.dart';
 import 'package:customer/features/rides/data/pending_booking.dart';
 
@@ -162,6 +163,13 @@ class RideRepository {
       final res = await _dio.get<Map<String, dynamic>>('/rides/active');
       return res.data?['ride'] as Map<String, dynamic>?;
     } catch (e) {
+      // Still 401 with a freshly refreshed token: the session is over. (A 401 whose refresh could not
+      // reach the server is not proof of that, and stays a plain failure.)
+      if (e is DioException &&
+          e.response?.statusCode == 401 &&
+          e.requestOptions.extra[AuthRefreshInterceptor.retriedKey] == true) {
+        throw const UnauthorizedFailure();
+      }
       throw mapDioError(e);
     }
   }

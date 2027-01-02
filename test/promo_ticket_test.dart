@@ -140,13 +140,91 @@ void main() {
     expect(ticket, findsNothing);
   });
 
-  testWidgets('a new coupon, or a reactivated one with a new expiry, shows the ticket again; stale keys are pruned', (tester) async {
+  Future<List<String>?> saved() async => (await SharedPreferences.getInstance()).getStringList('seen_coupon_keys');
+
+  testWidgets('shown once: ignoring the ticket (no tap, no ✕) keeps it for this visit, and the next app open has none', (tester) async {
+    await restart(tester);
+    expect(ticket, findsOneWidget);
+    await tester.pump(const Duration(minutes: 5));
+    expect(ticket, findsOneWidget); // stays up while the rider is in the app
+    expect(await saved(), ['BIKE30:evergreen']); // already saved, so a killed app counts too
+
+    await restart(tester);
+    expect(ticket, findsNothing);
+  });
+
+  testWidgets('leaving the app and coming back hides it; the notification shade (inactive only) does not', (tester) async {
+    addTearDown(() => tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed));
+    void go(List<AppLifecycleState> states) => states.forEach(tester.binding.handleAppLifecycleStateChanged);
+    go([AppLifecycleState.resumed]);
+    await restart(tester);
+    expect(ticket, findsOneWidget);
+
+    go([AppLifecycleState.inactive, AppLifecycleState.resumed]);
+    await tester.pump();
+    expect(ticket, findsOneWidget);
+
+    go([AppLifecycleState.inactive, AppLifecycleState.hidden, AppLifecycleState.paused]);
+    go([AppLifecycleState.hidden, AppLifecycleState.inactive, AppLifecycleState.resumed]);
+    await tester.pump();
+    expect(ticket, findsNothing);
+  });
+
+  const second = CouponOffer(code: 'ALL10', title: 'All 10', discountType: 'percentage', discountValue: 10);
+
+  testWidgets('several offers share one visit: ✕ does not reveal the next one, nor does the next app open', (tester) async {
+    await restart(tester, offers: [..._offers, second]);
+    expect(find.text('Get ₹30 off Bike rides'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('promo-ticket-dismiss')));
+    await tester.pump();
+    await tester.pump();
+    expect(ticket, findsNothing);
+
+    await restart(tester, offers: [..._offers, second]);
+    expect(ticket, findsNothing);
+  });
+
+  testWidgets('an offer that leaves the list for a day (weekday / daily limit) is not new when it returns', (tester) async {
+    await restart(tester, offers: [..._offers, second]);
+    expect(ticket, findsOneWidget);
+    await restart(tester); // ALL10 not listed today
+    expect(ticket, findsNothing);
+    await restart(tester, offers: [..._offers, second]);
+    expect(ticket, findsNothing);
+  });
+
+  testWidgets('built on a hidden tab does not use up the one visit', (tester) async {
+    Widget tabs(int index) => _app(
+          SizedBox(height: 100, child: IndexedStack(index: index, children: const [HomeCouponTicket(), SizedBox()])),
+          overrides: _on(),
+        );
+    await tester.pumpWidget(tabs(1));
+    await tester.pump();
+    await tester.pump();
+    expect(await saved(), isNull);
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(tabs(0));
+    await tester.pump();
+    await tester.pump();
+    expect(ticket, findsOneWidget);
+    expect(await saved(), ['BIKE30:evergreen']);
+  });
+
+  test('saved keys are capped, newest kept', () async {
+    await SeenCouponsStore.save({for (var i = 0; i < SeenCouponsStore.maxKept + 5; i++) 'C$i:evergreen'});
+    final keys = (await saved())!;
+    expect(keys.length, SeenCouponsStore.maxKept);
+    expect(keys.first, 'C5:evergreen');
+    expect(keys.last, 'C${SeenCouponsStore.maxKept + 4}:evergreen');
+  });
+
+  testWidgets('a new coupon, or a reactivated one with a new expiry, shows the ticket again', (tester) async {
     SharedPreferences.setMockInitialValues({
-      'seen_coupon_keys': ['BIKE30:evergreen', 'GONE99:evergreen'],
+      'seen_coupon_keys': ['BIKE30:evergreen'],
     });
     await restart(tester);
     expect(ticket, findsNothing); // BIKE30 already seen
-    expect((await SharedPreferences.getInstance()).getStringList('seen_coupon_keys'), ['BIKE30:evergreen']); // GONE99 pruned
 
     const fresh = CouponOffer(code: 'NEW10', title: 'New 10', discountType: 'percentage', discountValue: 10);
     await restart(tester, offers: [..._offers, fresh]);

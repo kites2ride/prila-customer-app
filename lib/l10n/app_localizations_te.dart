@@ -33,7 +33,7 @@ class AppLocalizationsTe extends AppLocalizations {
   String get sendOtp => 'OTP పంపండి';
 
   @override
-  String get otpTitle => 'ఈ నంబర్‌కు పంపిన 4 అంకెల కోడ్‌ను నమోదు చేయండి';
+  String get otpTitle => 'ఈ నంబర్‌కు పంపిన కోడ్‌ను నమోదు చేయండి';
 
   @override
   String otpSubtitle(String phone) {
@@ -1112,6 +1112,14 @@ class AppLocalizationsTe extends AppLocalizations {
   String get fareBoost => 'ఛార్జీ పెంపు';
 
   @override
+  String get earlierCancelFee => 'మునుపటి రద్దు రుసుము';
+
+  @override
+  String cancelDuesAdded(String fee) {
+    return '+ మునుపటి రైడ్ రద్దు రుసుము $fee';
+  }
+
+  @override
   String get cancelRequestTitle => 'రైడ్ అభ్యర్థనను రద్దు చేయాలా?';
 
   @override
@@ -1998,6 +2006,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీకు రైడ్ కొనసాగుతోంది. లాగౌట్ చేసే ముందు దాన్ని పూర్తి చేయండి లేదా రద్దు చేయండి.';
 
   @override
+  String get logoutCheckFailed =>
+      'మీకు రైడ్ కొనసాగుతోందో లేదో చూడలేకపోయాం. మీ ఇంటర్నెట్ కనెక్షన్ చూసి మళ్లీ ప్రయత్నించండి.';
+
+  @override
   String get gateBackToRide => 'మీ రైడ్‌కు తిరిగి వెళ్లండి';
 
   @override
@@ -2425,6 +2437,31 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get sosContactDefaultName => 'మీ అత్యవసర కాంటాక్ట్';
+
+  @override
+  String get sosGateTitle => 'అత్యవసర సహాయం కావాలా?';
+
+  @override
+  String sosGateHelper(int seconds) {
+    return 'స్లైడ్ చేశాక $seconds సెకన్లలో SOS అలర్ట్ పంపబడుతుంది. ఆలోపు రద్దు చేయవచ్చు.';
+  }
+
+  @override
+  String get sosGateNothingSent =>
+      'ఊరికే చూస్తున్నారా? దీన్ని మూసివేయండి. ఇంకా ఏమీ పంపలేదు.';
+
+  @override
+  String get sosGateSlide => 'SOS కోసం స్లైడ్ చేయండి';
+
+  @override
+  String get sosGateSlideHint =>
+      'SOS అలర్ట్‌ను ప్రారంభిస్తుంది. పంపే ముందు రద్దు చేయవచ్చు.';
+
+  @override
+  String get sosGateTapInstead => 'స్లైడ్ చేయలేకపోతున్నారా? ఇక్కడ నొక్కండి';
+
+  @override
+  String get sosGateTapConfirm => 'అవును, SOS ప్రారంభించండి';
 
   @override
   String get updateContactSupport =>

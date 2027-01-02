@@ -111,7 +111,7 @@ class _CouponsPageState extends ConsumerState<CouponsPage> {
     final offers = async.valueOrNull ?? const <CouponOffer>[];
     // Showing the list counts as seeing it: the Home ticket stops nudging about these (they stay listed here).
     if (on && offers.isNotEmpty) {
-      Future.microtask(() => ref.read(seenCouponsProvider.notifier).markSeen(offers, current: offers));
+      Future.microtask(() => ref.read(seenCouponsProvider.notifier).markSeen(offers));
     }
     final loading = async.isLoading && !async.hasValue;
 

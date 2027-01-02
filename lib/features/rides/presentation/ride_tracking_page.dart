@@ -38,6 +38,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:customer/features/safety/share_trip.dart';
 import 'package:customer/features/safety/application/sos_session.dart';
+import 'package:customer/features/safety/presentation/sos_slide_gate.dart';
 import 'package:customer/features/safety/sos_flow.dart';
 import 'package:customer/features/support/help_router.dart';
 import 'package:customer/features/rides/presentation/cancel_ride_sheets.dart';
@@ -536,8 +537,9 @@ class _RideTrackingPageState extends ConsumerState<RideTrackingPage> {
                             children: [
                               if (showSos)
                                 SosButton(
-                                  onPressed: () => showSosSheet(
+                                  onPressed: () => openSos(
                                     context,
+                                    ref,
                                     rideId: widget.rideId,
                                     pilotName: pilot?['name'] as String?,
                                     vehicleNumber:

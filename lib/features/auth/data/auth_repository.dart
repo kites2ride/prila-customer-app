@@ -17,12 +17,16 @@ class AuthRepository {
   final Dio _dio;
   final SecureStore _store;
 
+  /// Digits in the login code: the server says so with every code it sends.
+  int otpLength = 4;
+
   Future<String?> requestOtp(String phone) async {
     try {
       final res = await _dio.post<Map<String, dynamic>>(
         '/auth/otp/request',
         data: {'phone': phone, 'app': 'customer'},
       );
+      if (res.data?['codeLength'] case final int n when n >= 4 && n <= 6) otpLength = n;
       // Only surfaced in a DEMO_OTP=true build (see AppEnv.demoOtp); every other build ignores it
       // even if the server sends one.
       return AppEnv.showDebugOtp ? (res.data?['debugCode'] as String?) : null;

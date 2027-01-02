@@ -33,7 +33,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sendOtp => 'Send OTP';
 
   @override
-  String get otpTitle => 'Enter the 4-digit code sent to';
+  String get otpTitle => 'Enter the code sent to';
 
   @override
   String otpSubtitle(String phone) {
@@ -1109,6 +1109,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get fareBoost => 'Fare boost';
 
   @override
+  String get earlierCancelFee => 'Earlier cancellation fee';
+
+  @override
+  String cancelDuesAdded(String fee) {
+    return '+ $fee cancellation fee from an earlier ride';
+  }
+
+  @override
   String get cancelRequestTitle => 'Cancel ride request?';
 
   @override
@@ -1992,6 +2000,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'You have a ride in progress. Finish or cancel it before logging out.';
 
   @override
+  String get logoutCheckFailed =>
+      'We couldn\'t check if you have a live ride. Check your internet connection and try again.';
+
+  @override
   String get gateBackToRide => 'Back to your ride';
 
   @override
@@ -2419,6 +2431,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sosContactDefaultName => 'your emergency contact';
+
+  @override
+  String get sosGateTitle => 'Need emergency help?';
+
+  @override
+  String sosGateHelper(int seconds) {
+    return 'Slide, and the SOS alert goes out in $seconds seconds. You can cancel before then.';
+  }
+
+  @override
+  String get sosGateNothingSent =>
+      'Just checking? Close this. Nothing has been sent.';
+
+  @override
+  String get sosGateSlide => 'Slide to start SOS';
+
+  @override
+  String get sosGateSlideHint =>
+      'Starts the SOS alert. You can cancel before it is sent.';
+
+  @override
+  String get sosGateTapInstead => 'Can\'t slide? Tap here';
+
+  @override
+  String get sosGateTapConfirm => 'Yes, start SOS';
 
   @override
   String get updateContactSupport =>

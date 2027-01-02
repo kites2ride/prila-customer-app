@@ -4,6 +4,8 @@
 .pub-cache/
 .pub/
 build/
+# Dart obfuscation symbols
+build/symbols/
 coverage/
 *.iml
 .idea/

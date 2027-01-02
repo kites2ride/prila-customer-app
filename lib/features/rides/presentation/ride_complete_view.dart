@@ -16,6 +16,7 @@ String fareLineLabel(AppLocalizations l10n, FareLineKind k) => switch (k) {
   FareLineKind.boost => l10n.fareBoost,
   FareLineKind.discount => l10n.promoDiscount,
   FareLineKind.platform => l10n.platformFee,
+  FareLineKind.cancelDues => l10n.earlierCancelFee,
 };
 
 /// End of the trip: ONE bold number (what to pay and how), then the promo story, then the lines.

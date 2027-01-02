@@ -19,7 +19,7 @@ import 'package:customer/features/auth/data/auth_repository.dart';
 import 'package:customer/features/coupons/application/coupon_providers.dart';
 import 'package:customer/features/profile/application/profile_controller.dart';
 import 'package:customer/features/referrals/data/referral_repository.dart';
-import 'package:customer/features/safety/sos_flow.dart';
+import 'package:customer/features/safety/presentation/sos_slide_gate.dart';
 import 'package:customer/features/support/help_router.dart';
 import 'package:customer/features/student/presentation/student_card.dart';
 import 'package:customer/features/wallet/data/wallet_repository.dart';
@@ -57,7 +57,7 @@ class AccountTab extends ConsumerWidget {
     final phone = ref.watch(riderPhoneProvider).valueOrNull;
     final profile = ref.watch(riderProfileProvider);
 
-    Future<void> confirmSos() => showSosSheet(context);
+    Future<void> confirmSos() => openSos(context, ref);
 
     final tileSections = sections.where((s) => s.layout == AccountLayout.tiles).toList();
     final otherSections = sections.where((s) => s.layout != AccountLayout.tiles).toList();

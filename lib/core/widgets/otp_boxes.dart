@@ -34,6 +34,7 @@ class OtpBoxes extends StatefulWidget {
   final bool success;
   final Color? successColor;
 
+  /// Widest a cell gets; six cells shrink to fit a small phone.
   static const cellWidth = 56.0;
   static const cellHeight = 60.0;
   static const gap = 12.0;
@@ -121,27 +122,29 @@ class _OtpBoxesState extends State<OtpBoxes> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 for (var i = 0; i < widget.length; i++) ...[
-                  if (i > 0) const SizedBox(width: OtpBoxes.gap),
-                  Container(
-                    key: ValueKey('otp-cell-$i'),
-                    width: OtpBoxes.cellWidth,
-                    height: OtpBoxes.cellHeight,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: widget.success && ok != null ? ok.withValues(alpha: 0.08) : theme.cardColor,
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: widget.success && ok != null
-                            ? ok
-                            : widget.hasError
-                                ? scheme.error
-                                : (i == activeIndex ? scheme.primary : theme.dividerColor),
-                        width: widget.success || widget.hasError ? 1.5 : (i == activeIndex ? 2 : 1),
+                  if (i > 0) SizedBox(width: widget.length > 4 ? 8 : OtpBoxes.gap),
+                  Flexible(
+                    child: Container(
+                      key: ValueKey('otp-cell-$i'),
+                      width: OtpBoxes.cellWidth,
+                      height: OtpBoxes.cellHeight,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: widget.success && ok != null ? ok.withValues(alpha: 0.08) : theme.cardColor,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: widget.success && ok != null
+                              ? ok
+                              : widget.hasError
+                                  ? scheme.error
+                                  : (i == activeIndex ? scheme.primary : theme.dividerColor),
+                          width: widget.success || widget.hasError ? 1.5 : (i == activeIndex ? 2 : 1),
+                        ),
                       ),
-                    ),
-                    child: Text(
-                      i < text.length ? text[i] : '',
-                      style: digitStyle,
+                      child: Text(
+                        i < text.length ? text[i] : '',
+                        style: digitStyle,
+                      ),
                     ),
                   ),
                 ],

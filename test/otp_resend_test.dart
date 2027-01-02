@@ -48,7 +48,7 @@ class _FakeAuth extends AuthRepository {
   }
 }
 
-/// Stands in for the Android SMS Retriever: each `listen` waits on a fresh completer.
+/// Stands in for the Android SMS auto-read: each `listen` waits on a fresh completer.
 class _FakeSms implements SmsCodeSource {
   final listens = <Completer<String?>>[];
   var cancels = 0;
@@ -95,8 +95,9 @@ Future<_FakeAuth> _pump(
   bool pushedFromLogin = false,
   double textScale = 1,
   String? debugCode,
+  int codeLength = 4,
 }) async {
-  final auth = _FakeAuth();
+  final auth = _FakeAuth()..otpLength = codeLength;
   _sms = _FakeSms();
   _warmups = 0;
   final router = GoRouter(
@@ -139,7 +140,7 @@ Future<_FakeAuth> _pump(
   return auth;
 }
 
-/// The single hidden input behind the four digit cells.
+/// The single hidden input behind the digit cells.
 Finder get _input => find.byType(TextField);
 
 Finder _cell(int i) => find.byKey(ValueKey('otp-cell-$i'));
@@ -457,7 +458,7 @@ void main() {
       expect(find.text('Invalid OTP'), findsOneWidget);
       expect(_cellText(tester, 0), isEmpty);
       for (var i = 0; i < 4; i++) {
-        expect((_cellDeco(tester, i).border! as Border).top.width, 1.5); // error outline on all 4
+        expect((_cellDeco(tester, i).border! as Border).top.width, 1.5); // error outline on all of them
       }
 
       auth.verifyFails = null;
@@ -532,13 +533,61 @@ void main() {
     ) async {
       await _pump(tester);
       expect(find.text('+91 98765 43210'), findsOneWidget);
-      expect(find.text('Enter the 4-digit code sent to'), findsOneWidget);
+      expect(find.text('Enter the code sent to'), findsOneWidget);
       final style = TextButtonTheme.of(tester.element(find.text('Change'))).style!;
       final primary = Theme.of(tester.element(find.text('Change'))).colorScheme.primary;
       expect(style.foregroundColor!.resolve({}), primary);
       expect(OtpPage.formatPhone('9876543210'), '+91 98765 43210');
       expect(OtpPage.formatPhone('+919876543210'), '+91 98765 43210');
       await _drain(tester);
+    });
+  });
+
+  group('code length comes from the server', () {
+    for (final (size, scale) in [(const Size(320, 640), 1.0), (const Size(360, 740), 1.3), (const Size(320, 640), 2.0)]) {
+      testWidgets('six boxes fit in one row on ${size.width.toInt()} dp at text scale $scale', (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await _pump(tester, textScale: scale, codeLength: 6); // an overflow fails the test
+        expect(_cell(5), findsOneWidget);
+        expect(_cell(6), findsNothing);
+        expect(tester.getRect(_cell(0)).left, greaterThanOrEqualTo(0));
+        expect(tester.getRect(_cell(5)).right, lessThanOrEqualTo(size.width));
+        expect(tester.getTopLeft(_cell(5)).dy, tester.getTopLeft(_cell(0)).dy);
+        expect(tester.getSize(_cell(0)).width, greaterThan(32));
+        await _drain(tester);
+      });
+    }
+
+    testWidgets('the default is four full-size boxes', (tester) async {
+      await _pump(tester);
+      expect(_cell(3), findsOneWidget);
+      expect(_cell(4), findsNothing);
+      expect(tester.getSize(_cell(0)).width, 56);
+      await _drain(tester);
+    });
+
+    testWidgets('a server on 6 digits gets six boxes and verifies on the 6th, not the 4th', (tester) async {
+      final auth = await _pump(tester, codeLength: 6);
+      await _type(tester, '1234');
+      expect(auth.verified, isEmpty);
+      await _type(tester, '123456');
+      await tester.pump();
+      expect(auth.verified, ['123456']);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+    });
+
+    test('requestOtp reads codeLength; an older server without it means 4', () async {
+      for (final (sent, expected) in [(4, 4), (6, 6), (null, 4), (99, 4), ('6', 4)]) {
+        final dio = Dio()..interceptors.add(InterceptorsWrapper(onRequest: (o, h) => h.resolve(
+          Response(requestOptions: o, statusCode: 200, data: <String, dynamic>{'sent': true, 'codeLength': ?sent}),
+        )));
+        final repo = AuthRepository(dio, _NoStore());
+        await repo.requestOtp('9876543210');
+        expect(repo.otpLength, expected, reason: '$sent');
+      }
     });
   });
 

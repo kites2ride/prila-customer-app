@@ -78,17 +78,22 @@ class _SettingsPageState extends ConsumerState<SettingsPage> {
     Future<void> logout() => _guard(_SettingsBusy.logout, () async {
       final messenger = ScaffoldMessenger.of(context);
       final blocked = l10n.logoutBlockedActiveRide;
+      final checkFailed = l10n.logoutCheckFailed;
       // Never mid-ride (same as the pilot app): checked before the dialog, and again by the flow.
-      if (logoutFlow.rideIsActive()) {
+      if (await logoutFlow.blockedByKnownRide()) {
         messenger.showSnackBar(SnackBar(content: Text(blocked)));
         return;
       }
+      if (!context.mounted) return;
       if (!await confirm(title: l10n.logoutConfirmTitle, body: l10n.logoutConfirmBody, action: l10n.logout)) return;
-      if (await logoutFlow.run() == RiderLogoutResult.blockedActiveRide) {
-        messenger.showSnackBar(SnackBar(content: Text(blocked)));
-        return;
+      switch (await logoutFlow.run()) {
+        case RiderLogoutResult.blockedActiveRide:
+          messenger.showSnackBar(SnackBar(content: Text(blocked)));
+        case RiderLogoutResult.checkFailed:
+          messenger.showSnackBar(SnackBar(content: Text(checkFailed)));
+        case RiderLogoutResult.signedOut:
+          if (context.mounted) context.go('/login');
       }
-      if (context.mounted) context.go('/login');
     });
 
     Future<void> deleteAccount() => _guard(_SettingsBusy.deleteAccount, () async {

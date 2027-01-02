@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -19,31 +21,52 @@ CouponOffer? homeTicketOffer(List<CouponOffer> offers, {bool hideStudent = false
   return null;
 }
 
-/// Slim floating coupon ticket for Home. Hidden when coupons are off, or every offer has been seen (opened on
-/// the Coupons page) or dismissed with ✕ (saved on the phone, so it stays hidden across restarts). Tapping the body opens the Coupons page.
-class HomeCouponTicket extends ConsumerWidget {
+/// Slim floating coupon ticket for Home, shown for ONE app visit: once it has been on screen it stays until ✕, the
+/// Coupons page or leaving the app, and does not come back (saved on the phone) until a new or re-dated coupon
+/// appears. Hidden when coupons are off. Tapping the body opens the Coupons page.
+class HomeCouponTicket extends ConsumerStatefulWidget {
   const HomeCouponTicket({super.key, this.hideStudent = false});
   final bool hideStudent;
 
   /// Whether the ticket occupies space (Home pads its list by [PromoTicketBar.height] when true).
   static bool visible(WidgetRef ref, {bool hideStudent = false}) {
     if (!ref.watch(couponsEnabledProvider)) return false;
+    // Both watched before any return, so the saved keys and the offers load side by side.
     final seen = ref.watch(seenCouponsProvider);
-    if (seen == null) return false; // still loading the saved keys
     final offers = ref.watch(availableCouponsProvider).valueOrNull ?? const <CouponOffer>[];
+    if (seen == null) return false; // still loading the saved keys
     return homeTicketOffer(offers, hideStudent: hideStudent, seen: seen) != null;
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    // Drop saved keys of offers that are gone (a failed/empty answer is ignored).
-    final latest = ref.watch(availableCouponsProvider).valueOrNull;
-    if (latest != null && latest.isNotEmpty) {
-      Future.microtask(() => ref.read(seenCouponsProvider.notifier).prune(latest)); // no-op when nothing changed
-    }
-    if (!visible(ref, hideStudent: hideStudent)) return const SizedBox.shrink();
+  ConsumerState<HomeCouponTicket> createState() => _HomeCouponTicketState();
+}
+
+class _HomeCouponTicketState extends ConsumerState<HomeCouponTicket> {
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // Paused = really left the app; the notification shade or a permission dialog only makes it inactive.
+    _lifecycle = AppLifecycleListener(onPause: () => ref.read(seenCouponsProvider.notifier).endVisit());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Another tab, or a page / sheet on top of Home: built, but the rider is not looking at it.
+    final onScreen = Visibility.of(context) && (ModalRoute.isCurrentOf(context) ?? true);
+    if (!HomeCouponTicket.visible(ref, hideStudent: widget.hideStudent)) return const SizedBox.shrink();
     final all = ref.watch(availableCouponsProvider).requireValue;
-    final offer = homeTicketOffer(all, hideStudent: hideStudent, seen: ref.watch(seenCouponsProvider)!)!;
+    final offer = homeTicketOffer(all, hideStudent: widget.hideStudent, seen: ref.watch(seenCouponsProvider)!)!;
+    // All of today's offers share this one visit; otherwise the next one would pop up on the next app open.
+    if (onScreen) unawaited(ref.read(seenCouponsProvider.notifier).markShown(all));
     final l10n = AppLocalizations.of(context);
     final headline = l10n.couponTicketGet(couponHeadline(l10n, offer));
     return PromoTicketBar(
@@ -52,7 +75,7 @@ class HomeCouponTicket extends ConsumerWidget {
       semanticsLabel: '$headline. ${l10n.couponTicketDetails}',
       dismissLabel: l10n.close,
       onTap: () => context.push('/coupons'),
-      onDismiss: () => ref.read(seenCouponsProvider.notifier).markSeen([offer], current: all),
+      onDismiss: () => ref.read(seenCouponsProvider.notifier).markSeen(all),
     );
   }
 }

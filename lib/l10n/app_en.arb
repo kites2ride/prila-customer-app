@@ -14,7 +14,7 @@
   "phoneLoginSubtitle": "We'll send a one-time password",
   "phoneHint": "10-digit mobile number",
   "sendOtp": "Send OTP",
-  "otpTitle": "Enter the 4-digit code sent to",
+  "otpTitle": "Enter the code sent to",
   "otpSubtitle": "Code sent to {phone}",
   "@otpSubtitle": {
     "placeholders": {
@@ -541,6 +541,15 @@
     }
   },
   "fareBoost": "Fare boost",
+  "earlierCancelFee": "Earlier cancellation fee",
+  "cancelDuesAdded": "+ {fee} cancellation fee from an earlier ride",
+  "@cancelDuesAdded": {
+    "placeholders": {
+      "fee": {
+        "type": "String"
+      }
+    }
+  },
   "cancelRequestTitle": "Cancel ride request?",
   "cancelRequestSubtitle": "No cancellation fee will be charged.",
   "keepSearching": "Keep searching",
@@ -1045,6 +1054,7 @@
   "settingsDeleteAccountAction": "Delete",
   "deleteAccountActiveRide": "You have a ride in progress. Finish or cancel it before deleting your account.",
   "logoutBlockedActiveRide": "You have a ride in progress. Finish or cancel it before logging out.",
+  "logoutCheckFailed": "We couldn't check if you have a live ride. Check your internet connection and try again.",
   "gateBackToRide": "Back to your ride",
   "deleteAccountFailed": "Couldn't delete your account. Please try again.",
   "aboutPrilaTitle": "About Prila",
@@ -1231,6 +1241,20 @@
     }
   },
   "sosContactDefaultName": "your emergency contact",
+  "sosGateTitle": "Need emergency help?",
+  "sosGateHelper": "Slide, and the SOS alert goes out in {seconds} seconds. You can cancel before then.",
+  "@sosGateHelper": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "sosGateNothingSent": "Just checking? Close this. Nothing has been sent.",
+  "sosGateSlide": "Slide to start SOS",
+  "sosGateSlideHint": "Starts the SOS alert. You can cancel before it is sent.",
+  "sosGateTapInstead": "Can't slide? Tap here",
+  "sosGateTapConfirm": "Yes, start SOS",
   "updateContactSupport": "Still can't update? Contact Prila support and we'll help you.",
   "errorSignInAgain": "Please sign in again",
   "errorTooManyRequests": "Too many requests. Please wait a moment and try again.",
